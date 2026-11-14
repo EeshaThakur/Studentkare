@@ -394,6 +394,10 @@
   }
   .sk-m2w .sk-m2w-cartbar > span { display: inline-flex; align-items: center; gap: var(--sk-space-8); }
   .sk-m2w .sk-m2w-toast { bottom: calc(var(--sk-space-12) + 68px + env(safe-area-inset-bottom, 0px)); }
+  body:has(.sk-m2w-cartbar) .sk-ayw {
+    bottom: calc(var(--sk-space-12) + 68px + env(safe-area-inset-bottom, 0px));
+    right: var(--sk-space-16);
+  }
 }
 @container (max-width: 560px) {
   .sk-m2w .sk-m2w-banner { min-height: 0; padding: var(--sk-space-24); }
