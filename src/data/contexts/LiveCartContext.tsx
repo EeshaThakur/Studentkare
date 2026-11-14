@@ -5,14 +5,47 @@ import { useAuth } from './AuthContext';
 export interface LiveCartLine { item: LiveCatalogItem; quantity: number }
 interface CartContextValue { lines: LiveCartLine[]; add: (item: LiveCatalogItem) => void; setQuantity: (id: string, quantity: number) => void; clear: () => void }
 const CartContext = createContext<CartContextValue | null>(null);
+const CART_STORAGE_KEY = 'sk_live_cart';
+
+const isTestEnv = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
+
+function getStoredCart(userId: string | null): LiveCartLine[] {
+  if (isTestEnv || typeof sessionStorage === 'undefined') return [];
+  try {
+    const raw = sessionStorage.getItem(`${CART_STORAGE_KEY}_${userId ?? 'guest'}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistCart(userId: string | null, lines: LiveCartLine[]) {
+  if (isTestEnv || typeof sessionStorage === 'undefined') return;
+  try {
+    sessionStorage.setItem(`${CART_STORAGE_KEY}_${userId ?? 'guest'}`, JSON.stringify(lines));
+  } catch {
+    /* sessionStorage unavailable */
+  }
+}
+
 export function LiveCartProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const [lines, setLines] = useState<LiveCartLine[]>([]);
-  const previousUser = useRef<string | null>(null);
+  const [lines, setLines] = useState<LiveCartLine[]>(() => getStoredCart(user?.id ?? null));
+  const previousUser = useRef<string | null>(user?.id || null);
+
   useEffect(() => {
-    if (previousUser.current && previousUser.current !== user?.id) setLines([]);
-    previousUser.current = user?.id || null;
+    if (previousUser.current !== (user?.id || null)) {
+      setLines(getStoredCart(user?.id ?? null));
+      previousUser.current = user?.id || null;
+    }
   }, [user?.id]);
+
+  useEffect(() => {
+    persistCart(user?.id ?? null, lines);
+  }, [lines, user?.id]);
+
   const add = (item: LiveCatalogItem) => {
     if (item.requiresPrescription || (item.kind === 'product' && item.stock < 1)) return;
     setLines(previous => {
@@ -21,11 +54,18 @@ export function LiveCartProvider({ children }: { children: ReactNode }) {
       return line ? previous.map(entry => entry.item.id === item.id ? { item, quantity: Math.min(entry.quantity + 1, maximum) } : entry) : [...previous, { item, quantity: 1 }];
     });
   };
+
   const setQuantity = (id: string, quantity: number) => {
     if (!Number.isInteger(quantity) || quantity < 0) return;
     setLines(previous => previous.map(entry => entry.item.id === id ? { ...entry, quantity: Math.min(quantity, entry.item.kind === 'product' ? Math.min(entry.item.stock, 10) : 1) } : entry).filter(entry => entry.quantity > 0));
   };
-  return <CartContext.Provider value={{ lines, add, setQuantity, clear: () => setLines([]) }}>{children}</CartContext.Provider>;
+
+  const clear = () => {
+    setLines([]);
+    persistCart(user?.id ?? null, []);
+  };
+
+  return <CartContext.Provider value={{ lines, add, setQuantity, clear }}>{children}</CartContext.Provider>;
 }
 export function useLiveCart() {
   const context = useContext(CartContext);

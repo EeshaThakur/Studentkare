@@ -51,15 +51,35 @@ export function useAddToCart(onBookLab: (item: LiveCatalogItem) => void, onViewC
     if (quantity > 1) cart.setQuantity(item.id, quantity);
     setNotice(t('shopweb.notice.added', { name: item.name }));
   };
+  /** Sets or removes quantity directly from the listing. */
+  const setQuantity = (item: LiveCatalogItem, quantity: number) => {
+    cart.setQuantity(item.id, quantity);
+  };
+  /** Current quantity in cart (0 if not added). */
+  const getQuantity = (item: LiveCatalogItem): number => {
+    return cart.lines.find((line) => line.item.id === item.id)?.quantity ?? 0;
+  };
   /** Says an item went in when the caller added it itself (the product page adds a chosen quantity). */
   const announce = (item: LiveCatalogItem) => setNotice(t('shopweb.notice.added', { name: item.name }));
   const inCart = (item: LiveCatalogItem) => cart.lines.some((line) => line.item.id === item.id);
-  const toast = (
+  const toast = notice ? (
     <div className="sk-m2w-toast" role="status" aria-live="polite">
-      {notice ? <><Icon name="cart" size={18} /><span>{notice}</span><button type="button" className="sk-m2w-toast__link" onClick={() => { setNotice(''); onViewCart(); }}>{t('sw.viewCart')}</button></> : null}
+      <div className="sk-m2w-toast__inner">
+        <span className="sk-m2w-toast__icon" aria-hidden="true">
+          <Icon name="cart" size={16} strokeWidth={2.4} />
+        </span>
+        <span className="sk-m2w-toast__msg">{notice}</span>
+        <button type="button" className="sk-m2w-toast__cta" onClick={() => { setNotice(''); onViewCart(); }}>
+          {t('sw.viewCart')}
+          <Icon name="arrow-right" size={12} strokeWidth={2.4} />
+        </button>
+        <button type="button" className="sk-m2w-toast__close" aria-label={t('ds.toast.dismiss')} onClick={() => setNotice('')}>
+          <Icon name="x" size={14} />
+        </button>
+      </div>
     </div>
-  );
-  return { add, announce, inCart, toast };
+  ) : null;
+  return { add, announce, inCart, getQuantity, setQuantity, toast };
 }
 
 /** The Mobile 2.0 search field used on the shop and its results (white, rounded, the magnifier first). */

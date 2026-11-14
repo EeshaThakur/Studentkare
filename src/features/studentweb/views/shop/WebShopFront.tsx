@@ -88,6 +88,31 @@ function WaysToOrder({ phone }: { phone: string | null }) {
   );
 }
 
+function CatsSection({ onFilter }: { onFilter: (filter: ShopFilter) => void }) {
+  const t = useT();
+  const layout = useM2Layout();
+  const isPhone = layout === 'phone';
+  return (
+    <Rise index={4}>
+      <M2Card style={[styles.catsCard, isPhone ? styles.catsCardPhone : null]} testID="m2w-cats">
+        <M2SectionHead title={t('m2.med.cats')} />
+        <SoftTileGrid
+          testID="m2w-cat"
+          columns={{ phone: 4, tablet: 6, desktop: 6 }}
+          items={MEDICINE_CATEGORIES.map((c) => ({
+            key: c.key,
+            label: t(c.label),
+            icon: c.icon,
+            hue: c.hue,
+            neutral: c.neutral,
+            onPress: () => onFilter(c.filter),
+          }))}
+        />
+      </M2Card>
+    </Rise>
+  );
+}
+
 /**
  * The top of /shop above phone width in the Mobile 2.0 language: the campus
  * shop banner (with the board's video), the highlights carousel, the ways to
@@ -168,12 +193,7 @@ export function WebShopFront({ signedIn, onFilter }: { signedIn: boolean; onFilt
           </Rise>
         </div>
         <div className="sk-m2w-cats">
-          <Rise index={4}>
-            <M2Card style={styles.catsCard} testID="m2w-cats">
-              <M2SectionHead title={t('m2.med.cats')} />
-              <SoftTileGrid testID="m2w-cat" columns={6} items={MEDICINE_CATEGORIES.map((c) => ({ key: c.key, label: t(c.label), icon: c.icon, hue: c.hue, neutral: c.neutral, onPress: () => onFilter(c.filter) }))} />
-            </M2Card>
-          </Rise>
+          <CatsSection onFilter={onFilter} />
         </div>
       </div>
 
@@ -215,4 +235,5 @@ const styles = StyleSheet.create({
   info: { padding: space.s12, justifyContent: 'space-between', gap: space.s6 },
   infoEyebrow: { fontFamily: font.family.sans, fontSize: font.size.caption, fontWeight: fontWeight(font.weight.heavy), letterSpacing: 0.8, textTransform: 'uppercase' },
   catsCard: { padding: space.s20, minHeight: CATS_ROW },
+  catsCardPhone: { padding: space.s16, minHeight: 0 },
 });

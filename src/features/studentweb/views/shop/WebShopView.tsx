@@ -13,7 +13,7 @@ import { LabBookingOverlay } from '@/features/labBooking/views/LabBookingOverlay
 import { rememberListing } from '@/features/phoneKit/listingCache';
 import type { ShopFilter } from '@/features/m2store/data/storeArt';
 import { navigate } from '@/lib/utils/workflowRouting';
-import { sortItems } from '../../data/studentWebData';
+import { maxQuantity, sortItems } from '../../data/studentWebData';
 import type { SortOrder } from '../../data/studentWebData';
 import { EmptyPanel, ErrorPanel, LoadingRows, OfflinePanel } from '../parts';
 import { ShopSearch, cannotAdd, itemArt, kindLabel, useAddToCart } from './shopShared';
@@ -36,16 +36,82 @@ const CELL = { flexGrow: 1 } as const;
  * that the art is a drawing, and what kind of listing it is. Its one action is
  * Add (products) or Book a slot (labs, consults, vaccines).
  */
-function ShopCard({ item, inCart, onOpen, onAdd }: { item: LiveCatalogItem; inCart: boolean; onOpen: () => void; onAdd: () => void }) {
+function ShopCard({
+  item,
+  quantity,
+  onOpen,
+  onAdd,
+  onSetQuantity,
+}: {
+  item: LiveCatalogItem;
+  quantity: number;
+  onOpen: () => void;
+  onAdd: () => void;
+  onSetQuantity: (qty: number) => void;
+}) {
   const t = useT();
   const off = discountPercent(item.mrpPaise, item.pricePaise);
   const availability = item.kind === 'product'
     ? (item.stock > 0 ? t('shopweb.card.available', { count: item.stock }) : t('shop.outOfStock'))
     : item.kind === 'vaccine' ? t('shopweb.card.eligibility') : t('shopweb.card.providerBooking');
-  let action: string;
-  if (item.kind === 'product') action = inCart ? t('shopweb.card.inCart') : t('shopweb.card.add');
-  else if (item.kind === 'lab') action = t('shopweb.card.bookSlot');
-  else action = inCart ? t('shopweb.card.inCart') : t('shopweb.card.bookSlot');
+
+  const inCart = quantity > 0;
+  const max = maxQuantity(item);
+
+  let action: React.ComponentProps<typeof M2ProductCard>['action'];
+  let stepper: React.ComponentProps<typeof M2ProductCard>['stepper'];
+
+  if (item.kind === 'product') {
+    if (inCart) {
+      stepper = {
+        quantity,
+        onIncrease: onAdd,
+        onDecrease: () => onSetQuantity(quantity - 1),
+        decreaseLabel: t('cart.decrease', { name: item.name }),
+        increaseLabel: t('cart.increase', { name: item.name }),
+        countLabel: t('cart.inCart', { count: quantity }),
+        max,
+        disabled: quantity >= max,
+      };
+    } else {
+      action = {
+        label: t('shopweb.card.add'),
+        spoken: `${t('shopweb.card.add')}, ${item.name}`,
+        onPress: onAdd,
+        disabled: cannotAdd(item),
+        tone: 'outline',
+      };
+    }
+  } else if (item.kind === 'lab') {
+    action = {
+      label: t('shopweb.card.bookSlot'),
+      spoken: `${t('shopweb.card.bookSlot')}, ${item.name}`,
+      onPress: onAdd,
+      tone: 'positive',
+    };
+  } else {
+    // consultation or vaccine
+    if (inCart) {
+      stepper = {
+        quantity,
+        onIncrease: () => {},
+        onDecrease: () => onSetQuantity(0),
+        decreaseLabel: t('cart.decrease', { name: item.name }),
+        increaseLabel: t('cart.increase', { name: item.name }),
+        countLabel: t('cart.inCart', { count: quantity }),
+        max: 1,
+        disabled: true,
+      };
+    } else {
+      action = {
+        label: t('shopweb.card.bookSlot'),
+        spoken: `${t('shopweb.card.bookSlot')}, ${item.name}`,
+        onPress: onAdd,
+        tone: 'positive',
+      };
+    }
+  }
+
   return (
     <M2ProductCard
       testID={`m2w-card-${item.id}`}
@@ -64,8 +130,8 @@ function ShopCard({ item, inCart, onOpen, onAdd }: { item: LiveCatalogItem; inCa
       footnote={item.requiresPrescription ? t('m2.med.rxNeeded') : t(kindLabel(item.kind))}
       onOpen={onOpen}
       label={`${item.name}, ${item.pack}, ${money(item.pricePaise)}`}
-      // Starts with what it shows (label-in-name, WCAG 2.5.3), then which item.
-      action={{ label: action, spoken: `${action}, ${item.name}`, onPress: onAdd, disabled: cannotAdd(item), tone: item.kind === 'product' ? 'outline' : 'positive' }}
+      action={action}
+      stepper={stepper}
     />
   );
 }
@@ -143,7 +209,7 @@ function ShopBrowse({ signedIn, filters, onFilter, onOpen, onBookLab }: {
   const counts = { all: all.data?.total, product: products.data?.total, lab: labs.data?.total, consultation: consults.data?.total, vaccine: vaccines.data?.total };
   const items = useMemo(() => sortItems(results.data?.items ?? [], sort), [results.data, sort]);
   const total = results.data?.total ?? 0;
-  const { add, inCart, toast } = useAddToCart(onBookLab, signedIn ? undefined : showCartRail);
+  const { add, inCart, getQuantity, setQuantity, toast } = useAddToCart(onBookLab, signedIn ? undefined : showCartRail);
   const filtered = filters.kind !== 'all' || filters.category !== 'all';
   const front = !filters.q && !filtered && page === 0;
 
@@ -189,7 +255,13 @@ function ShopBrowse({ signedIn, filters, onFilter, onOpen, onBookLab }: {
         {items.map((item, index) => (
           <li key={item.id}>
             <Rise index={Math.min(index, RISE_STEPS)} style={CELL}>
-              <ShopCard item={item} inCart={inCart(item)} onOpen={() => onOpen(item)} onAdd={() => add(item)} />
+              <ShopCard
+                item={item}
+                quantity={getQuantity(item)}
+                onOpen={() => onOpen(item)}
+                onAdd={() => add(item)}
+                onSetQuantity={(q) => setQuantity(item, q)}
+              />
             </Rise>
           </li>
         ))}
