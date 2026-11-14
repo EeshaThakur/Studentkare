@@ -10,6 +10,12 @@ import { afterEach } from 'vitest';
 
 afterEach(() => {
   cleanup();
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.clear();
+    if (typeof sessionStorage !== 'undefined') sessionStorage.clear();
+  } catch {
+    /* storage unavailable */
+  }
 });
 
 if (typeof window !== 'undefined' && !window.matchMedia) {
