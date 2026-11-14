@@ -77,10 +77,10 @@ export function WebShopFront({ signedIn, onFilter }: { signedIn: boolean; onFilt
         </div>
       </div>
 
-      {/* The ways to order, as on M2Medicines: the same cards, five a row here. */}
+      {/* The ways to order, as on M2Medicines: balanced 5 across on tablet and desktop. */}
       <Rise index={2}>
         <View accessibilityLabel={t('m2w.quick')} aria-label={t('m2w.quick')} {...webAttrs({ role: 'group' })}>
-          <M2Grid columns={{ phone: 2, tablet: 3, desktop: 5 }}>
+          <M2Grid columns={{ phone: 2, tablet: 5, desktop: 5 }}>
             <LiftCard label={t('m2.med.rx')} onPress={() => navigate('prescriptions')} fill testID="m2w-rx" style={styles.quick}>
               <Gradient colors={NAVY_STOPS} style={styles.rxCard}>
                 <Icon name="doc-upload" size={22} color={color.onHero} strokeWidth={2.1} />

@@ -36,7 +36,7 @@
   background: var(--sk-color-surface);
   border-bottom: 1px solid var(--sk-color-rule-soft);
 }
-.sk-psite-header__top { display: flex; align-items: center; gap: 26px; flex-wrap: wrap; }
+.sk-psite-header__top { display: flex; align-items: center; gap: clamp(var(--sk-space-12), 2vw, 26px); flex-wrap: nowrap; }
 
 .sk-psite-brand {
   display: inline-flex; align-items: center; gap: var(--sk-space-10);
@@ -96,6 +96,7 @@
 
 @media (max-width: 1180px) {
   /* The seven nav items get their own scrolling row below the brand. */
+  .sk-psite-header__top { flex-wrap: wrap; }
   .sk-psite-nav { order: 3; flex-basis: 100%; }
 }
 @media (max-width: 520px) {
