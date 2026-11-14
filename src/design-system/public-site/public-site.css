@@ -299,6 +299,11 @@
   .sk-psite-footer__grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
   .sk-psite-footer__brandcol { grid-column: 1 / -1; }
 }
+@media (max-width: 899px) {
+  .sk-psite-footer__bottom {
+    padding-bottom: calc(var(--sk-space-32) + 64px + env(safe-area-inset-bottom, 0px));
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .sk-psite :where(*) { transition: none !important; }

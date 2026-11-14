@@ -6,7 +6,7 @@ import { Rise } from '@/design-system';
 import { CanvasVideo } from '@/design-system/art';
 import {
   Gradient, GradientHeroCard, HeroCarousel, LiftCard, M2Card, M2Grid, M2ListRow, M2Responsive, M2SectionHead, NAVY_STOPS, NotYetTile, SERVICE_HUES,
-  SoftTileGrid, heroStops, m2Text, webAttrs,
+  SoftTileGrid, heroStops, m2Text, useM2Layout, webAttrs,
 } from '@/design-system/m2';
 import type { HeroSlide } from '@/design-system/m2';
 import { color, font, fontWeight, radius, shadow, shadowStyle, space } from '@/design-system/theme';
@@ -18,6 +18,75 @@ import { orderLinePhone } from '@/features/m2store/data/orderLine';
 import { GenericsCompare } from '@/features/m2store/views/GenericsCompare';
 import { packageMeta } from '@/features/m2store/views/M2LabsView';
 import { biggestPackage, useLabPackages } from '@/features/m2store/data/useLabPackages';
+
+function WaysToOrder({ phone }: { phone: string | null }) {
+  const t = useT();
+  const layout = useM2Layout();
+
+  const rxCard = (
+    <LiftCard label={t('m2.med.rx')} onPress={() => navigate('prescriptions')} fill testID="m2w-rx" style={styles.quick}>
+      <Gradient colors={NAVY_STOPS} style={[styles.rxCard, layout === 'phone' ? styles.rxCardPhone : null]}>
+        <Icon name="doc-upload" size={22} color={color.onHero} strokeWidth={2.1} />
+        <Text style={styles.rxText}>{t('m2.med.rx')}</Text>
+      </Gradient>
+    </LiftCard>
+  );
+
+  const callCard = phone ? (
+    <LiftCard label={t('m2.callOrderSpoken', { number: phone })} onPress={() => void Linking.openURL(`tel:${phone}`)} fill testID="m2w-call" style={[styles.quick, styles.whiteCard]}>
+      <Icon name="phone" size={22} color={color.action} strokeWidth={2.1} />
+      <Text style={styles.quickText}>{t('m2.callOrder')}</Text>
+    </LiftCard>
+  ) : (
+    <NotYetTile icon="phone" title={t('m2.callOrder')} note={t('m2.notYet')} fill style={styles.quick} testID="m2w-call-unavailable" />
+  );
+
+  const chatCard = (
+    <NotYetTile icon="message-circle" title={t('m2.med.chat')} note={t('m2.soon')} fill style={styles.quick} testID="m2w-chat" />
+  );
+
+  const pickupCard = (
+    <M2Card fill style={[styles.quick, styles.info]} testID="m2w-pickup">
+      <Text style={[styles.infoEyebrow, { color: color.positive }]}>{t('m2.med.pickup')}</Text>
+      <Text style={m2Text.cardTitle}>{t('m2.med.pickupBody')}</Text>
+    </M2Card>
+  );
+
+  const blockCard = (
+    <M2Card fill style={[styles.quick, styles.info]} testID="m2w-block">
+      <Text style={[styles.infoEyebrow, { color: color.action }]}>{t('m2.med.block')}</Text>
+      <Text style={m2Text.cardTitle}>{t('m2.med.blockBody')}</Text>
+    </M2Card>
+  );
+
+  return (
+    <Rise index={2}>
+      <View accessibilityLabel={t('m2w.quick')} aria-label={t('m2w.quick')} {...webAttrs({ role: 'group' })}>
+        {layout === 'phone' ? (
+          <View style={{ gap: space.s12 }}>
+            {rxCard}
+            <View style={{ flexDirection: 'row', gap: space.s12 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>{callCard}</View>
+              <View style={{ flex: 1, minWidth: 0 }}>{chatCard}</View>
+            </View>
+            <View style={{ flexDirection: 'row', gap: space.s12 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>{pickupCard}</View>
+              <View style={{ flex: 1, minWidth: 0 }}>{blockCard}</View>
+            </View>
+          </View>
+        ) : (
+          <M2Grid columns={{ tablet: 5, desktop: 5 }}>
+            {rxCard}
+            {callCard}
+            {chatCard}
+            {pickupCard}
+            {blockCard}
+          </M2Grid>
+        )}
+      </View>
+    </Rise>
+  );
+}
 
 /**
  * The top of /shop above phone width in the Mobile 2.0 language: the campus
@@ -77,36 +146,8 @@ export function WebShopFront({ signedIn, onFilter }: { signedIn: boolean; onFilt
         </div>
       </div>
 
-      {/* The ways to order, as on M2Medicines: balanced 5 across on tablet and desktop. */}
-      <Rise index={2}>
-        <View accessibilityLabel={t('m2w.quick')} aria-label={t('m2w.quick')} {...webAttrs({ role: 'group' })}>
-          <M2Grid columns={{ phone: 2, tablet: 5, desktop: 5 }}>
-            <LiftCard label={t('m2.med.rx')} onPress={() => navigate('prescriptions')} fill testID="m2w-rx" style={styles.quick}>
-              <Gradient colors={NAVY_STOPS} style={styles.rxCard}>
-                <Icon name="doc-upload" size={22} color={color.onHero} strokeWidth={2.1} />
-                <Text style={styles.rxText}>{t('m2.med.rx')}</Text>
-              </Gradient>
-            </LiftCard>
-            {phone ? (
-              <LiftCard label={t('m2.callOrderSpoken', { number: phone })} onPress={() => void Linking.openURL(`tel:${phone}`)} fill testID="m2w-call" style={[styles.quick, styles.whiteCard]}>
-                <Icon name="phone" size={22} color={color.action} strokeWidth={2.1} />
-                <Text style={styles.quickText}>{t('m2.callOrder')}</Text>
-              </LiftCard>
-            ) : (
-              <NotYetTile icon="phone" title={t('m2.callOrder')} note={t('m2.notYet')} fill style={styles.quick} testID="m2w-call-unavailable" />
-            )}
-            <NotYetTile icon="message-circle" title={t('m2.med.chat')} note={t('m2.soon')} fill style={styles.quick} testID="m2w-chat" />
-            <M2Card fill style={[styles.quick, styles.info]} testID="m2w-pickup">
-              <Text style={[styles.infoEyebrow, { color: color.positive }]}>{t('m2.med.pickup')}</Text>
-              <Text style={m2Text.cardTitle}>{t('m2.med.pickupBody')}</Text>
-            </M2Card>
-            <M2Card fill style={[styles.quick, styles.info]} testID="m2w-block">
-              <Text style={[styles.infoEyebrow, { color: color.action }]}>{t('m2.med.block')}</Text>
-              <Text style={m2Text.cardTitle}>{t('m2.med.blockBody')}</Text>
-            </M2Card>
-          </M2Grid>
-        </View>
-      </Rise>
+      {/* The ways to order, as on M2Medicines: balanced 5 across on tablet and desktop, structured hierarchy on phone. */}
+      <WaysToOrder phone={phone} />
 
       <div className="sk-m2w-bento sk-m2w-bento--cats">
         <div className="sk-m2w-generics">
@@ -167,6 +208,7 @@ const styles = StyleSheet.create({
   grow: { flexGrow: 1 },
   quick: { minHeight: 86, borderRadius: radius.xl },
   rxCard: { flex: 1, borderRadius: radius.xl, padding: space.s12, gap: space.s8 },
+  rxCardPhone: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.s16, paddingVertical: space.s14, gap: space.s12 },
   rxText: { fontFamily: font.family.sans, fontSize: font.size.bodySm, lineHeight: font.size.bodySm + space.s4, fontWeight: fontWeight(font.weight.heavy), color: color.onHero },
   whiteCard: { padding: space.s12, gap: space.s8, backgroundColor: color.surface, ...shadowStyle(shadow.card) },
   quickText: { fontFamily: font.family.sans, fontSize: font.size.bodySm, lineHeight: font.size.bodySm + space.s4, fontWeight: fontWeight(font.weight.heavy), color: color.text },
