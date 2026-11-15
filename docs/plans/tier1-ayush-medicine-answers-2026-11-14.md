@@ -96,4 +96,5 @@ What was built differs from the design above in two ways:
    commerce session. Only the id and brand name leave that function.
 
 Switch: `ai.ayush_medicine_handoff_enabled` (off). Links offered: `ai.ayush_medicine_handoff_links_max` (3).
-Still to build: the link row in the three Ayush chat surfaces, with the sentence in English, Telugu and Hindi.
+The link row is in the shared Ayush thread (Ask Ayush page, floating widget, Expo app) and the older web panel,
+with the sentence in English, Telugu and Hindi. The app shows its own sentence, not the server's English one.

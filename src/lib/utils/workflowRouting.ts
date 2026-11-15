@@ -57,3 +57,19 @@ export const navigate = (path: RoutePath | '/', next?: RoutePath) => {
   window.scrollTo({ top: 0, behavior: 'instant' });
 };
 
+
+/**
+ * Open one medicine's page in "Know your medicine" from code that may sit
+ * outside the router (the floating Ayush widget). Same route and query as
+ * the shop uses: /medicine-info?medicine=<id>.
+ */
+export const openMedicineInfo = (medicineId: string) => {
+  const targetUrl = `/medicine-info?medicine=${encodeURIComponent(medicineId)}`;
+  if (globalNavigator) {
+    globalNavigator(targetUrl);
+  } else {
+    window.history.pushState(null, '', targetUrl);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }
+  window.scrollTo({ top: 0, behavior: 'instant' });
+};
