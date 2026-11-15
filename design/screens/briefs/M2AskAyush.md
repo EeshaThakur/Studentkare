@@ -25,7 +25,7 @@
 
 ## Where it links to
 
-`M2Consults`, `M2Home`, `M2Insights`, `M2Profile` · also: SOS (href `#` on the canvas; the app opens the existing SOS flow, SosBeacon); phone call (`tel:14416`)
+`M2Consults`, `M2Home`, `M2Insights`, `M2Profile`, `M2MedicineInfo` (one medicine's page, from a medicine hand-off) · also: SOS (href `#` on the canvas; the app opens the existing SOS flow, SosBeacon); phone call (`tel:14416`)
 
 ## States shown in the design's preview switcher
 
@@ -50,3 +50,12 @@ Tier 1: AI answers about the student's own records, consent banner, crisis line.
 None. Every drawing on this board has a manifest icon.
 
 > Icons, glyphs and illustrations live in `design/icons/` and `design/illustrations/` — names match `design/icons/icon-manifest.json`. The boards draw icons as inline SVG; this list names the manifest icon for each drawing. Colours: see `design/screens/mobile-2-supersedes.md`. Verify with `node scripts/icons/check-icons.mjs --screen M2AskAyush`.
+
+## Medicine hand-off (founder, 2026-11-14: option A, always)
+
+Plan: `docs/plans/tier1-ayush-medicine-answers-2026-11-14.md`. When the server answers `MEDICINE_HANDOFF`, the
+Ayush bubble shows one fixed sentence in the reader's language and, under it, one link per medicine named (the
+brand name with `arrow-right`, the same link style as the no-source next steps). Each link opens that medicine in
+`M2MedicineInfo`. Nothing about the medicine is shown in the chat. After a dose or "which medicine" refusal the
+same links may follow the refusal. Where the medicine page cannot be opened, the sentence shows without links.
+No new icon.
