@@ -318,7 +318,7 @@ def test_the_same_bytes_twice_are_one_record(harness, monkeypatch):  # noqa: F81
     again = _upload(client, headers, name="a different name.pdf")
     assert (first.status_code, again.status_code) == (201, 200)
     assert again.json() == {"id": first.json()["id"], "intakeId": first.json()["intakeId"], "duplicate": True,
-                            "kind": "blood", "matchedVia": "filename"}
+                            "kind": "blood", "matchedVia": "filename", "category": "LAB", "filedForYou": False}
     with factory() as db:
         assert db.scalar(select(func.count()).select_from(M.Document)) == 1
     # Filed under another category it is a record of its own (category-keyed flows rely on that).
