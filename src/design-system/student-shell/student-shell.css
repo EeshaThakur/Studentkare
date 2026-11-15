@@ -59,8 +59,13 @@
 .sk-sshell__search input::placeholder { color: var(--sk-color-text-3); }
 /* One line of crisis help under every signed-in page (the public footer is not drawn here). */
 .sk-sshell__crisis { margin-top: var(--sk-space-32); padding-top: var(--sk-space-16); border-top: 1px solid var(--sk-color-rule-soft); font-size: var(--sk-text-caption); }
-.sk-sshell__crisis a { color: var(--sk-color-text-2); text-decoration: none; }
+.sk-sshell__crisis a {
+  display: inline-block; box-sizing: border-box;
+  min-width: var(--sk-size-touch-target); min-height: var(--sk-size-touch-target);
+  padding-block: var(--sk-space-14); color: var(--sk-color-text-2); text-decoration: none;
+}
 .sk-sshell__crisis a:hover { color: var(--sk-color-action); }
+.sk-sshell__crisis a:focus-visible { outline: 3px solid var(--sk-color-focus); outline-offset: 3px; }
 .sk-sshell__crisis strong { color: var(--sk-color-danger); }
 .sk-sshell__icon-btn {
   position: relative; flex: none;
