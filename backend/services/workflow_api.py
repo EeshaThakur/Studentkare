@@ -235,8 +235,10 @@ def upload_document(response: Response, title: str = Form(..., min_length=1, max
     if category not in {"LAB", "PRESCRIPTION", "VACCINE", "CAMP_REPORT", "DISCHARGE_SUMMARY", "OTHER"}:
         raise HTTPException(422, "Choose a supported record category.")
     content = upload_files.read_capped(file.file, 10 * 1024 * 1024, "Files must be 10 MB or smaller.")
-    if not upload_files.declared_type_matches(content, file.content_type, upload_files.DOCUMENT_TYPES):
-        raise HTTPException(422, "Upload a valid PDF, PNG, or JPEG file.")
+    # The stored type is the one the bytes are, never the one the sender declared.
+    mime_type = upload_files.vault_document_type(content, file.content_type)
+    if not mime_type:
+        raise HTTPException(422, "Upload a valid PDF, PNG, JPEG, or Word (.docx) file.")
     # A prescription is never stored unscanned: no offline bypass for that category, in any environment.
     scan_file_for_viruses(content, allow_offline_bypass=category != "PRESCRIPTION")
     # The same bytes again in the same category are the same record: return it, store
@@ -253,7 +255,7 @@ def upload_document(response: Response, title: str = Form(..., min_length=1, max
                 "matchedVia": existing.classification_source or None}
     filename = upload_files.safe_filename(file.filename, "record")
     row = M.Document(id=new_id(), account_id=user["id"], title=title.strip(), category=category, filename=filename,
-                     mime_type=file.content_type, content=content, created_at=time.time(), checksum_sha256=digest)
+                     mime_type=mime_type, content=content, created_at=time.time(), checksum_sha256=digest)
     db.add(row)
     audit(db, user, "DOCUMENT_UPLOADED", row.id)
     # The record is the student's from here on: committed before anything is read, filed
