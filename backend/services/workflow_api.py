@@ -265,7 +265,7 @@ def upload_document(response: Response, title: str = Form(..., min_length=1, max
         category = document_filing.starting_category(filename)
     row = M.Document(id=new_id(), account_id=user["id"], title=title.strip(), category=category, filename=filename,
                      category_source=document_filing.CATEGORY_AUTO if choose_for_me else "",
-                     mime_type=file.content_type, content=content, created_at=time.time(), checksum_sha256=digest)
+                     mime_type=mime_type, content=content, created_at=time.time(), checksum_sha256=digest)
     db.add(row)
     audit(db, user, "DOCUMENT_UPLOADED", row.id)
     # The record is the student's from here on: committed before anything is read, filed
