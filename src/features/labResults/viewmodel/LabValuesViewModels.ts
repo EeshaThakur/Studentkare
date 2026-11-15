@@ -4,6 +4,7 @@ import type { ViewModel } from '@/core/store/ViewModel';
 import {
   labResultsRepository,
   type ConfirmResult,
+  type DraftInput,
   type LabResultsRepository,
   type LabValue,
   type LabValuesList,
@@ -214,6 +215,10 @@ export type CheckError = '' | 'validation' | 'conflict' | 'network';
 let localCounter = 0;
 const nextLocalId = () => `row-${++localCounter}`;
 
+/** A non-secret protocol key, stable only for one immutable in-memory batch. */
+const draftRequestId = () => typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+  ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
 const blankRow = (): CheckRow => ({
   localId: nextLocalId(), serverId: null, ticked: false, dirty: true, testCode: null, testName: '',
   value: '', unit: '', refLow: '', refHigh: '', refText: '',
@@ -231,14 +236,15 @@ export class ReportCheckViewModel implements ViewModel {
   errorText = '';
   result: ConfirmResult | null = null;
   private disposed = false;
+  private pendingDrafts: { rows: CheckRow[]; input: DraftInput } | null = null;
 
   constructor(
     private readonly documentId: string,
     private readonly limits: CheckLimits,
     private readonly repository: LabResultsRepository = labResultsRepository,
   ) {
-    makeAutoObservable<ReportCheckViewModel, 'repository' | 'documentId' | 'limits' | 'disposed'>(
-      this, { repository: false, documentId: false, limits: false, disposed: false }, { autoBind: true });
+    makeAutoObservable<ReportCheckViewModel, 'repository' | 'documentId' | 'limits' | 'disposed' | 'pendingDrafts'>(
+      this, { repository: false, documentId: false, limits: false, disposed: false, pendingDrafts: false }, { autoBind: true });
   }
 
   get tickedRows(): CheckRow[] {
@@ -266,6 +272,7 @@ export class ReportCheckViewModel implements ViewModel {
 
   /** Resume drafts already on the server for this report (unticked), and load the test list. */
   async load(): Promise<void> {
+    if (this.step === 'saving') return;
     this.disposed = false;
     this.step = 'loading';
     try {
@@ -278,6 +285,7 @@ export class ReportCheckViewModel implements ViewModel {
         this.reference = reference;
         this.maxRows = values.maxRows;
         this.rows = drafts.map(v => rowFromValue(v, nextLocalId()));
+        this.pendingDrafts = null;
         if (drafts[0]) {
           this.collectedOn = drafts[0].collectedOn;
           this.labName = drafts[0].labName;
@@ -294,10 +302,12 @@ export class ReportCheckViewModel implements ViewModel {
   }
 
   removeRow(localId: string): void {
+    if (this.step !== 'check') return;
     this.rows = this.rows.filter(r => r.localId !== localId);
   }
 
   updateRow(localId: string, patch: Partial<Omit<CheckRow, 'localId' | 'serverId' | 'dirty' | 'ticked'>>): void {
+    if (this.step !== 'check') return;
     this.rows = this.rows.map(r => (r.localId === localId ? { ...r, ...patch, dirty: true } : r));
   }
 
@@ -311,10 +321,12 @@ export class ReportCheckViewModel implements ViewModel {
   }
 
   setTicked(localId: string, ticked: boolean): void {
+    if (this.step !== 'check') return;
     this.rows = this.rows.map(r => (r.localId === localId ? { ...r, ticked } : r));
   }
 
   setReport(fields: { collectedOn?: string; labName?: string }): void {
+    if (this.step !== 'check') return;
     if (fields.collectedOn !== undefined) this.collectedOn = fields.collectedOn;
     if (fields.labName !== undefined) this.labName = fields.labName;
     this.rows = this.rows.map(r => ({ ...r, dirty: true }));
@@ -322,41 +334,74 @@ export class ReportCheckViewModel implements ViewModel {
 
   /**
    * Send the ticked rows (new ones as drafts, edited ones as corrections), then
-   * confirm exactly those ids. The server saves all or nothing and discards the
-   * report's unticked drafts.
+   * confirm exactly those ids. Draft/PATCH commits are retained immediately;
+   * confirmation is atomic and discards the report's unticked drafts.
    */
   async save(): Promise<void> {
     if (!this.canSave) return;
     this.step = 'saving';
     this.error = '';
     this.errorText = '';
-    const ticked = this.tickedRows;
-    try {
-      const fresh = ticked.filter(r => r.serverId === null);
-      const edited = ticked.filter(r => r.serverId !== null && r.dirty);
-      const ids = new Map<string, string>();
-      if (fresh.length > 0) {
-        const res = await this.repository.addDrafts(this.documentId, {
-          collectedOn: this.collectedOn, labName: this.labName.trim(), rows: fresh.map(toValueInput),
-        });
-        fresh.forEach((r, i) => { const item = res.items[i]; if (item) ids.set(r.localId, item.id); });
-        if (ids.size !== fresh.length) throw new ApiError('The server returned an invalid response.', 502);
+    const ticked = this.tickedRows.map(row => ({ ...row }));
+    const collectedOn = this.collectedOn;
+    const labName = this.labName.trim();
+    const sameInput = (row: CheckRow, input: CheckRow, date: string, lab: string) =>
+      JSON.stringify(toValueInput(row)) === JSON.stringify(toValueInput(input))
+      && collectedOn === date && labName === lab;
+    const markWritten = (row: CheckRow, serverId: string, date = collectedOn, lab = labName) => {
+      runInAction(() => {
+        this.rows = this.rows.map(current => current.localId === row.localId
+          ? { ...current, serverId, dirty: !sameInput(current, row, date, lab)
+            || this.collectedOn !== date || this.labName.trim() !== lab } : current);
+      });
+    };
+    const resumeDrafts = async () => {
+      const pending = this.pendingDrafts;
+      if (!pending) return;
+      const res = await this.repository.addDrafts(this.documentId, pending.input);
+      if (this.disposed) return;
+      const ids = res.items.map(item => item.id);
+      if (res.documentId !== this.documentId || ids.length !== pending.rows.length
+          || ids.some(id => typeof id !== 'string' || !id) || new Set(ids).size !== ids.length) {
+        throw new ApiError('', 502);
       }
+      pending.rows.forEach((row, index) => {
+        const id = ids[index];
+        if (!id) return;
+        const selected = ticked.find(item => item.localId === row.localId);
+        if (selected) {
+          selected.serverId = id;
+          selected.dirty = !sameInput(selected, row, pending.input.collectedOn, pending.input.labName);
+        }
+        // Retain the committed id even if a subsequent correction fails.
+        markWritten(row, id, pending.input.collectedOn, pending.input.labName);
+      });
+      this.pendingDrafts = null;
+    };
+    try {
+      await resumeDrafts();
+      if (this.disposed) return;
+      const fresh = ticked.filter(r => r.serverId === null);
+      if (fresh.length > 0) {
+        this.pendingDrafts = { rows: fresh.map(row => ({ ...row })), input: {
+          requestId: draftRequestId(), collectedOn, labName, rows: fresh.map(toValueInput),
+        } };
+        await resumeDrafts();
+      }
+      if (this.disposed) return;
+      const edited = ticked.filter(r => r.serverId !== null && r.dirty);
       for (const r of edited) {
         if (r.serverId) {
           await this.repository.correctDraft(r.serverId, {
-            ...toValueInput(r), collectedOn: this.collectedOn, labName: this.labName.trim(),
+            ...toValueInput(r), collectedOn, labName,
           });
+          if (this.disposed) return;
+          markWritten(r, r.serverId);
         }
       }
       if (this.disposed) return;
-      runInAction(() => {
-        this.rows = this.rows.map(r => {
-          const id = ids.get(r.localId);
-          return id || (r.ticked && r.serverId) ? { ...r, serverId: id ?? r.serverId, dirty: false } : r;
-        });
-      });
-      const confirmIds = this.tickedRows.map(r => r.serverId).filter((id): id is string => id !== null);
+      const confirmIds = ticked.map(r => r.serverId).filter((id): id is string => id !== null);
+      if (confirmIds.length !== ticked.length) throw new ApiError('', 502);
       const result = await this.repository.confirm(this.documentId, confirmIds);
       if (this.disposed) return;
       runInAction(() => { this.result = result; this.step = 'saved'; });
@@ -364,6 +409,9 @@ export class ReportCheckViewModel implements ViewModel {
       if (this.disposed) return;
       runInAction(() => {
         const status = error instanceof ApiError ? error.status : 0;
+        // Validation is a definitive refusal. Let corrected input form a new
+        // batch; transport/invalid-response failures retain the immutable key.
+        if (status === 422) this.pendingDrafts = null;
         this.error = status === 409 ? 'conflict' : status === 422 ? 'validation' : 'network';
         this.errorText = messageOf(error);
         this.step = 'check';
@@ -381,5 +429,6 @@ export class ReportCheckViewModel implements ViewModel {
     this.error = '';
     this.errorText = '';
     this.result = null;
+    this.pendingDrafts = null;
   }
 }
