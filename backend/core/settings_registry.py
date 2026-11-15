@@ -721,6 +721,13 @@ declare("documents.backfill_page_size", INT, 200, area="documents", unit="docume
 
 # Per-account and per-sender limits on the costly or abusable endpoints (audit L6).
 # The global per-session limiter (core/rate_limiter.py) is too coarse for these.
+# Medicine hand-off in Agent Ayush (docs/plans/tier1-ayush-medicine-answers-2026-11-14.md, option A,
+# approved 2026-11-14). Off until the founder switches it on after the clinical lead has tried it (D-AM-5).
+declare("ai.ayush_medicine_handoff_enabled", BOOL, False, area="ai",
+        description="When on, a question that names a published medicine gets a link to its Medicine info page. "
+                    "Ayush quotes nothing about the medicine and no AI model is used.")
+declare("ai.ayush_medicine_handoff_links_max", INT, 3, area="ai", unit="links", minimum=1, maximum=5,
+        description="The most Medicine info links Agent Ayush offers when a question names several medicines.")
 declare("ai.ayush_questions_per_account_per_hour", INT, 30, area="ai", unit="questions per hour", minimum=5,
         maximum=500, description="Questions one account may ask Agent Ayush in an hour.")
 declare("support.inquiries_per_email_per_day", INT, 3, area="support", unit="inquiries per 24 hours", minimum=1,

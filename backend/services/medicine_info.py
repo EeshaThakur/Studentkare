@@ -60,7 +60,7 @@ from services.medicine_master import (
     ingredients_by_medicine,
     published_medicine_clause,
 )
-from services.medicine_search import Candidate, prefilter_terms, rank
+from services.medicine_search import Candidate, name_words, numbers, prefilter_terms, rank
 from services.student_time import default_zone, local_today
 from services.workflow_auth import StrictModel, authenticated_user, limit, workflow_db
 
@@ -280,6 +280,47 @@ def _matches(db: Session, text: str, *, printed: bool) -> list[dict]:
     ranked = rank(candidates, text, printed=printed, threshold=float(setting("medicine_info.match_min_similarity", db)),
                   limit=int(setting("medicine_info.results_max", db)))
     return [_summary(by_id[c.id], ingredients.get(c.id, []), rows.get(c.id, {}), c.matched_on) for c in ranked]
+
+
+HANDOFF_WORDS_MAX = 40
+HANDOFF_SINGLE_WORD_MIN = 4
+
+
+def published_named_in(db: Session, text: str, *, limit: int) -> list[dict]:
+    """Published medicines whose brand name is written out in ``text``. Returns id and brand only.
+
+    For Agent Ayush's hand-off (plan tier1-ayush-medicine-answers-2026-11-14, option A).
+    Stricter than search on purpose: every word of the brand must appear in the
+    text exactly, so an ordinary sentence is not mistaken for a medicine and a
+    typo simply does not hand off. A one-word brand shorter than four letters
+    never matches. The review rows are read only to check that the medicine is
+    published; nothing from the monograph or the composition is returned.
+    """
+    asked = list(dict.fromkeys(name_words(text)))[:HANDOFF_WORDS_MAX]
+    if not asked:
+        return []
+    clauses = []
+    for word in asked:
+        clauses += [M.Medicine.name.ilike(f"{word}%"), M.Medicine.name.ilike(f"% {word}%")]
+    medicines = list(db.scalars(select(M.Medicine).where(published_medicine_clause(), or_(*clauses))
+                                .order_by(M.Medicine.name, M.Medicine.id).limit(CANDIDATES_MAX)))
+    ids = {m.id for m in medicines}
+    ingredients = ingredients_by_medicine(db, ids)
+    rows = rows_by_medicine(db, ids)
+    asked_words, asked_numbers = set(asked), numbers(text)
+    found = []
+    for medicine in medicines:
+        brand_words = name_words(medicine.name)
+        if not brand_words or not set(brand_words) <= asked_words:
+            continue
+        if len(brand_words) == 1 and len(brand_words[0]) < HANDOFF_SINGLE_WORD_MIN:
+            continue
+        if not is_published(medicine, identity_values(medicine, ingredients.get(medicine.id, [])), rows.get(medicine.id, {})):
+            continue
+        # "Dolo 650" asked: the 650 comes before the 500.
+        same_number = bool(asked_numbers & numbers(medicine.name))
+        found.append((not same_number, -len(brand_words), medicine.name.lower(), medicine.id, medicine.name))
+    return [{"id": medicine_id, "brand": brand} for *_order, medicine_id, brand in sorted(found)[:limit]]
 
 
 def _summary(medicine: M.Medicine, ingredients: list[M.MedicineIngredient], rows: dict[str, M.MedicineInfoField],
