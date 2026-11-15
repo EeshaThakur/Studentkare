@@ -15,7 +15,7 @@ from test_workflow_api import harness, login, register  # noqa: F401 — pytest 
 from core import rule_l
 from core import workflow_models as M
 from services import newsroom, newsroom_cover
-from services.newsroom_samples import seed_sample_posts
+from services.newsroom_samples import SAMPLES, seed_sample_posts
 
 OPS = "/api/ops/posts"
 WORK = "/api/work/post-reviews"
@@ -287,7 +287,7 @@ def test_samples_are_marked_and_never_fake_a_review(harness):
     client, factory, codes = harness
     account(factory, "demo-super_admin", "SUPER_ADMIN")
     with factory() as db:
-        assert seed_sample_posts(db) == 5
+        assert seed_sample_posts(db) == len(SAMPLES)
         assert seed_sample_posts(db) == 0   # idempotent
         db.commit()
         rows = db.scalars(select(M.Post)).all()
@@ -296,6 +296,17 @@ def test_samples_are_marked_and_never_fake_a_review(harness):
     assert tips and all(r.status == "DRAFT" and not r.reviewed_hash for r in tips)
     items = client.get("/api/posts").json()
     assert all(i["sample"] for i in items["items"])
+    # Every stand-alone template has a sample, each body is one an editor could have saved, and none is health content
+    # that would need (and so fake) a clinician's review.
+    # (A series episode belongs to a series, which the series scheduler makes; it has no stand-alone sample.)
+    assert {sample["template"] for sample in SAMPLES} == set(newsroom.TEMPLATES) - {"SERIES_EPISODE"}
+    for sample in SAMPLES:
+        assert newsroom.validate_body(sample["template"], sample["body"], set()) == sample["body"]
+        assert sample["title"].startswith("Sample:") and "ample" in sample["summary"]
+    with factory() as db:
+        pol = newsroom.policy(db)
+        live = [r for r in db.scalars(select(M.Post)) if r.status == "PUBLISHED"]
+        assert live and not any(newsroom.needs_review(r, pol) for r in live)
 
 
 def test_cover_colours_match_the_design_tokens():
