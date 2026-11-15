@@ -120,6 +120,14 @@ DEMO_CATALOG = [
         {"id": "demo-general-consult", "kind": "consultation", "name": "General Physician Teleconsultation", "brand": "Studentkare Care", "category": "general-care", "pack": "30-minute online video consult", "price_paise": 29900, "mrp_paise": 49900, "stock": 0, "description": f"{SAMPLE_NOTE} Telehealth consultation concept with a verified doctor."},
         {"id": "demo-derma-consult", "kind": "consultation", "name": "Skincare & Dermatology Consult", "brand": "Kindskin Care", "category": "skin", "pack": "20-minute specialist consult", "price_paise": 49900, "mrp_paise": 79900, "stock": 0, "description": f"{SAMPLE_NOTE} Specialist skin assessment session concept."},
         {"id": "demo-nutrition-consult", "kind": "consultation", "name": "Dietitian & Nutrition Advisory", "brand": "Nourish Care", "category": "nutrition", "pack": "45-minute nutrition planning session", "price_paise": 39900, "mrp_paise": 59900, "stock": 0, "description": f"{SAMPLE_NOTE} Student meal-planning and nutrition consult concept."},
+        # More sample consults, so the Doctors page and Find care have several departments to show.
+        # Each is the demo clinician's, with a week of sample times like the three above.
+        {"id": "demo-mental-consult", "kind": "consultation", "name": "Mental Wellbeing Consult", "brand": "Studentkare Care", "category": "mental-wellbeing", "pack": "45-minute online video consult", "price_paise": 39900, "mrp_paise": 59900, "stock": 0, "description": f"{SAMPLE_NOTE} Sample listing for a wellbeing consult."},
+        {"id": "demo-womens-consult", "kind": "consultation", "name": "Women's Health Consult", "brand": "Studentkare Care", "category": "womens-health", "pack": "30-minute online video consult", "price_paise": 44900, "mrp_paise": 69900, "stock": 0, "description": f"{SAMPLE_NOTE} Sample listing for a women's health consult."},
+        {"id": "demo-physio-consult", "kind": "consultation", "name": "Physiotherapy & Sports Injury Consult", "brand": "Studentkare Care", "category": "physiotherapy", "pack": "30-minute online video consult", "price_paise": 34900, "mrp_paise": 49900, "stock": 0, "description": f"{SAMPLE_NOTE} Sample listing for a physiotherapy consult."},
+        {"id": "demo-ent-consult", "kind": "consultation", "name": "Ear, Nose & Throat Consult", "brand": "Studentkare Care", "category": "ent", "pack": "20-minute specialist consult", "price_paise": 44900, "mrp_paise": 69900, "stock": 0, "description": f"{SAMPLE_NOTE} Sample listing for an ENT consult."},
+        {"id": "demo-eye-consult", "kind": "consultation", "name": "Eye Care Consult", "brand": "Studentkare Care", "category": "eye", "pack": "20-minute specialist consult", "price_paise": 39900, "mrp_paise": 59900, "stock": 0, "description": f"{SAMPLE_NOTE} Sample listing for an eye care consult."},
+        {"id": "demo-dental-consult", "kind": "consultation", "name": "Dental Consult", "brand": "Studentkare Care", "category": "dental", "pack": "20-minute online video consult", "price_paise": 29900, "mrp_paise": 44900, "stock": 0, "description": f"{SAMPLE_NOTE} Sample listing for a dental consult."},
         # Shop by health concern — everyday-care product concepts.
         {"id": "demo-sugar-balance", "kind": "product", "name": "Sugar Balance Daily Support", "brand": "Nourish", "category": "diabetes", "pack": "Bottle of 60 tablets", "price_paise": 34900, "mrp_paise": 49900, "stock": 45, "description": f"{SAMPLE_NOTE} Everyday wellness supplement concept for the diabetes-care shelf. Not a treatment or a substitute for prescribed care."},
         {"id": "demo-cardiac-coq10", "kind": "product", "name": "Cardiac Care CoQ10 Softgels", "brand": "Nourish", "category": "heart", "pack": "Bottle of 60 softgels", "price_paise": 64900, "mrp_paise": 89900, "stock": 40, "description": f"{SAMPLE_NOTE} Heart-health shelf supplement concept. Check ingredients and suitability with a clinician."},
@@ -171,6 +179,31 @@ DEMO_CATALOG = [
 
 DEMO_BLOOD_GROUP = "O+"
 
+# A few Hyderabad pincodes and their areas, copied from the India Post pincode
+# directory, so the checkout's area picker has something to show in a demo build.
+# The full directory is loaded by an operator (scripts/load_pincode_directory.py);
+# a pincode that already has rows is left alone, so a real load is never overwritten.
+DEMO_PINCODE_AREAS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "500032": ("Hyderabad", ("Gachibowli", "Manuu")),
+    "500072": ("Medchal Malkajgiri", ("Kukatpally", "Vivekanandanagar Colony")),
+    "500085": ("Medchal Malkajgiri", ("Jntu Kukat Pally", "Vasanthnagar")),
+    "500090": ("Medchal Malkajgiri", ("Bachupally", "Mallampet", "Nizampet", "Pragathinagar")),
+}
+
+
+def _seed_demo_pincode_areas(db: Session) -> int:
+    """Directory rows for the demo pincodes that have none. Dev seed only. Idempotent."""
+    from services.delivery_areas import SOURCE
+
+    added = 0
+    for pincode, (district, areas) in DEMO_PINCODE_AREAS.items():
+        if db.scalar(select(M.PincodeArea.pincode).where(M.PincodeArea.pincode == pincode).limit(1)):
+            continue
+        for area in areas:
+            db.add(M.PincodeArea(pincode=pincode, area=area, district=district, state="Telangana", source=SOURCE))
+            added += 1
+    return added
+
 
 def seed_demo_data(db: Session, include_demo_users: bool = True) -> dict:
     """Create demo accounts and the sample catalog. Idempotent: skips existing rows.
@@ -180,7 +213,8 @@ def seed_demo_data(db: Session, include_demo_users: bool = True) -> dict:
     which is what ``seed_catalog_data`` uses to populate a deployed environment.
     """
     now = time.time()
-    created = {"accounts": 0, "catalog": 0, "medicines": 0, "content": 0, "articles": 0, "posts": 0, "camps": 0}
+    created = {"accounts": 0, "catalog": 0, "medicines": 0, "content": 0, "articles": 0, "posts": 0, "camps": 0,
+               "pincodeAreas": 0}
 
     accounts = [
         (DEMO_STUDENT, "Demo Student", "STUDENT", "EMAIL", {"dob": "2000-01-01", "university": "Demo University", "rollNumber": "DEMO-001", "ageVerified": False, "isVerifiedStudent": False}),
@@ -331,6 +365,10 @@ def seed_demo_data(db: Session, include_demo_users: bool = True) -> dict:
         campus_admin = db.scalar(select(M.Account).where(M.Account.identifier == DEMO_CAMPUS))
         if campus_admin is not None:
             created["camps"] = seed_sample_camp(db, campus_admin.staff_campus, campus_admin.id, now)
+
+    # Directory areas for a few pincodes, so the checkout area picker can be tried: demo builds only.
+    if include_demo_users and demo_accounts_enabled():
+        created["pincodeAreas"] = _seed_demo_pincode_areas(db)
 
     # Newsroom samples ("Sample:" titles, a Sample chip on the site): demo builds only, never a deployed catalogue seed.
     if include_demo_users and demo_accounts_enabled():
