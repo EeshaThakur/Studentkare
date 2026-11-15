@@ -184,6 +184,12 @@ export const STUDENT_PHONE_SHOP_PATHS: readonly string[] = ['/shop', '/checkout'
 /** Pages a signed-in student gets in the student web shell (top nav with Alerts and SOS) above phone width. */
 export const STUDENT_SHELL_COMMERCE_PATHS: readonly string[] = ['/shop', '/checkout', '/lab-tests', '/care'];
 
+/**
+ * Public routes that a signed-in student sees inside the student shell at every width
+ * (CareScreen, LabTestsScreen, ConsultScreen, MedicineInfoScreen, FindCareScreen).
+ */
+export const STUDENT_SHELL_PUBLIC_PATHS: readonly string[] = [...STUDENT_SHELL_COMMERCE_PATHS, '/consult', '/medicine-info', '/find-care'];
+
 /** A signed-in student's page above phone width draws the student web shell (its own Alerts and SOS), not the app bar. */
 export function drawsStudentWebShell(pathname: string, role: string | null, phoneWidth: boolean): boolean {
   return !phoneWidth && role === 'STUDENT' && (isWorkspacePath(pathname) || STUDENT_SHELL_COMMERCE_PATHS.includes(pathname));
@@ -217,7 +223,10 @@ export function pageTransitionKey(pathname: string, role: string | null = null):
   // whole web shell (or phone frame), refetched its data and faded the full page in. The
   // workspace fades only the section content in (WorkspaceScreen's own PageTransition).
   // Before the clinician check: a student's notifications and help are in the student shell.
-  if (role === 'STUDENT' && isWorkspacePath(pathname)) return 'student';
+  // The shop, checkout, lab tests, consults, medicine info and find care are public routes, but a
+  // signed-in student gets them inside the same shell, so they share the key too. Keyed by path,
+  // moving between My health and the shop blanked the page and faded the whole shell back in.
+  if (role === 'STUDENT' && (isWorkspacePath(pathname) || STUDENT_SHELL_PUBLIC_PATHS.includes(pathname))) return 'student';
   if (isClinicianConsolePath(pathname)) return 'clinician';
   return isVendorPath(pathname) ? 'vendor' : pathname;
 }

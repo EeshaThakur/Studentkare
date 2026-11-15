@@ -19,6 +19,7 @@ import type { ShopFilter } from '../data/storeArt';
 import { orderLinePhone } from '../data/orderLine';
 import { packageMeta } from './M2LabsView';
 import type { M2HomeData } from '../data/useM2Home';
+import { QUIET, useSlow } from '@/design-system/feedback/useSlow';
 
 /**
  * Mobile 2.0 Home · For You (canvas page 9 M2Home, Tier 2; replaces
@@ -135,9 +136,13 @@ function MedsCard({ data, onPress }: { data: M2HomeData['meds']; onPress: () => 
   const t = useT();
   const s = data.summary;
   const left = s ? s.planned - s.taken - s.skipped : 0;
-  const line = data.loading ? t('m2.home.medsLoading') : data.failed ? t('m2.home.medsFailed') : !s ? t('m2.home.medsNone')
+  const slow = useSlow(data.loading);
+  const loadingLine = t('m2.home.medsLoading');
+  const line = data.loading ? (slow ? loadingLine : QUIET) : data.failed ? t('m2.home.medsFailed') : !s ? t('m2.home.medsNone')
     : left > 0 ? t(left === 1 ? 'm2.home.medsLeftOne' : 'm2.home.medsLeft', { count: left }) : t('m2.home.medsAllTaken');
-  const spoken = s ? `${t('m2.home.medsEyebrow')}. ${t('m2.home.medsSpoken', { taken: s.taken, planned: s.planned })}. ${line}` : `${t('m2.home.medsEyebrow')}. ${line}`;
+  // Spoken in full even while the words on screen are held back.
+  const said = data.loading ? loadingLine : line;
+  const spoken = s ? `${t('m2.home.medsEyebrow')}. ${t('m2.home.medsSpoken', { taken: s.taken, planned: s.planned })}. ${said}` : `${t('m2.home.medsEyebrow')}. ${said}`;
   const lift = useLift();
   return (
     <Pressable role="link" accessibilityRole="link" {...cardLabel(spoken)} onPress={onPress} testID="m2-home-meds"
@@ -161,6 +166,7 @@ function MedsCard({ data, onPress }: { data: M2HomeData['meds']; onPress: () => 
 function ConsultCard({ data, links, wide = false }: { data: M2HomeData['consult']; links: M2HomeLinks; wide?: boolean }) {
   const t = useT();
   const next = data.next;
+  const slow = useSlow(data.loading);
   const when = next ? t('m2.home.consultWhen', { day: dayLabel(next.slotStart, t), time: clockLabel(next.slotStart) }) : '';
   const status = next ? t(next.status === 'CONFIRMED' ? 'm2.home.consultConfirmed' : 'm2.home.consultRequested') : '';
   const label = next ? `${t('m2.home.nextConsult')}: ${when}. ${status}. ${t('m2.home.details')}` : `${t('m2.home.noConsult')}. ${t('m2.home.bookConsult')}`;
@@ -169,7 +175,7 @@ function ConsultCard({ data, links, wide = false }: { data: M2HomeData['consult'
       <SoftIcon icon="stetho" hue="blue" tile={52} iconSize={24} />
       <View style={styles.grow}>
         <Text style={m2Text.eyebrow}>{t('m2.home.nextConsult')}</Text>
-        {data.loading ? <Text style={m2Text.body}>{t('m2.home.consultLoading')}</Text> : next ? (
+        {data.loading ? <Text style={m2Text.body}>{slow ? t('m2.home.consultLoading') : QUIET}</Text> : next ? (
           <>
             <Text style={styles.consultWhen}>{when}</Text>
             <Text style={m2Text.body}>{status}</Text>
