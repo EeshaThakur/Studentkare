@@ -174,6 +174,7 @@ export const routePaths = [
   'pass',
   'performance',
   'permissions',
+  'plans',
   'prescriptions',
   'preventive-care',
   'pricing',

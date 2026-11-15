@@ -435,7 +435,7 @@ export const shopwebEn = {
   'shopweb.seo.shop.description': 'Browse published campus health supplies, everyday essentials, lab tests and provider services, with prices shown before you request.',
   'shopweb.seo.care.title': 'Studentkare Care — consultations and care providers',
   'shopweb.seo.care.description': 'Request consultations, lab tests and campus care from published providers. A provider confirms every request.',
-  'shopweb.seo.pricing.title': 'Studentkare Pricing — plans for students and campuses',
+  'shopweb.seo.pricing.title': 'Studentkare Plans — for students and campuses',
   'shopweb.seo.pricing.description': 'See what is free, what Student Plus costs, and which group and campus plans are still only proposed.',
   'shopweb.seo.privacy.title': 'Studentkare privacy — what we can tell you so far',
   'shopweb.seo.privacy.description': 'Our privacy notice is not published yet. This page says so, lists what has to exist before it can be written, and describes what the code does today.',
