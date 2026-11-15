@@ -87,6 +87,10 @@ RULES: tuple[Rule, ...] = (
     Rule(("rx",), "PRESCRIPTION", "prescription", filename_only=True),
     Rule(("consultation", "consult note", "clinical note"), "PRESCRIPTION", "consult_note"),
     Rule(("consult", "opd"), "PRESCRIPTION", "consult_note", filename_only=True),
+    # "Rx" in the document's text (plan tier1-record-import-2026-11-16, D). After the
+    # consult-note rules on purpose: a consult note that carries an Rx section is still a
+    # consult note. It must be the whole word, so "pyrexia" never matches.
+    Rule(("rx",), "PRESCRIPTION", "prescription"),
     Rule(("vaccination certificate", "vaccine certificate", "cowin"), "VACCINE", "certificate"),
     Rule(("vaccin", "immuniz", "immunis"), "VACCINE", "card"),
     # Blood before urine: a combined panel is filed as blood work. Not the bare word

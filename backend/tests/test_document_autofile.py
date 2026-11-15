@@ -69,7 +69,17 @@ def test_a_bill_is_paperwork_whatever_else_its_name_mentions(name):
 
 def test_the_text_pass_stays_inside_the_students_category():
     rx = "Rx Tab. Paracetamol. Adv: CBC, blood test, review after 3 days"
-    assert not classifier.classify("IMG_1.jpg", rx, category="PRESCRIPTION").matched
+    # The "blood test" it advises never makes it a lab report. Its own "Rx" files it as a
+    # prescription (plan tier1-record-import-2026-11-16, D; before that it stayed unfiled).
+    filed = classifier.classify("IMG_1.jpg", rx, category="PRESCRIPTION")
+    assert (filed.category, filed.kind, filed.source) == ("PRESCRIPTION", "prescription", "ocr")
+
+
+def test_rx_in_the_text_is_a_whole_word_and_yields_to_a_consult_note():
+    assert not classifier.classify("IMG_1.jpg", "pyrexia of unknown origin", category="PRESCRIPTION").matched
+    assert not classifier.classify("IMG_1.jpg", "Rx Tab. Paracetamol", category="LAB").matched
+    note = classifier.classify("IMG_1.jpg", "Consultation note. Rx: rest and fluids", category="PRESCRIPTION")
+    assert note.kind == "consult_note"
     panel = "Consultation advised. Clinical notes. Hemoglobin 13.2, urine routine normal"
     result = classifier.classify("IMG_2.jpg", panel, category="LAB")
     assert (result.category, result.kind) == ("LAB", "blood")
