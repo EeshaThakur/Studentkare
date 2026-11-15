@@ -1,7 +1,7 @@
 // Native build of <Icon>. Requires react-native-svg.
 // Same props and names as Icon.tsx so screens import from one place.
 import React from 'react';
-import Svg, { Path, Circle, Rect, Line, Polyline, Polygon, Ellipse, SvgXml } from 'react-native-svg';
+import Svg, { Path, Circle, Rect, Line, Polyline, Polygon, Ellipse, SvgXml, Defs, RadialGradient, Stop, G } from 'react-native-svg';
 import { color as themeColor } from '../theme';
 import { skIcons, skIcons3d, skGlyphs, skIllustrations, skBrandLogo, type SkIconElement, type SkIconName, type SkIcon3dName, type SkGlyphName, type SkIllustrationName } from './generated/skIconData';
 
@@ -36,10 +36,43 @@ export function Icon({ name, size = 24, color = themeColor.text, strokeWidth = 2
     </Svg>
   );
 }
-/** `live` (hover motion) is web-only; native tiles are static. */
+/** The colour of each tile family (the `--pN` in a tile's name): light and deep stops (see Icon.tsx). */
+const ORB_PALETTES: Readonly<Record<string, readonly [string, string]>> = {
+  p1: [themeColor.serviceRose, themeColor.serviceRoseDeep],
+  p2: [themeColor.serviceAmber, themeColor.serviceAmberDeep],
+  p3: [themeColor.serviceOrange, themeColor.serviceOrangeDeep],
+  p4: [themeColor.serviceIndigo, themeColor.brandNavyLight],
+  p5: [themeColor.serviceGreen, themeColor.serviceGreenDeep],
+};
+const ORB_FILL = 0.86;
+
+/** An icon tile as a round gradient orb with a white line icon (founder decision 2026-11-15; see Icon.tsx). */
 export function Icon3d({ name, size = 72, label }: { name: SkIcon3dName; size?: number; label?: string; live?: boolean }) {
-  const xml = skIcons3d[name];
-  return xml ? <SvgXml xml={xml} width={size} height={size} {...a11y(label)} /> : null;
+  const id = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!skIcons3d[name]) return null;
+  const [iconName, palette = 'p4'] = String(name).split('--');
+  const def = skIcons[iconName as SkIconName];
+  const [light, deep] = ORB_PALETTES[palette] ?? ORB_PALETTES.p4;
+  // A 48-unit box: the orb is centred in it, and the 24-unit icon is centred in the orb.
+  const radius = 24 * ORB_FILL;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 48 48" {...a11y(label)}>
+      <Defs>
+        <RadialGradient id={`orb${id}`} cx="35%" cy="30%" r="75%">
+          <Stop offset="0" stopColor={light} />
+          <Stop offset="0.58" stopColor={deep} />
+          <Stop offset="1" stopColor={deep} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={24} cy={24} r={radius} fill={`url(#orb${id})`} />
+      {def ? (
+        <G transform="translate(13.7 13.7) scale(0.86)" fill={def.mode === 'line' ? 'none' : themeColor.onHero} stroke={def.mode === 'line' ? themeColor.onHero : 'none'}
+          strokeWidth={def.mode === 'line' ? 2 : undefined} strokeLinecap="round" strokeLinejoin="round">
+          {def.els.map(shape)}
+        </G>
+      ) : null}
+    </Svg>
+  );
 }
 export function Glyph({ name, size = 24, label }: { name: SkGlyphName; size?: number; label?: string }) {
   const xml = skGlyphs[name];
