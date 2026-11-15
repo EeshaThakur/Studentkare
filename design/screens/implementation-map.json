@@ -429,6 +429,7 @@
     ],
     "Landing": [
       "src/features/landing/views/LandingView.tsx",
+      "src/features/landing/views/LandingFeatureBanners.tsx",
       "src/features/landing/views/LandingNativeView.tsx",
       "src/design-system/public-site/PublicSitePage.tsx",
       "src/design-system/public-site/PublicSiteHeader.tsx",
