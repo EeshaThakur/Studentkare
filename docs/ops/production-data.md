@@ -15,7 +15,7 @@ Run the steps in this order after a deploy. Every script refuses to write withou
 | Ayush help articles (`backend/content/ayush_help/*.md`) | Published and indexed when the API starts, unless `AYUSH_HELP_PACK_AUTOLOAD=false`. To run it by hand: `backend/scripts/load_help_pack.py --confirm`. |
 | Settings | Code defaults. Changes are made in Super admin, Settings, and are audited. |
 
-Demo accounts, demo medicines, sample posts and the sample pincode areas are for
+Demo accounts, demo medicines and sample posts are for
 development and test builds only (`APP_ENV=development|testing` and
 `SEED_DEMO_DATA=true`). Production never gets them.
 
