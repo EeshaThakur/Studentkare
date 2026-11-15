@@ -3,12 +3,12 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { translate } from '@/i18n';
 import { ScreenLoading } from '../feedback/ScreenLoading';
-import { BRAND_LOADING_LINES, BrandLoading, LINE_MS } from '../feedback/BrandLoading';
+import { BRAND_LOADING_SLIDES, BrandLoading, LINE_MS } from '../feedback/BrandLoading';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-const en = (key: (typeof BRAND_LOADING_LINES)[number]) => translate('en', key);
+const line = (index: number) => translate('en', BRAND_LOADING_SLIDES[index].line);
 
 describe('ScreenLoading', () => {
   it('shows nothing for a fast load', () => {
@@ -26,20 +26,31 @@ describe('ScreenLoading', () => {
     render(<ScreenLoading />);
     act(() => { vi.advanceTimersByTime(250); });
     expect(screen.getByTestId('brand-loading')).toBeInTheDocument();
-    expect(screen.getByTestId('brand-loading-line')).toHaveTextContent(en(BRAND_LOADING_LINES[0]));
+    expect(screen.getByTestId('brand-loading-line')).toHaveTextContent(line(0));
     expect(screen.queryByText('Loading')).toBeNull();
   });
 });
 
 describe('BrandLoading', () => {
+  it('opens on the Ayush mark and gives every line a picture of its own', () => {
+    expect(BRAND_LOADING_SLIDES[0].art).toBe('ayush');
+    const arts = BRAND_LOADING_SLIDES.map((slide) => slide.art);
+    expect(new Set(arts).size).toBe(arts.length);
+    expect(arts.length).toBeGreaterThanOrEqual(6);
+  });
+
   it('moves to the next line after a while, and comes back round', () => {
     render(<BrandLoading />);
-    const line = () => screen.getByTestId('brand-loading-line').textContent;
-    expect(line()).toBe(en(BRAND_LOADING_LINES[0]));
+    const shown = () => screen.getByTestId('brand-loading-line').textContent;
+    expect(shown()).toBe(line(0));
     act(() => { vi.advanceTimersByTime(LINE_MS + 600); });
-    expect(line()).toBe(en(BRAND_LOADING_LINES[1]));
-    act(() => { vi.advanceTimersByTime((LINE_MS + 0) * (BRAND_LOADING_LINES.length - 1) + 600); });
-    expect(line()).toBe(en(BRAND_LOADING_LINES[0]));
+    expect(shown()).toBe(line(1));
+    // The picture changes with the words: the Ayush mark first, then that line's own icon.
+    expect(screen.queryByTestId('brand-loading-art-ayush')).toBeNull();
+    expect(screen.getByTestId(`brand-loading-art-${BRAND_LOADING_SLIDES[1].art}`)).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime((LINE_MS + 0) * (BRAND_LOADING_SLIDES.length - 1) + 600); });
+    expect(shown()).toBe(line(0));
+    expect(screen.getByTestId('brand-loading-art-ayush')).toBeInTheDocument();
   });
 
   it('tells a screen reader "Loading" once and hides the changing line from it', () => {
@@ -55,7 +66,7 @@ describe('BrandLoading', () => {
       render(<BrandLoading />);
       await act(async () => { await Promise.resolve(); });
       act(() => { vi.advanceTimersByTime(LINE_MS * 3); });
-      expect(screen.getByTestId('brand-loading-line')).toHaveTextContent(en(BRAND_LOADING_LINES[0]));
+      expect(screen.getByTestId('brand-loading-line')).toHaveTextContent(line(0));
     } finally {
       reduced.mockRestore();
     }
