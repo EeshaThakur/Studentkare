@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { invalidateSessionScope, setSessionAccount } from '@/core/session/sessionScope';
 import {
   createHealthConnectConnector, createHealthKitConnector, createPhoneMotionConnector, dayWindow,
 } from '../sources/connectors';
@@ -12,7 +13,8 @@ const granted: MotionPermission = { granted: true, canAskAgain: true };
 const undetermined: MotionPermission = { granted: false, canAskAgain: true };
 const refused: MotionPermission = { granted: false, canAskAgain: false };
 
-afterEach(() => registerHealthSource(null));
+beforeEach(() => { invalidateSessionScope(); setSessionAccount('synthetic-student'); });
+afterEach(() => { registerHealthSource(null); invalidateSessionScope(); });
 
 function pedometer(over: Partial<PedometerModule> = {}): PedometerModule & { emit: (steps: number) => void; removed: () => boolean } {
   let listener: ((r: { steps: number }) => void) | null = null;
@@ -30,13 +32,15 @@ function pedometer(over: Partial<PedometerModule> = {}): PedometerModule & { emi
 }
 
 describe('phone motion sensor', () => {
-  it('asks nothing when looked at, and reconnects only if the phone already allows it', async () => {
+  it('requires this login to connect even when the phone already allows it', async () => {
     const p = pedometer();
     const c = createPhoneMotionConnector(p, { now });
     expect(await c.status()).toBe('not_connected');
     expect(p.requestPermissionsAsync).not.toHaveBeenCalled();
     expect(connectedProviders()).toEqual([]);
     (p.getPermissionsAsync as ReturnType<typeof vi.fn>).mockResolvedValue(granted);
+    expect(await c.status()).toBe('not_connected');
+    expect(await c.connect()).toBe('connected');
     expect(await c.status()).toBe('connected');
     expect(connectedProviders()).toEqual(['phone_motion']);
   });
@@ -89,6 +93,7 @@ describe('phone motion sensor', () => {
   it('disconnect stops reading for this session even though the phone still allows it', async () => {
     const p = pedometer({ getPermissionsAsync: vi.fn(async () => granted) });
     const c = createPhoneMotionConnector(p, { now });
+    await c.connect();
     expect(await c.status()).toBe('connected');
     c.disconnect();
     expect(connectedProviders()).toEqual([]);
@@ -148,11 +153,13 @@ function healthConnect(over: Partial<HealthConnectModule> = {}): HealthConnectMo
 }
 
 describe('Health Connect', () => {
-  it('reconnects silently when Steps is already granted; reads de-duplicated totals for the day', async () => {
-    const hc = healthConnect({ grantedReads: vi.fn(async () => ['Steps' as const]) });
+  it('retains access only after this login connects; reads de-duplicated totals for the day', async () => {
+    const hc = healthConnect({ grantedReads: vi.fn(async () => ['Steps' as const]), requestReads: vi.fn(async () => ['Steps' as const]) });
     const c = createHealthConnectConnector(hc, { now });
-    expect(await c.status()).toBe('connected');
+    expect(await c.status()).toBe('not_connected');
     expect(hc.requestReads).not.toHaveBeenCalled();
+    expect(await c.connect()).toBe('connected');
+    expect(await c.status()).toBe('connected');
     const request = vi.fn().mockResolvedValue({ status: 'SYNCED', provider: 'health_connect', day: { date: TODAY } });
     await syncToday(request, NOW);
     expect(hc.aggregate).toHaveBeenCalledWith('Steps', new Date(2026, 9, 21), NOW);
