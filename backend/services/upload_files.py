@@ -8,7 +8,9 @@ each route after these checks.
 """
 from __future__ import annotations
 
+import io
 import re
+import zipfile
 from typing import BinaryIO
 from xml.etree import ElementTree
 
@@ -26,8 +28,24 @@ TIFF = "image/tiff"
 ICO = "image/x-icon"
 SVG = "image/svg+xml"
 
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
 # Formats the vault and lab reports have always taken.
 DOCUMENT_TYPES = frozenset({PDF, PNG, JPEG})
+# The health vault also takes a Word document (plan tier1-record-import-2026-11-16, C).
+VAULT_DOCUMENT_TYPES = DOCUMENT_TYPES | {DOCX}
+
+# A Word document is a zip. These bound what one may unpack to (a small file can
+# declare gigabytes), and name the parts that make it a document we refuse.
+DOCX_MAX_PARTS = 200
+DOCX_MAX_UNPACKED_BYTES = 20 * 1024 * 1024
+DOCX_BODY = "word/document.xml"
+_DOCX_CONTENT_TYPES = "[Content_Types].xml"
+_DOCX_MAIN_TYPE = b"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+_ZIP_ENCRYPTED_FLAG = 0x1
+_DOCX_TYPES_MAX_BYTES = 1024 * 1024
+# What a browser may declare for a .docx on a computer with no Word installed.
+_DOCX_UNDECLARED = frozenset({"", "application/octet-stream", "application/zip", "application/x-zip-compressed"})
 
 # ISO-BMFF brands: HEVC-coded HEIC, and the generic HEIF image brands an iPhone
 # or Android camera may write as the major brand.
@@ -35,7 +53,50 @@ _HEIC_BRANDS = {b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"hevm", b
 _HEIF_BRANDS = {b"mif1", b"msf1", b"mif2"}
 
 # Mime type -> file extension, so a stored name matches what the bytes are.
-EXTENSIONS = {PDF: "pdf", PNG: "png", JPEG: "jpg", WEBP: "webp", HEIC: "heic", HEIF: "heif", TIFF: "tiff"}
+EXTENSIONS = {DOCX: "docx", PDF: "pdf", PNG: "png", JPEG: "jpg", WEBP: "webp", HEIC: "heic", HEIF: "heif", TIFF: "tiff"}
+
+
+def is_docx(content: bytes) -> bool:
+    """True only for a plain Word document (.docx) that is safe to keep and to read.
+
+    Decided from what is inside the zip, never from the name. Refused: any other zip,
+    a macro-enabled document (.docm, or anything carrying a VBA project), an encrypted
+    part, more than ``DOCX_MAX_PARTS`` parts, or parts that declare more than
+    ``DOCX_MAX_UNPACKED_BYTES`` unpacked. Nothing is unpacked except the small
+    content-types part, and that with a hard cap.
+    """
+    if not content.startswith(b"PK\x03\x04"):
+        return False
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            parts = archive.infolist()
+            names = {part.filename for part in parts}
+            if len(parts) > DOCX_MAX_PARTS or DOCX_BODY not in names or _DOCX_CONTENT_TYPES not in names:
+                return False
+            if sum(part.file_size for part in parts) > DOCX_MAX_UNPACKED_BYTES:
+                return False
+            if any(part.flag_bits & _ZIP_ENCRYPTED_FLAG for part in parts):
+                return False
+            if any(name.lower().endswith("vbaproject.bin") for name in names):
+                return False
+            with archive.open(_DOCX_CONTENT_TYPES) as handle:
+                types = handle.read(_DOCX_TYPES_MAX_BYTES + 1)
+    except (zipfile.BadZipFile, OSError, RuntimeError, ValueError, NotImplementedError):
+        return False
+    # A .docm declares "…document.macroEnabled.main+xml" here; only the plain type passes.
+    return len(types) <= _DOCX_TYPES_MAX_BYTES and _DOCX_MAIN_TYPE in types and b"macroenabled" not in types.lower()
+
+
+def vault_document_type(content: bytes, declared: str | None) -> str | None:
+    """The type to store for a health-vault upload, or None when it must be refused.
+
+    The bytes decide. The declared type must agree, except that a Word document may
+    arrive undeclared (a browser on a computer with no Word installed sends none).
+    """
+    if is_docx(content):
+        return DOCX if (declared or "") in _DOCX_UNDECLARED | {DOCX} else None
+    sniffed = sniff_mime(content)
+    return sniffed if sniffed in DOCUMENT_TYPES and declared == sniffed else None
 
 
 def sniff_mime(content: bytes) -> str | None:

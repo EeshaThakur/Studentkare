@@ -96,9 +96,9 @@ describe('M2ReportUpload · Add', () => {
     expect(form.get('file')).toBeInstanceOf(Blob);
     expect(screen.getByTestId('m2-upload-stepper')).toHaveAttribute('aria-label', 'Step 2 of 3: Check');
     cleanup();
-    const bad = await mount(checkRoutes({ 'POST /health/documents': new ApiError('Upload a valid PDF, PNG, or JPEG file.', 422) }));
+    const bad = await mount(checkRoutes({ 'POST /health/documents': new ApiError('Upload a valid PDF, PNG, JPEG, or Word (.docx) file.', 422) }));
     await act(async () => { await bad.vm.upload(picked); });
-    expect(screen.getByTestId('m2-upload-failed')).toHaveTextContent('Upload a valid PDF, PNG, or JPEG file.');
+    expect(screen.getByTestId('m2-upload-failed')).toHaveTextContent('Upload a valid PDF, PNG, JPEG, or Word (.docx) file.');
     expect(bad.vm.step).toBe('add');
   });
 

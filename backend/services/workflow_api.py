@@ -240,8 +240,10 @@ def upload_document(response: Response, title: str = Form(..., min_length=1, max
     if not choose_for_me and category not in classifier.CATEGORIES:
         raise HTTPException(422, "Choose a supported record category.")
     content = upload_files.read_capped(file.file, 10 * 1024 * 1024, "Files must be 10 MB or smaller.")
-    if not upload_files.declared_type_matches(content, file.content_type, upload_files.DOCUMENT_TYPES):
-        raise HTTPException(422, "Upload a valid PDF, PNG, or JPEG file.")
+    # The stored type is the one the bytes are, never the one the sender declared.
+    mime_type = upload_files.vault_document_type(content, file.content_type)
+    if not mime_type:
+        raise HTTPException(422, "Upload a valid PDF, PNG, JPEG, or Word (.docx) file.")
     # A prescription is never stored unscanned: no offline bypass for that category, in any environment.
     # A "Choose for me" upload may be filed as a prescription, so it gets the same strict scan.
     scan_file_for_viruses(content, allow_offline_bypass=category != "PRESCRIPTION" and not choose_for_me)
