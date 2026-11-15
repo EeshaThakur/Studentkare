@@ -24,6 +24,8 @@ export interface AyushThreadLinks {
   help?: () => void;
   /** Doctor consults. */
   book?: () => void;
+  /** One medicine's page in Medicine info. Omitted where that page cannot be opened. */
+  medicine?: (medicineId: string) => void;
 }
 
 /** General questions that pass the scope guard (the starters every Ayush surface offers). */
@@ -93,6 +95,29 @@ function NoSourceNext({ links }: { links: AyushThreadLinks }) {
   );
 }
 
+/** Links to the pharmacist-reviewed page of each medicine the question named. Ayush says nothing about them. */
+function MedicineLinks({ reply, links }: { reply: AyushReply; links: AyushThreadLinks }) {
+  const t = useT();
+  const open = links.medicine;
+  const medicines = reply.medicines ?? [];
+  if (!open || !medicines.length) return null;
+  return (
+    <View style={styles.nextRow} testID="m2-ask-medicine-links">
+      {medicines.map((medicine) => {
+        const label = t('ayush.medicineHandoff.open', { brand: medicine.brand });
+        return (
+          <Pressable key={medicine.id} role="link" accessibilityRole="link" accessibilityLabel={label} aria-label={label}
+            onPress={() => open(medicine.id)} testID={`m2-ask-medicine-${medicine.id}`}
+            style={({ focused }: PressState) => [styles.next, focused ? focusRing : null]}>
+            <Text style={styles.nextText}>{medicine.brand}</Text>
+            <Icon name="arrow-right" size={14} color={color.action} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function Answer({ reply, links, wide }: { reply: AyushReply; links: AyushThreadLinks; wide: boolean }) {
   const t = useT();
   if (reply.outcome === 'CRISIS' && reply.crisis) return <CrisisCard reply={reply} />;
@@ -105,11 +130,20 @@ function Answer({ reply, links, wide }: { reply: AyushReply; links: AyushThreadL
       </View>
     );
   }
+  if (reply.outcome === 'MEDICINE_HANDOFF') {
+    return (
+      <View style={[styles.bubble, wide ? styles.bubbleWide : null, styles.theirs]} testID="m2-ask-answer">
+        <Text style={styles.theirText}>{t('ayush.medicineHandoff')}</Text>
+        <MedicineLinks reply={reply} links={links} />
+      </View>
+    );
+  }
   const note = REFUSAL_NOTE[reply.outcome];
   return (
     <View style={[styles.bubble, wide ? styles.bubbleWide : null, styles.theirs]} testID="m2-ask-answer">
       <Text style={styles.theirText}>{reply.answer}</Text>
       {note ? <Text style={styles.refusal}>{t(note)}</Text> : null}
+      <MedicineLinks reply={reply} links={links} />
       {reply.citations.length > 0 ? (
         <View style={styles.sources} accessibilityLabel={t('ayush.sources')} aria-label={t('ayush.sources')}>
           {reply.citations.map((c) => (

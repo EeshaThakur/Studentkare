@@ -245,6 +245,8 @@ export const te: Catalog = {
   'ayush.callSpoken': '{label} కి {number} లో కాల్ చేయండి',
   'ayush.sources': 'మూలాలు',
   'ayush.mayBeOld': 'పాతది కావచ్చు',
+  'ayush.medicineHandoff': 'మందుల గురించి నేను స్వయంగా చెప్పలేను. ఫార్మసిస్ట్ సమీక్షించిన పేజీ “మీ మందు గురించి తెలుసుకోండి”లో ఉంది.',
+  'ayush.medicineHandoff.open': '{brand} పేజీని తెరవండి',
   'ayush.refusal.NO_SOURCE': 'దీనిపై ఇంకా ఆమోదించిన మూలం లేదు. Ayush ఊహించి చెప్పదు.',
   'ayush.refusal.REFUSED_SCOPE': 'రోగనిర్ధారణ, మందుల సూచన మరియు మోతాదు నమోదైన వైద్యుల పని.',
   'ayush.refusal.REFUSED_PERSONAL': 'Ayush మీ రికార్డులను చదవలేదు — ఆ హద్దు ఉద్దేశపూర్వకమే.',

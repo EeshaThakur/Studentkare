@@ -244,6 +244,8 @@ export const en = {
   'ayush.callSpoken': 'Call {label} on {number}',
   'ayush.sources': 'Sources',
   'ayush.mayBeOld': 'may be out of date',
+  'ayush.medicineHandoff': 'I can’t tell you about medicines myself. “Know your medicine” has the page a pharmacist has reviewed.',
+  'ayush.medicineHandoff.open': 'Open the page for {brand}',
   'ayush.refusal.NO_SOURCE': 'No approved source covers this yet. Ayush will not guess.',
   'ayush.refusal.REFUSED_SCOPE': 'Diagnosis, prescribing and dosage are for a registered clinician.',
   'ayush.refusal.REFUSED_PERSONAL': 'Ayush cannot read your records — that boundary is deliberate.',

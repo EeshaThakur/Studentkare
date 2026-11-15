@@ -245,6 +245,8 @@ export const hi: Catalog = {
   'ayush.callSpoken': '{label} को {number} पर कॉल करें',
   'ayush.sources': 'स्रोत',
   'ayush.mayBeOld': 'पुराना हो सकता है',
+  'ayush.medicineHandoff': 'मैं दवाओं के बारे में खुद नहीं बता सकता। फार्मासिस्ट की जाँची हुई जानकारी “अपनी दवा को जानें” में है।',
+  'ayush.medicineHandoff.open': '{brand} का पेज खोलें',
   'ayush.refusal.NO_SOURCE': 'इस पर अभी कोई स्वीकृत स्रोत नहीं है। Ayush अनुमान नहीं लगाएगा।',
   'ayush.refusal.REFUSED_SCOPE': 'निदान, दवा लिखना और खुराक तय करना पंजीकृत डॉक्टर का काम है।',
   'ayush.refusal.REFUSED_PERSONAL': 'Ayush आपके रिकॉर्ड नहीं पढ़ सकता — यह सीमा जानबूझकर रखी गई है।',
