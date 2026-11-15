@@ -41,6 +41,7 @@ import time
 import uuid
 
 from core import workflow_models as M
+from core.settings_registry import setting
 from services import crisis_gate, llm_gateway, vector_store
 
 AGENT_NAME = "ayush"
@@ -111,6 +112,43 @@ NO_SOURCE_ANSWER = (
     "I couldn't find this in StudentKare's help yet, and I won't guess. Help can "
     "answer questions about the app, and a doctor can answer anything about your health."
 )
+
+# Option A of docs/plans/tier1-ayush-medicine-answers-2026-11-14.md (approved by the
+# founder 2026-11-14: "always A"). Ayush says nothing about a medicine. It points at
+# the pharmacist-reviewed page and stops. The app shows its own translated sentence
+# for this outcome; this English one is the fallback.
+OUTCOME_MEDICINE_HANDOFF = "MEDICINE_HANDOFF"
+MEDICINE_HANDOFF_ANSWER = (
+    "I can't tell you about medicines myself. Medicine info has the pharmacist-reviewed page for {brands}."
+)
+# Scope refusals a Medicine info link may follow. Never a diagnosis refusal.
+_HANDOFF_AFTER_REFUSAL = frozenset({"prescribing", "dosage"})
+
+
+def medicines_named(db, question: str) -> list[dict]:
+    """Published medicines named in the question, as ``{"id", "brand"}``. Empty when off or unavailable.
+
+    Read through the commerce session (Rule L): medicine reference data is on the
+    commerce plane and Ayush is not. Nothing about the medicine beyond its id and
+    brand name comes back, and a failure of any kind hands off nothing.
+    """
+    try:
+        from services import medicine_info
+        from services.commerce_session import commerce_scope
+        if not setting("ai.ayush_medicine_handoff_enabled", db):
+            return []
+        limit = int(setting("ai.ayush_medicine_handoff_links_max", db))
+        with commerce_scope(db) as commerce:
+            return medicine_info.published_named_in(commerce, question, limit=limit)
+    except Exception:  # noqa: BLE001 - the hand-off is a convenience; without it Ayush behaves as before
+        return []
+
+
+def medicine_handoff(medicines: list[dict]) -> dict:
+    brands = ", ".join(m["brand"] for m in medicines)
+    return _outcome(OUTCOME_MEDICINE_HANDOFF, MEDICINE_HANDOFF_ANSWER.format(brands=brands),
+                    extra={"medicines": medicines})
+
 
 PERSONAL_RECORD_ANSWER = (
     "I can't read your health records or interpret your results — that's deliberate. "
@@ -356,6 +394,12 @@ def ask(db, question: str, *, account_id: str = "", conversation_id: str = "",
         kind, refusal = scope
         result = _outcome("REFUSED_SCOPE", refusal, extra={"refusedFor": kind, "rule": RULE_NO_DIAGNOSIS})
         _record_turn(db, account_id, conversation_id, text, result, started)
+        # The refusal stands. A link to the reviewed page may follow it; it is not
+        # recorded, so which medicine was asked about is not kept (see step 3a).
+        if kind in _HANDOFF_AFTER_REFUSAL:
+            named = medicines_named(db, text)
+            if named:
+                result = {**result, "medicines": named}
         return result
 
     # 3. Asks about the student's own record. Answered only by quoting the student's
@@ -384,6 +428,15 @@ def ask(db, question: str, *, account_id: str = "", conversation_id: str = "",
                 return result
         result = _outcome("REFUSED_PERSONAL", PERSONAL_RECORD_ANSWER, extra={"rule": RULE_NO_DIAGNOSIS})
         _record_turn(db, account_id, conversation_id, text, result, started)
+        return result
+
+    # 3a. Names a published medicine: hand off to its Medicine info page. No
+    #     retrieval, no model, nothing quoted. Only the outcome is recorded: the
+    #     student's words and the medicine are not kept, whatever their history setting.
+    named = medicines_named(db, text)
+    if named:
+        result = medicine_handoff(named)
+        _record_turn(db, account_id, conversation_id, "", {**result, "answer": ""}, started)
         return result
 
     # 4. Retrieval over approved sources only.
@@ -507,7 +560,7 @@ def quality(db, *, limit: int = 500) -> dict:
         "refusalBreakdown": {
             outcome: sum(1 for row in rows if row.outcome == outcome)
             for outcome in ("ANSWERED", "NO_SOURCE", "REFUSED_SCOPE", "REFUSED_PERSONAL",
-                            "REFUSED_OUTPUT", "CRISIS")
+                            "REFUSED_OUTPUT", "CRISIS", OUTCOME_MEDICINE_HANDOFF)
         },
         "avgLatencyMs": round(sum(row.latency_ms for row in rows) / total, 1),
         "avgTopScore": round(sum(row.top_score for row in answered) / max(len(answered), 1), 3),

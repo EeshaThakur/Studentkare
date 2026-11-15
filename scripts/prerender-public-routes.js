@@ -406,10 +406,16 @@ for (const route of PUBLIC_ROUTES) {
     `<meta name="twitter:description" content="${route.description}" />`
   );
 
-  // Inject fallback HTML inside #root
+  // The page's own words, for a crawler or a browser without JavaScript. They used to be written
+  // inside #root, where every visitor saw them as unstyled text on each load until the app started
+  // (and dist/index.html is also what the server sends for every app page). In <noscript> they are
+  // still in the document for anything that does not run scripts, and never drawn for anyone who does.
+  if (!html.includes('<div id="root"></div>')) {
+    throw new Error('[prerender] dist/index.html has no empty #root to place the no-script content after.');
+  }
   html = html.replace(
     '<div id="root"></div>',
-    `<div id="root">${route.fallbackHtml.trim()}</div>`
+    `<div id="root"></div>\n  <noscript>${route.fallbackHtml.trim()}</noscript>`
   );
 
   if (route.path === '/') {
