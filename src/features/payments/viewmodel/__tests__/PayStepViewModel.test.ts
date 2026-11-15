@@ -142,6 +142,40 @@ describe('PayStepViewModel', () => {
     expect(down.error).toBe('pay.error.start');
     expect(down.reference).toBe('ORD_1234');
   });
+
+  it.each(['EXPIRED', 'CANCELLED'])('keeps duplicate late captures on %s orders out of paid and tracking', async paymentStatus => {
+    const { vm } = viewModel({
+      [`POST ${base}`]: MOCK_START,
+      [`POST ${base}/mock-checkout`]: { providerOrderId: 'mock_order_1', providerPaymentId: 'p', signature: 's', outcome: 'captured', errorCode: '', testMode: true },
+      [`POST ${base}/verify`]: statusOf(paymentStatus, 'DUPLICATE'),
+    });
+    await vm.start();
+    await vm.pay();
+    expect(vm.phase).toBe('late');
+    expect(vm.busy).toBe(false);
+  });
+
+  it.each(['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'])('uses confirmed payable state %s for a duplicate callback', async paymentStatus => {
+    const { vm } = viewModel({
+      [`POST ${base}`]: MOCK_START,
+      [`POST ${base}/mock-checkout`]: { providerOrderId: 'mock_order_1', providerPaymentId: 'p', signature: 's', outcome: 'captured', errorCode: '', testMode: true },
+      [`POST ${base}/verify`]: statusOf(paymentStatus, 'DUPLICATE'),
+    });
+    await vm.start();
+    await vm.pay();
+    expect(vm.phase).toBe('paid');
+  });
+
+  it('does not infer paid from a duplicate outcome on an unpaid payable', async () => {
+    const { vm } = viewModel({
+      [`POST ${base}`]: MOCK_START,
+      [`POST ${base}/mock-checkout`]: { providerOrderId: 'mock_order_1', providerPaymentId: 'p', signature: 's', outcome: 'captured', errorCode: '', testMode: true },
+      [`POST ${base}/verify`]: statusOf('UNPAID', 'DUPLICATE'),
+    });
+    await vm.start();
+    await vm.pay();
+    expect(vm.phase).toBe('pending');
+  });
 });
 
 describe('one payment per Pay step (live-run audit #9)', () => {

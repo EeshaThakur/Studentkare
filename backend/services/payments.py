@@ -48,6 +48,7 @@ from services.payment_gateway import (
     PaymentProvider,
     ProviderError,
     ProviderPayment,
+    ProviderRejected,
     ProviderUnavailable,
     WebhookEvent,
     get_provider,
@@ -655,9 +656,21 @@ def handle_webhook(db, provider: PaymentProvider, event: WebhookEvent) -> dict:
         record_failure(db, provider.name, event.provider_payment_id, event.provider_order_id, event.amount_paise,
                        event.error_code, payable_kind_name=event.payable_kind, payable_id=event.payable_id)
         return {"success": True, "outcome": "FAILED"}
-    if event.kind == "refunded" and event.provider_refund_id:
-        row = db.scalar(select(M.Refund).where(M.Refund.provider_refund_id == event.provider_refund_id))
+    if event.kind == "refunded" and event.provider_refund_id and event.refund_status in ("processed", "failed"):
+        row = db.scalar(select(M.Refund).where(M.Refund.provider == provider.name,
+                                              M.Refund.provider_refund_id == event.provider_refund_id)
+                        .with_for_update().execution_options(populate_existing=True))
+        if row is None and event.refund_receipt and event.provider_payment_id and type(event.refund_amount_paise) is int:
+            # The signed provider receipt ties a lost POST response to the
+            # committed request. Never guess by amount or by payment alone.
+            row = db.scalar(select(M.Refund).join(M.Payment, M.Payment.id == M.Refund.payment_id).where(
+                M.Refund.id == event.refund_receipt, M.Refund.provider == provider.name,
+                M.Refund.provider_refund_id == "", M.Payment.provider == provider.name,
+                M.Payment.provider_ref == event.provider_payment_id,
+                M.Refund.amount_paise == event.refund_amount_paise,
+            ).with_for_update(of=M.Refund).execution_options(populate_existing=True))
         if row is not None and row.status in ("PENDING", "REQUESTED"):
+            row.provider_refund_id = event.provider_refund_id
             _finish_refund(db, row, "PROCESSED" if event.refund_status == "processed" else "FAILED")
             db.commit()
         return {"success": True, "outcome": "REFUND_SYNCED"}
@@ -786,7 +799,10 @@ def _payable_refund_status(db, kind: str, payable_id: str) -> None:
 
 
 def _finish_refund(db, row: M.Refund, status: str) -> None:
-    payment = db.get(M.Payment, row.payment_id)
+    if row.status in ("PROCESSED", "FAILED"):
+        return
+    payment = db.scalar(select(M.Payment).where(M.Payment.id == row.payment_id)
+                        .with_for_update().execution_options(populate_existing=True))
     if status == "FAILED" and row.status != "FAILED":
         payment.refunded_paise = max(payment.refunded_paise - row.amount_paise, 0)
     row.status = status
@@ -817,11 +833,15 @@ def refund(db, order_id: str, provider_payment_id: str, amount_paise: int, reaso
     if status not in REFUNDABLE_ORDER_STATES:
         raise HTTPException(409, "Only a paid order can be refunded.")
     order = payable   # account_id for the ops feed below
-    payment = db.scalar(_payments_of(kind, order_id).where(M.Payment.provider_ref == provider_payment_id))
+    payment = db.scalar(_payments_of(kind, order_id).where(M.Payment.provider_ref == provider_payment_id)
+                        .with_for_update().execution_options(populate_existing=True))
     if payment is None:
         raise HTTPException(422, "That payment does not belong to this order.")
     if payment.status != "CAPTURED":
         raise HTTPException(409, "Only a captured payment can be refunded.")
+    if db.scalar(select(M.Refund.id).where(M.Refund.payment_id == payment.id,
+                                          M.Refund.status.in_(("REQUESTED", "PENDING")))) is not None:
+        raise HTTPException(409, "REFUND_CONFIRMATION_PENDING")
     if amount_paise > payment.amount_paise - payment.refunded_paise:
         raise HTTPException(422, "A refund cannot exceed what was paid for the order.")
     try:
@@ -858,23 +878,35 @@ def refund(db, order_id: str, provider_payment_id: str, amount_paise: int, reaso
         return refund_payload(replay, duplicate=True), False
     try:
         result = provider.refund(payment.provider_ref, amount_paise, receipt=row.id)
-    except ProviderError:
+    except ProviderRejected:
         db.rollback()
-        row = db.get(M.Refund, row.id)
+        row = db.scalar(select(M.Refund).where(M.Refund.id == row.id)
+                        .with_for_update().execution_options(populate_existing=True))
         _finish_refund(db, row, "FAILED")
-        _audit(db, actor["id"], "ORDER_REFUND_FAILED", order_id)
-        db.commit()
-        raise HTTPException(502, REFUND_FAILED_MESSAGE)
-    row.provider_refund_id = result.provider_refund_id
-    _finish_refund(db, row, {"processed": "PROCESSED", "pending": "PENDING"}.get(result.status, "FAILED"))
+        result = None
+    except Exception:  # noqa: BLE001 — a lost response must retain the committed reservation
+        db.rollback()
+        row = db.scalar(select(M.Refund).where(M.Refund.id == row.id)
+                        .with_for_update().execution_options(populate_existing=True))
+        # REQUESTED remains pending; the same key returns it without another
+        # provider POST, and a signed receipt can reconcile its eventual result.
+        result = None
+    else:
+        row = db.scalar(select(M.Refund).where(M.Refund.id == row.id)
+                        .with_for_update().execution_options(populate_existing=True))
+    if result is not None:
+        if row.status in ("REQUESTED", "PENDING") and result.provider_refund_id and type(result.amount_paise) is int and result.amount_paise == amount_paise:
+            row.provider_refund_id = result.provider_refund_id
+            _finish_refund(db, row, {"processed": "PROCESSED", "failed": "FAILED"}.get(result.status, "PENDING"))
     if row.status == "FAILED":
         _audit(db, actor["id"], "ORDER_REFUND_FAILED", order_id)
         db.commit()
         raise HTTPException(502, REFUND_FAILED_MESSAGE)
-    _audit(db, actor["id"], "ORDER_REFUNDED", order_id)
-    ops_feed.publish(db, "ORDER_REFUNDED", "MARKETPLACE", severity="ATTENTION",
+    action = "ORDER_REFUND_PENDING" if row.status == "REQUESTED" else "ORDER_REFUNDED"
+    _audit(db, actor["id"], action, order_id)
+    ops_feed.publish(db, action, "MARKETPLACE", severity="ATTENTION",
                      summary=f"Refund {row.status.lower()} · ₹{amount_paise / 100:.2f}",
                      actor_id=actor["id"], actor_role=actor.get("role", ""), subject_id=order.account_id,
                      resource_type="order", resource_id=order_id)
     db.commit()
-    return refund_payload(row), True
+    return refund_payload(row), row.status in ("PENDING", "PROCESSED")

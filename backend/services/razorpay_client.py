@@ -18,6 +18,14 @@ from fastapi import HTTPException
 DEFAULT_BASE_URL = "https://api.razorpay.com/v1"
 
 
+class ProviderResponseError(HTTPException):
+    """Keep the HTTP status for provider adapters without exposing response data."""
+
+    def __init__(self, provider_status: int):
+        super().__init__(502, "The payment provider could not complete the request.")
+        self.provider_status = provider_status
+
+
 def key_id() -> str:
     return os.getenv("RAZORPAY_KEY_ID", "")
 
@@ -43,7 +51,7 @@ def request(method: str, path: str, body: dict | None = None, params: dict | Non
         auth=(key_id(), os.getenv("RAZORPAY_KEY_SECRET", "")), timeout=20.0,
     )
     if response.status_code >= 400:
-        raise HTTPException(502, "The payment provider could not complete the request.")
+        raise ProviderResponseError(response.status_code)
     return response.json()
 
 
