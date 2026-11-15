@@ -289,9 +289,11 @@ declare("newsroom.words_per_minute", INT, 200, area="newsroom", unit="words per 
 # Times are in platform.default_timezone (IST).
 declare("autopilot.kill_switch", BOOL, False, area="autopilot",
         description="Emergency stop for the content autopilot: while true it fetches, drafts and publishes nothing.")
-declare("autopilot.news_enabled", BOOL, False, area="autopilot",
+# Both lanes are on by default (Krishna, 2026-11-16: "go to admin dashboard and on the auto feature").
+# A super admin can still switch either off in Posts, Autopilot; the kill switch stops both.
+declare("autopilot.news_enabled", BOOL, True, area="autopilot",
         description="Autopilot News lane: summarise new items from the allow-listed official feeds.")
-declare("autopilot.blog_enabled", BOOL, False, area="autopilot",
+declare("autopilot.blog_enabled", BOOL, True, area="autopilot",
         description="Autopilot Blog lane: draft the week's blog posts from the topic plan.")
 declare("autopilot.news_auto_publish", BOOL, True, area="autopilot",
         description="Publish autopilot news at once when it passes the precision gate (content.precision_threshold). "

@@ -70,13 +70,15 @@ marked "Sample development entry"; use it only if a sample storefront is wanted.
 
 ## 7. Blog and news autopilot
 
-Off until a super admin turns a lane on. In Super admin, Posts, Autopilot (or
+Both lanes are on by default from 2026-11-16 (Krishna). News that passes the precision
+gate is published on its own; blog drafts wait for an editor. To stop either lane, or
+everything at once (`autopilot.kill_switch`), use Super admin, Posts, Autopilot (or
 Settings):
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `autopilot.news_enabled` | off | News lane. |
-| `autopilot.blog_enabled` | off | Blog lane. |
+| `autopilot.news_enabled` | on | News lane. Precise news is published at once. |
+| `autopilot.blog_enabled` | on | Blog lane. Drafts wait for an editor while `autopilot.blog_auto_publish` is off. |
 | `autopilot.blog_auto_publish` | off | Off: each blog draft waits for an editor. |
 | `content.precision_threshold` | 100 | Below it a draft waits for review in Super admin, Posts. |
 | `autopilot.source.<id>.enabled` | only `who_news` on | Which feeds are read. |

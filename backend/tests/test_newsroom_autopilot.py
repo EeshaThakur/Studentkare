@@ -44,6 +44,14 @@ def configure(factory, values: dict) -> None:
         db.commit()
     R.reset_cache()
 
+@pytest.fixture(autouse=True)
+def _lanes_start_off(request):
+    """Both lanes ship on (Krishna, 2026-11-16). Each test here turns on only what it exercises."""
+    if "harness" in request.fixturenames:
+        _, factory, _ = request.getfixturevalue("harness")
+        configure(factory, {"autopilot.news_enabled": False, "autopilot.blog_enabled": False})
+
+
 
 def feed(now: float, name: str = "who_news.xml") -> bytes:
     text = Template((DATA / name).read_text("utf-8"))
@@ -94,12 +102,14 @@ def test_autopilot_tables_have_a_plane_and_sources_match_the_registry():
         assert bool(url) == bool(source["verified"])
         if url:
             A.check_url(url, source["hosts"])
-    # Everything is off until a super admin turns it on. Once news is on, precise news goes out on its own
-    # (the precision gate holds the rest; tests/test_newsroom_content.py).
-    for key in ("autopilot.news_enabled", "autopilot.blog_enabled", "autopilot.blog_auto_publish",
-                "autopilot.kill_switch", "series.motivation.enabled", "series.health.enabled"):
+    # The two lanes are on by default (Krishna, 2026-11-16); precise news goes out on its own (the precision
+    # gate holds the rest; tests/test_newsroom_content.py). Publishing blog posts unreviewed, the daily series
+    # and the kill switch stay off until a super admin turns them on.
+    for key in ("autopilot.news_enabled", "autopilot.blog_enabled", "autopilot.news_auto_publish"):
+        assert R.get_declaration(key).default is True
+    for key in ("autopilot.blog_auto_publish", "autopilot.kill_switch", "series.motivation.enabled",
+                "series.health.enabled"):
         assert R.get_declaration(key).default is False
-    assert R.get_declaration("autopilot.news_auto_publish").default is True
 
 
 def test_the_job_is_registered_every_fifteen_minutes_and_does_nothing_while_off(harness):
