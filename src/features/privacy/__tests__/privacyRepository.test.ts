@@ -17,7 +17,7 @@ describe('privacy ledger response boundary', () => {
     expect(readConsentOverview(response)).toBe(response);
   });
   it.each([
-    { ...overview(), optional: [{ ...overview().optional[0], purpose: 'DOCUMENT_AI_ANALYSIS' }] },
+    { ...overview(), optional: [{ ...overview().optional[0], purpose: 'FUTURE_UNKNOWN_PURPOSE' }] },
     { ...overview(), optional: [{ ...overview().optional[0], on: 'false' }] },
     { ...overview(), optional: [{ ...overview().optional[0], givenAt: Number.NaN }] },
     { ...overview(), optional: [overview().optional[0], overview().optional[0]] },

@@ -8,7 +8,7 @@ vi.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: vi.
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock('@/data/services/http', () => ({ apiRequest: vi.fn(async (path: string) => path === '/privacy/consents' ? {
   required: { purposes: ['RECORDS_STORAGE', 'CAMPUS_ENROLMENT', 'ADULT_18_PLUS'], version: 'test', language: 'en', givenAt: 1, noticeVersion: 'unpublished', termsVersion: 'test' },
-  optional: actions.unsupported ? [{ purpose: 'DOCUMENT_AI_ANALYSIS', on: false, canGiveHere: true, version: null, givenAt: null, withdrawnAt: null }] : [], history: [],
+  optional: actions.unsupported ? [{ purpose: 'FUTURE_UNKNOWN_PURPOSE', on: false, canGiveHere: true, version: null, givenAt: null, withdrawnAt: null }] : [], history: [],
 } : { kind: 'GRIEVANCE_OFFICER', published: false, version: null, title: null, body: null, publishedAt: null }) }));
 import { PrivacyScreen, DataRightsScreen } from '../PrivacyScreens';
 beforeEach(() => { vi.clearAllMocks(); actions.unsupported = false; });
