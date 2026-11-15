@@ -291,6 +291,11 @@ class Document(Base):
     ocr_text_len: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # True once the student set doc_kind themselves; no rule or backfill touches it after.
     kind_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    # Who chose ``category`` (plan tier1-record-import-2026-11-16, B): "" = the student
+    # picked it at upload; "auto" = the student asked us to choose and has not confirmed
+    # or moved it yet; "student" = they confirmed or moved it. Only "auto" may be changed
+    # by filing; a student's own pick is never changed by the system.
+    category_source: Mapped[str] = mapped_column(String(16), default="", server_default="")
     __table_args__ = (Index("ix_care_documents_account_checksum", "account_id", "checksum_sha256"),)
 
 

@@ -49,6 +49,13 @@ KINDS: dict[str, tuple[str, ...]] = {
     "OTHER": ("insurance", "bill", "id_proof"),
 }
 
+# The folders a record can be in, and the two special values of the upload's folder choice.
+CATEGORIES: tuple[str, ...] = tuple(KINDS)
+# "Choose for me": the student asks the rules to pick the folder as well as the subfolder.
+AUTO = "AUTO"
+# Where a record goes when the student asked us to choose and nothing matched.
+FALLBACK_CATEGORY = "OTHER"
+
 # How sure each route is. A name a person typed outranks words found in the body.
 CONFIDENCE_LEARNED = 1.0
 CONFIDENCE_FILENAME = 0.9
