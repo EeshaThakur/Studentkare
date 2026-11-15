@@ -32,11 +32,13 @@ describe('ScreenLoading', () => {
 });
 
 describe('BrandLoading', () => {
-  it('opens on the Ayush mark and gives every line a picture of its own', () => {
-    expect(BRAND_LOADING_SLIDES[0].art).toBe('ayush');
-    const arts = BRAND_LOADING_SLIDES.map((slide) => slide.art);
-    expect(new Set(arts).size).toBe(arts.length);
-    expect(arts.length).toBeGreaterThanOrEqual(6);
+  it('opens on the Ayush mark and gives every line its own icon and colour', () => {
+    expect(BRAND_LOADING_SLIDES[0]).toMatchObject({ icon: 'ayush-spark', hue: 'ayush' });
+    const icons = BRAND_LOADING_SLIDES.map((slide) => slide.icon);
+    const hues = BRAND_LOADING_SLIDES.map((slide) => slide.hue);
+    expect(new Set(icons).size).toBe(icons.length);
+    expect(new Set(hues).size).toBe(hues.length);
+    expect(icons.length).toBeGreaterThanOrEqual(6);
   });
 
   it('moves to the next line after a while, and comes back round', () => {
@@ -46,11 +48,11 @@ describe('BrandLoading', () => {
     act(() => { vi.advanceTimersByTime(LINE_MS + 600); });
     expect(shown()).toBe(line(1));
     // The picture changes with the words: the Ayush mark first, then that line's own icon.
-    expect(screen.queryByTestId('brand-loading-art-ayush')).toBeNull();
-    expect(screen.getByTestId(`brand-loading-art-${BRAND_LOADING_SLIDES[1].art}`)).toBeInTheDocument();
+    expect(screen.queryByTestId('brand-loading-art-ayush-spark')).toBeNull();
+    expect(screen.getByTestId(`brand-loading-art-${BRAND_LOADING_SLIDES[1].icon}`)).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime((LINE_MS + 0) * (BRAND_LOADING_SLIDES.length - 1) + 600); });
     expect(shown()).toBe(line(0));
-    expect(screen.getByTestId('brand-loading-art-ayush')).toBeInTheDocument();
+    expect(screen.getByTestId('brand-loading-art-ayush-spark')).toBeInTheDocument();
   });
 
   it('tells a screen reader "Loading" once and hides the changing line from it', () => {

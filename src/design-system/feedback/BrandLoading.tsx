@@ -2,20 +2,23 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { useT } from '@/i18n';
 import type { MessageKey } from '@/i18n';
-import { Icon, Icon3d } from '@/design-system/icons';
-import type { SkIcon3dName } from '@/design-system/icons';
+import { Icon } from '@/design-system/icons';
+import type { SkIconName } from '@/design-system/icons';
 import { Gradient } from '@/design-system/m2/Gradient';
-import { ORB_STOPS } from '@/design-system/m2/servicePalette';
+import { ORB_STOPS, SERVICE_HUES, tileStops } from '@/design-system/m2/servicePalette';
+import type { ServiceHue } from '@/design-system/m2/servicePalette';
 import { useAmbientMotion, useLoop } from '@/design-system/m2/m2Motion';
 import { color, font, fontWeight, motion, radius, space } from '@/design-system/theme';
 
 /**
  * What the app shows while a page is still loading: a picture and a short line
- * that change together every couple of seconds. It opens on the Ayush mark (the
- * orb with its spark, as in the tab bar and the first paint in index.html), then
- * goes through what StudentKare is for, each with its own 3D icon: records, a
- * doctor, lab tests, medicines and so on. It replaces grey placeholder bars and
- * stray "Loading…" words, which read as a glitch between pages.
+ * that change together every couple of seconds. Every picture is the same
+ * shape as the Ayush mark, a round gradient orb with a white line icon in it,
+ * so the loader reads as one thing changing colour and icon. It opens on the
+ * Ayush mark itself (as in the tab bar and the first paint in index.html), then
+ * goes through what StudentKare is for: records, a doctor, lab tests,
+ * medicines and so on, each in its own service colour. It replaces grey
+ * placeholder bars and stray "Loading…" words, which read as a glitch.
  *
  * The lines say what StudentKare is for. They are not progress reports, so
  * none of them claims something is being fetched that may not be: the same
@@ -26,19 +29,21 @@ import { color, font, fontWeight, motion, radius, space } from '@/design-system/
  */
 export interface BrandLoadingSlide {
   line: MessageKey;
-  /** The Ayush mark, or one of the 3D icon tiles. */
-  art: 'ayush' | SkIcon3dName;
+  /** The white line icon in the orb. */
+  icon: SkIconName;
+  /** The orb's gradient: the Ayush orb, or one of the service colours. */
+  hue: 'ayush' | ServiceHue;
 }
 
 export const BRAND_LOADING_SLIDES: readonly BrandLoadingSlide[] = [
-  { line: 'loading.line.ayush', art: 'ayush' },
-  { line: 'loading.line.records', art: 'vault-alt--p4' },
-  { line: 'loading.line.health', art: 'heart--p1' },
-  { line: 'loading.line.doctor', art: 'doctor-alt--p4' },
-  { line: 'loading.line.labs', art: 'lab-alt--p5' },
-  { line: 'loading.line.medicines', art: 'pill-alt--p3' },
-  { line: 'loading.line.vaccines', art: 'syringe-alt--p5' },
-  { line: 'loading.line.private', art: 'shield--p5' },
+  { line: 'loading.line.ayush', icon: 'ayush-spark', hue: 'ayush' },
+  { line: 'loading.line.records', icon: 'vault', hue: 'violet' },
+  { line: 'loading.line.health', icon: 'heart-pulse', hue: 'rose' },
+  { line: 'loading.line.doctor', icon: 'stetho', hue: 'blue' },
+  { line: 'loading.line.labs', icon: 'lab', hue: 'teal' },
+  { line: 'loading.line.medicines', icon: 'pill', hue: 'orange' },
+  { line: 'loading.line.vaccines', icon: 'syringe', hue: 'green' },
+  { line: 'loading.line.private', icon: 'shield', hue: 'indigo' },
 ];
 
 /** How long one line stays before the next. */
@@ -55,6 +60,7 @@ export function BrandLoading({ label }: { label?: string }): React.ReactElement 
   const rotate = turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const [index, setIndex] = useState(0);
   const slide = BRAND_LOADING_SLIDES[index];
+  const ayush = slide.hue === 'ayush';
   const fade = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -75,23 +81,16 @@ export function BrandLoading({ label }: { label?: string }): React.ReactElement 
     <View style={styles.box} accessibilityRole="progressbar" accessibilityLabel={spoken} aria-busy testID="brand-loading">
       {/* Decorative for a screen reader: the status above is what it is told. */}
       <Animated.View style={[styles.slide, { opacity: fade }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <View style={styles.artBox} testID={`brand-loading-art-${slide.art}`}>
-          {slide.art === 'ayush' ? (
-            <>
-              <Animated.View style={[styles.halo, { opacity: halo, transform: [{ scale }] }]} />
-              <Animated.View style={{ transform: [{ scale }] }}>
-                <Gradient colors={ORB_STOPS} radial={{ x: 0.35, y: 0.3 }} style={styles.orb}>
-                  <Animated.View style={{ transform: [{ rotate }] }}>
-                    <Icon name="ayush-spark" size={SPARK} color={color.onHero} />
-                  </Animated.View>
-                </Gradient>
+        <View style={styles.artBox} testID={`brand-loading-art-${slide.icon}`}>
+          <Animated.View style={[styles.halo, { backgroundColor: ayush ? color.serviceIndigo : SERVICE_HUES[slide.hue as ServiceHue].light, opacity: halo, transform: [{ scale }] }]} />
+          <Animated.View style={{ transform: [{ scale }] }}>
+            <Gradient colors={ayush ? ORB_STOPS : tileStops(slide.hue as ServiceHue)} radial={{ x: 0.35, y: 0.3 }} style={styles.orb}>
+              {/* Only the Ayush spark turns; the other icons sit still in a breathing orb. */}
+              <Animated.View style={ayush ? { transform: [{ rotate }] } : null}>
+                <Icon name={slide.icon} size={SPARK} color={color.onHero} />
               </Animated.View>
-            </>
-          ) : (
-            <Animated.View style={{ transform: [{ scale }] }}>
-              <Icon3d name={slide.art} size={TILE} live={ambient} />
-            </Animated.View>
-          )}
+            </Gradient>
+          </Animated.View>
         </View>
         <Text style={styles.line} aria-hidden testID="brand-loading-line">{t(slide.line)}</Text>
       </Animated.View>
@@ -102,13 +101,12 @@ export function BrandLoading({ label }: { label?: string }): React.ReactElement 
 
 const ORB = 64;
 const SPARK = 30;
-const TILE = 96;
 
 const styles = StyleSheet.create({
   box: { flex: 1, minHeight: 320, alignItems: 'center', justifyContent: 'center', gap: space.s12, padding: space.gutterPhone },
   slide: { alignItems: 'center', gap: space.s12 },
   artBox: { width: ORB * 1.7, height: ORB * 1.7, alignItems: 'center', justifyContent: 'center' },
-  halo: { position: 'absolute', width: ORB * 1.5, height: ORB * 1.5, borderRadius: radius.full, backgroundColor: color.serviceIndigo },
+  halo: { position: 'absolute', width: ORB * 1.5, height: ORB * 1.5, borderRadius: radius.full },
   orb: { width: ORB, height: ORB, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   line: { fontFamily: font.family.sans, fontSize: font.size.body, fontWeight: fontWeight(font.weight.heavy), color: color.text, textAlign: 'center' },
   brand: { fontFamily: font.family.sans, fontSize: font.size.caption, fontWeight: fontWeight(font.weight.strong), color: color.text2, textAlign: 'center' },
