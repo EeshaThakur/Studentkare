@@ -70,7 +70,7 @@ marked "Sample development entry"; use it only if a sample storefront is wanted.
 
 ## 7. Blog and news autopilot
 
-Off until a super admin turns a lane on. In Super admin, Content, Autopilot (or
+Off until a super admin turns a lane on. In Super admin, Posts, Autopilot (or
 Settings):
 
 | Setting | Default | Meaning |
@@ -78,7 +78,7 @@ Settings):
 | `autopilot.news_enabled` | off | News lane. |
 | `autopilot.blog_enabled` | off | Blog lane. |
 | `autopilot.blog_auto_publish` | off | Off: each blog draft waits for an editor. |
-| `content.precision_threshold` | 100 | Below it a draft waits in Content, Review. |
+| `content.precision_threshold` | 100 | Below it a draft waits for review in Super admin, Posts. |
 | `autopilot.source.<id>.enabled` | only `who_news` on | Which feeds are read. |
 
 The worker service must be running (it runs the `content_autopilot` job), or set
