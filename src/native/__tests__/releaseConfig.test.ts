@@ -9,6 +9,14 @@ vi.mock('@sentry/react-native', () => ({ init: vi.fn() }));
 const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8');
 
 describe('deep links (studentkare:// and https://studentkare.co)', () => {
+  it('parses native links without relying on URLSearchParams.get', () => {
+    vi.stubGlobal('URLSearchParams', class { constructor() { throw new Error('not implemented'); } });
+    try {
+      expect(resolveDeepLink('/orders?order=order+a&order=order-b#token=synthetic', 'signedIn')).toEqual({ name: 'Orders', params: { orderId: 'order a' } });
+      expect(resolveDeepLink('/orders?order=%ZZ', 'signedIn')).toEqual({ name: 'Orders' });
+      expect(resolveDeepLink('/medicine-info?q=test+query', 'signedIn')).toEqual({ name: 'MedicineInfo', params: { query: 'test query' } });
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('opens sign in for a signed-out invite or sign-in link, and drops the invite token', () => {
     expect(resolveDeepLink('/claim#token=secret', 'signedOut')).toEqual({ name: 'SignIn' });
     expect(resolveDeepLink('login', 'signedOut')).toEqual({ name: 'SignIn' });
@@ -20,6 +28,9 @@ describe('deep links (studentkare:// and https://studentkare.co)', () => {
     expect(resolveDeepLink('/orders/ord_42', 'signedIn')).toEqual({ name: 'Orders', params: { orderId: 'ord_42' } });
     expect(resolveDeepLink('/orders', 'signedIn')).toEqual({ name: 'Orders' });
     expect(resolveDeepLink('/orders/ord_42', 'signedOut')).toEqual({ name: 'SignIn' });
+    expect(resolveDeepLink('/orders?order=ord_42', 'signedIn')).toEqual({ name: 'Orders', params: { orderId: 'ord_42' } });
+    expect(resolveDeepLink('/orders?order=ord_42', 'signedOut')).toEqual({ name: 'SignIn' });
+    expect(resolveDeepLink('/orders/ord_42', 'held')).toBeNull();
   });
 
   it('opens consults, medicine info and find care with the web query parameters', () => {
@@ -63,7 +74,7 @@ describe('crash reporting never sends PII', () => {
   });
 
   it('removes the user, request data, frame variables and breadcrumb payloads', async () => {
-    const { scrubEvent, scrubBreadcrumb, scrubText } = await import('../crashReporting');
+    const { scrubEvent, scrubBreadcrumb } = await import('../crashReporting');
     const event = scrubEvent({
       type: undefined,
       user: { id: 'u1', email: 'a@b.co' },
@@ -76,15 +87,17 @@ describe('crash reporting never sends PII', () => {
     expect(event).not.toBeNull();
     const json = JSON.stringify(event);
     expect(json).not.toMatch(/u1|a@b\.co|9876543210|98765 43210|Bearer|body|phone=|MedicineInfo|"vars"/);
-    expect(event?.request).toEqual({ url: 'https://api.studentkare.co/api/orders/9' });
+    expect(event?.request).toBeUndefined();
     expect(event?.breadcrumbs).toEqual([{ category: 'navigation' }]);
     expect(scrubBreadcrumb({ category: 'console', message: 'x' })).toBeNull();
-    expect(scrubText('ABHA 12-3456-7890-1234')).toBe('[REDACTED: PHI]');
+    expect(event?.exception?.values).toEqual([{ type: 'Error', value: 'Error details withheld' }]);
   });
 
-  it('drops an event that still names PHI', async () => {
+  it('excludes all context and fingerprints without relying on PHI keywords', async () => {
     const { scrubEvent } = await import('../crashReporting');
-    expect(scrubEvent({ type: undefined, contexts: { app: { screen: 'prescription' } }, tags: { k: 'diagnosis' }, fingerprint: ['patient'] })).toBeNull();
+    const event = scrubEvent({ type: undefined, contexts: { app: { screen: 'prescription' } }, tags: { k: 'diagnosis' }, fingerprint: ['patient'] });
+    expect(event).not.toBeNull();
+    expect(JSON.stringify(event)).not.toMatch(/prescription|diagnosis|patient|context|fingerprint/);
   });
 });
 

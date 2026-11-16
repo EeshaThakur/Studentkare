@@ -7,7 +7,7 @@
 //   npm i react-native @react-navigation/native @react-navigation/native-stack \
 //       react-native-screens react-native-safe-area-context
 import React from 'react';
-import { NavigationContainer, useNavigation, useNavigationState } from '@react-navigation/native';
+import { NavigationContainer, useNavigation } from '@react-navigation/native';
 import type { LinkingOptions, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { navigationTheme } from './navigationTheme';
 
@@ -23,11 +23,6 @@ export function NavigationProvider<P extends ParamListBase>({ children, linking,
   fallback?: React.ReactNode;
 }) {
   return <NavigationContainer theme={navigationTheme} linking={linking} fallback={fallback}>{children}</NavigationContainer>;
-}
-
-/** Current route name, normalized to the same format the web facade returns. */
-export function useRoutePath(): string {
-  return useNavigationState(state => state.routes[state.index]?.name ?? '');
 }
 
 /** Imperative navigation to a route by name. */

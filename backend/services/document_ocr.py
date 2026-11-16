@@ -34,10 +34,15 @@ from __future__ import annotations
 
 import io
 import time
+import zipfile
 from dataclasses import dataclass, field
+from xml.etree.ElementTree import ParseError
 
 import httpx
+from defusedxml import ElementTree as safe_xml
+from defusedxml.common import DefusedXmlException
 
+from services import upload_files
 from services.integration_config import document_ocr_config
 
 PROVIDER = "document_ocr"
@@ -49,6 +54,9 @@ NOT_PERMITTED = "NOT_PERMITTED"
 
 ENGINE_PDF_TEXT = "pypdf"
 ENGINE_SERVICE = "axiss-ocr"
+ENGINE_DOCX_TEXT = "docx-text"
+DOCX_MIME_TYPE = upload_files.DOCX
+_WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 IMAGE_MIME_TYPES = frozenset({"image/png", "image/jpeg", "image/jpg"})
 PDF_MIME_TYPE = "application/pdf"
@@ -148,6 +156,38 @@ def embedded_pdf_text(content: bytes) -> tuple[str, Attempt]:
                          error_code="" if text else ERROR_NO_TEXT)
 
 
+def docx_text(content: bytes) -> tuple[str, Attempt]:
+    """The text of a Word document, read in this process. Never raises, never calls out.
+
+    Only the body part is opened, with a hard cap on what it may unpack to, and it is
+    parsed with DTDs, entities and external references refused. Macros, embedded objects
+    and every other part are never opened. One line per paragraph.
+    """
+    started = time.monotonic()
+
+    def failed(code: str) -> tuple[str, Attempt]:
+        return "", Attempt(ENGINE_DOCX_TEXT, ok=False, ms=_elapsed_ms(started), error_code=code)
+
+    if not upload_files.is_docx(content):
+        return failed(ERROR_PARSE)
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive, archive.open(upload_files.DOCX_BODY) as handle:
+            body = handle.read(upload_files.DOCX_MAX_UNPACKED_BYTES + 1)
+        if len(body) > upload_files.DOCX_MAX_UNPACKED_BYTES:
+            return failed(ERROR_PARSE)
+        root = safe_xml.fromstring(body, forbid_dtd=True, forbid_entities=True, forbid_external=True)
+    except (zipfile.BadZipFile, OSError, RuntimeError, ValueError, ParseError, DefusedXmlException):
+        return failed(ERROR_PARSE)
+    lines = []
+    for paragraph in root.iter(f"{_WORD_NS}p"):
+        line = "".join(node.text or "" for node in paragraph.iter(f"{_WORD_NS}t")).strip()
+        if line:
+            lines.append(line)
+    text = "\n".join(lines)
+    return text, Attempt(ENGINE_DOCX_TEXT, ok=bool(text), pages=1, ms=_elapsed_ms(started),
+                         error_code="" if text else ERROR_NO_TEXT)
+
+
 def _call_service(content: bytes, mime: str, timeout: float, rotation: int = 0) -> tuple[str, Attempt]:
     """One request to the OCR service. Never raises; a failure is an Attempt with a code."""
     cfg = _config()
@@ -241,13 +281,21 @@ def read_document(content: bytes, mime_type: str, *, min_chars: int = DEFAULT_MI
     service itself is unavailable.
     """
     mime = (mime_type or "").lower()
-    if mime not in IMAGE_MIME_TYPES and mime != PDF_MIME_TYPE:
+    if mime not in IMAGE_MIME_TYPES and mime not in (PDF_MIME_TYPE, DOCX_MIME_TYPE):
         raise ReadFailed(f"unsupported document type: {mime_type!r}")
     current = status()["state"]
     if current == NOT_CONFIGURED:
         raise ReaderUnavailable(NOT_CONFIGURED)
 
     result = ReadResult()
+    if mime == DOCX_MIME_TYPE:
+        # A Word document is only ever read here: it is never sent to the service.
+        text, attempt = docx_text(content)
+        result.attempts.append(attempt)
+        if not text:
+            raise ReadFailed("the document could not be read", result.attempts)
+        result.text, result.engine = text, ENGINE_DOCX_TEXT
+        return result
     if mime == PDF_MIME_TYPE:
         embedded, attempt = embedded_pdf_text(content)
         result.attempts.append(attempt)

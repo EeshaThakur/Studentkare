@@ -69,6 +69,18 @@ describe('PayStepView', () => {
     expect(onTrack).toHaveBeenCalled();
   });
 
+  it('shows the refund guidance for a duplicate late capture without success or tracking', async () => {
+    renderWith({
+      [`POST ${base}`]: MOCK_START,
+      [`POST ${base}/mock-checkout`]: { providerOrderId: 'mock_order_1', providerPaymentId: 'p', signature: 'sig', outcome: 'captured', errorCode: '', testMode: true },
+      [`POST ${base}/verify`]: { ...PAID, outcome: 'DUPLICATE', paymentStatus: 'EXPIRED' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Pay ₹450 · test' }));
+    expect(await screen.findByTestId('pay-late')).toBeInTheDocument();
+    expect(screen.queryByTestId('pay-paid')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Track order' })).toBeNull();
+  });
+
   it('explains a decline and lets the student try again', async () => {
     renderWith({
       [`POST ${base}`]: MOCK_START,

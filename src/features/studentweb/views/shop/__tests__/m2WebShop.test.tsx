@@ -52,7 +52,26 @@ function serve(routes: Routes) {
 }
 const catalog = (list: LiveCatalogItem[] = CATALOG) => (path: string) => {
   const q = new URL(path, 'http://x').searchParams;
-  const found = list.filter((entry) => (!q.get('kind') || entry.kind === q.get('kind')) && (!q.get('category') || entry.category === q.get('category')) && (!q.get('query') || entry.name.toLowerCase().includes(String(q.get('query')).toLowerCase())));
+  const kinds = q.get('kind') ? q.get('kind')!.split(',').map((k) => k.trim()) : [];
+  const cats = q.get('category') ? q.get('category')!.split(',').map((c) => c.trim()) : [];
+  const queryStr = q.get('query') ? String(q.get('query')).toLowerCase() : '';
+
+  const found = list.filter((entry) => {
+    if (kinds.length > 0 && !kinds.includes(entry.kind)) return false;
+    if (cats.length > 0) {
+      const matchesCat = cats.some((cat) => {
+        if (cat === 'fever') return entry.category === 'fever' || entry.name.toLowerCase().includes('fever') || entry.name.toLowerCase().includes('paracetamol');
+        if (cat === 'cold') return entry.category === 'cold' || entry.name.toLowerCase().includes('cough') || entry.name.toLowerCase().includes('cold');
+        return entry.category === cat;
+      });
+      if (!matchesCat) return false;
+    }
+    if (queryStr) {
+      const matchesQuery = entry.name.toLowerCase().includes(queryStr) || entry.category.toLowerCase().includes(queryStr) || (queryStr === 'fever' && (entry.name.toLowerCase().includes('paracetamol') || entry.name.toLowerCase().includes('fever')));
+      if (!matchesQuery) return false;
+    }
+    return true;
+  });
   return { items: found.slice(0, Number(q.get('limit') ?? 12)), total: found.length };
 };
 const requested = () => api.mock.calls.map(([path]) => String(path));
@@ -76,7 +95,7 @@ beforeEach(() => {
   state.user = { id: 'u1', fullName: 'Asha Rao', role: 'STUDENT' };
   window.history.pushState({}, '', '/shop');
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => { vi.useRealTimers(); state.reduced = true; cleanup(); vi.restoreAllMocks(); });
 
 describe('web shop (Mobile 2.0), signed in', () => {
   it('draws the front: rail, highlights, ways to order with honest gaps, categories, refills and points', async () => {
@@ -110,6 +129,91 @@ describe('web shop (Mobile 2.0), signed in', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Health checks and lab packages' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Book a slot, Thyroid profile' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('synchronizes sidebar category when navigating to ?q=fever', async () => {
+    serve({ '/catalog': catalog() });
+    window.history.pushState({}, '', '/shop?q=fever');
+    render(withCart(<WebShopView />));
+    await settle();
+
+    // Sidebar should recognize "Fever and pain" as active
+    const feverBtn = screen.getByRole('button', { name: 'Fever and pain' });
+    expect(feverBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // "All categories" should NOT be active
+    const allCatBtn = screen.getByRole('button', { name: 'All categories' });
+    expect(allCatBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // Fever items displayed
+    expect(screen.getByText('Paracetamol 650 mg')).toBeInTheDocument();
+  });
+
+  it('supports selecting multiple categories, removing individual chips, and clear all', async () => {
+    const multiList = [
+      item('f1', { name: 'Fever Relief 500', category: 'medicines' }),
+      item('s1', { name: 'Skin Moisturizer', category: 'skin' }),
+      item('v1', { name: 'Daily Vitamins', category: 'vitamins' }),
+    ];
+    serve({ '/catalog': catalog(multiList) });
+    window.history.pushState({}, '', '/shop?category=skin');
+    render(withCart(<WebShopView />));
+    await settle();
+
+    // Skin care is active initially
+    const skinBtn = screen.getByRole('button', { name: 'Skin care' });
+    expect(skinBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Click Vitamins to multi-select
+    const vitBtn = screen.getByRole('button', { name: 'Vitamins & supplements' });
+    fireEvent.click(vitBtn);
+    await settle();
+
+    // Both are active
+    expect(skinBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(vitBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(window.location.search).toContain('category=');
+    expect(window.location.search).toContain('skin');
+    expect(window.location.search).toContain('vitamins');
+
+    // Both filter tags are displayed in active chips
+    expect(screen.getByLabelText('Clear filters Skin care')).toBeInTheDocument();
+    expect(screen.getByLabelText('Clear filters Vitamins & supplements')).toBeInTheDocument();
+
+    // Deselect Skin care using its chip remove button
+    fireEvent.click(screen.getByLabelText('Clear filters Skin care'));
+    await settle();
+
+    expect(skinBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(vitBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(window.location.search).toBe('?category=vitamins');
+
+    // Click "Clear all"
+    fireEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]);
+    await settle();
+
+    expect(vitBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'All categories' })).toHaveAttribute('aria-pressed', 'true');
+    expect(window.location.search).toBe('');
+  });
+
+  it('supports selecting multiple kinds', async () => {
+    serve({ '/catalog': catalog() });
+    render(withCart(<WebShopView />));
+    await settle();
+
+    const kindsGroup = screen.getByRole('group', { name: 'Show' });
+    const prodBtn = within(kindsGroup).getByRole('button', { name: /Products/ });
+    fireEvent.click(prodBtn);
+    await settle();
+    expect(window.location.search).toBe('?kind=product');
+
+    const labBtn = within(kindsGroup).getByRole('button', { name: /Lab tests/ });
+    fireEvent.click(labBtn);
+    await settle();
+    expect(window.location.search).toBe('?kind=product%2Clab');
+    expect(prodBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(labBtn).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('adds to the cart rail, steps the quantity, removes, and opens the checkout', async () => {
@@ -313,6 +417,7 @@ describe('motion', () => {
     vi.useFakeTimers();
     act(() => { vi.advanceTimersByTime(motion.duration.carousel * 3); });
     expect(screen.getByTestId('m2w-carousel-slide-check')).toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it('the highlights move on when motion is allowed', async () => {
@@ -323,6 +428,7 @@ describe('motion', () => {
     await settle();
     act(() => { vi.advanceTimersByTime(motion.duration.carousel); });
     expect(screen.getByTestId('m2w-carousel-slide-rx')).toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it('the stylesheet turns the float off under reduced motion, and redraws no Mobile 2.0 piece', () => {

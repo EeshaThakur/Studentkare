@@ -104,7 +104,7 @@ function RouterShell() {
       '/clinicians',
       '/campuses',
       '/lab-tests',
-      '/pricing',
+      '/plans',
       '/partnerships',
       '/privacy',
       '/terms',

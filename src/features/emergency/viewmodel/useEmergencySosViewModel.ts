@@ -2,7 +2,7 @@ import { emergencyStore } from '../state/EmergencyStore';
 import type { MessageKey } from '@/i18n';
 import type { EmergencyStatus, SosAlert } from '../domain/Emergency';
 
-export interface EmergencySosViewModelState {
+interface EmergencySosViewModelState {
   status: EmergencyStatus;
   countdownSeconds: number;
   locationNote: string;
@@ -12,7 +12,7 @@ export interface EmergencySosViewModelState {
   isEmergencyActive: boolean;
 }
 
-export interface EmergencySosViewModelActions {
+interface EmergencySosViewModelActions {
   loadCurrent: () => Promise<void>;
   setLocationNote: (value: string) => void;
   triggerSos: () => void;
@@ -48,4 +48,4 @@ export function useEmergencySosViewModel(): EmergencySosViewModelHook {
   };
 }
 
-export { emergencyStore };
+;

@@ -30,7 +30,7 @@ export interface SleepMetricsReport {
   epworthInterpretation?: string;
 }
 
-export function validateSleepInputs(input: SleepCalculationInput): { valid: boolean; error?: string } {
+function validateSleepInputs(input: SleepCalculationInput): { valid: boolean; error?: string } {
   const { timeInBedMinutes, totalSleepMinutes, sleepLatencyMinutes } = input;
 
   if (!Number.isFinite(timeInBedMinutes) || timeInBedMinutes < 60 || timeInBedMinutes > 1440) {

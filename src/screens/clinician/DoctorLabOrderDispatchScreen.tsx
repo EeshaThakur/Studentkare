@@ -196,7 +196,7 @@ const PlacedOrders = observer(function PlacedOrders({ vm }: { vm: DoctorLabOrder
  * DoctorLabOrderViewModel. Tier 1: a named design and clinical review is still
  * owed before release.
  */
-export const DoctorLabOrderView = observer(function DoctorLabOrderView({ vm }: { vm: DoctorLabOrderViewModel }) {
+const DoctorLabOrderView = observer(function DoctorLabOrderView({ vm }: { vm: DoctorLabOrderViewModel }) {
   return (
     <>
       <OrderForm vm={vm} />

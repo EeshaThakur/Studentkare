@@ -8,18 +8,18 @@
  * source and the platform grants permission. See src/native/README.md.
  */
 export {
-  connectedProviders,
-  isHealthSourceConnected,
+  
+  
   localDate,
-  onHealthSourcesChanged,
+  
   registerHealthSource,
   syncToday,
-  unregisterHealthSource,
+  
 } from '@/features/steps/sources/healthSources';
 export type {
-  DayTotals,
-  HealthPlatformSource,
-  HealthProvider,
-  HealthSyncOutcome,
+  
+  
+  
+  
   SyncedDay,
 } from '@/features/steps/sources/healthSources';

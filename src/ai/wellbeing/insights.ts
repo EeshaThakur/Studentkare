@@ -6,8 +6,8 @@
  * I-3.3 Trends: a series over time. NEVER interpreted — no "improving"/"worsening".
  * I-3.4 Record completeness: what is present, missing, due.
  */
-import type { HealthRecord, FHIRObservation, HealthCamp, StudentProfile } from '../../types';
-import type { ValueRestatement, TrendSeries, CompletenessItem } from './types';
+import type { HealthRecord, FHIRObservation } from '../../types';
+import type { ValueRestatement } from './types';
 import { getReferenceRange, isOutsideTypicalRange } from './referenceRanges';
 
 const PLAIN_LANGUAGE: Record<string, string> = {
@@ -64,89 +64,4 @@ export function restateValue(observation: FHIRObservation, record: HealthRecord)
     isBodyMetric: range?.isBodyMetric ?? false,
     outsideTypicalRange: outside,
   };
-}
-
-/** I-3.3 A series over time. No trend lines with commentary, no projection. */
-export function buildTrendSeries(records: HealthRecord[], code: string): TrendSeries | null {
-  const range = getReferenceRange(code);
-  const points = records
-    .flatMap((r) => r.observations.filter((o) => o.code === code).map((o) => ({ date: r.date, value: o.value, unit: o.unit })))
-    .sort((a, b) => a.date.localeCompare(b.date));
-  if (points.length === 0) return null;
-  return {
-    code,
-    display: range?.display ?? String(points[0].value),
-    unit: points[0].unit,
-    points,
-  };
-}
-
-/** I-3.4 Record completeness: present, missing, due. The safest, most useful surface. */
-export function computeRecordCompleteness(
-  records: HealthRecord[],
-  camp: HealthCamp | null,
-  student: StudentProfile,
-): CompletenessItem[] {
-  const items: CompletenessItem[] = [];
-  const hasLab = records.some((r) => r.category === 'LAB');
-  const hasVaccine = records.some((r) => r.category === 'VACCINE');
-  const hasCampReport = records.some((r) => r.category === 'CAMP_REPORT');
-  const hasDischarge = records.some((r) => r.category === 'DISCHARGE_SUMMARY');
-
-  items.push({
-    id: 'complete-blood-count',
-    label: 'Annual lab screening',
-    detail: hasLab ? 'Recorded and available in your vault.' : 'No annual lab record yet.',
-    status: hasLab ? 'COMPLETE' : 'MISSING',
-  });
-
-  items.push({
-    id: 'immunisation',
-    label: 'Immunisation records',
-    detail: hasVaccine ? 'Vaccination records present.' : 'Immunisation gap — no vaccine record.',
-    status: hasVaccine ? 'COMPLETE' : 'MISSING',
-  });
-
-  items.push({
-    id: 'camp-report',
-    label: 'Campus camp report',
-    detail: hasCampReport ? 'Most recent camp summary is in your record.' : 'No camp report on file.',
-    status: hasCampReport ? 'COMPLETE' : 'MISSING',
-  });
-
-  items.push({
-    id: 'camp-due',
-    label: 'Campus health camp',
-    detail: camp
-      ? camp.completedCount < camp.totalStations
-        ? 'Camp in progress — complete remaining stations.'
-        : 'Camp completed.'
-      : 'No upcoming camp scheduled.',
-    status: camp ? (camp.completedCount < camp.totalStations ? 'DUE' : 'COMPLETE') : 'MISSING',
-  });
-
-  items.push({
-    id: 'clearance',
-    label: 'Medical clearance',
-    detail: hasDischarge ? 'Discharge summary on file.' : 'No discharge/clearance record.',
-    status: hasDischarge ? 'COMPLETE' : 'MISSING',
-  });
-
-  items.push({
-    id: 'emergency-contact',
-    label: 'Emergency contact',
-    detail: student.emergencyContactName
-      ? `${student.emergencyContactName} (${student.emergencyContactRelation})`
-      : 'No emergency contact set.',
-    status: student.emergencyContactName ? 'COMPLETE' : 'MISSING',
-  });
-
-  items.push({
-    id: 'blood-group',
-    label: 'Blood group',
-    detail: student.bloodGroup ? student.bloodGroup : 'Not recorded.',
-    status: student.bloodGroup ? 'COMPLETE' : 'MISSING',
-  });
-
-  return items;
 }

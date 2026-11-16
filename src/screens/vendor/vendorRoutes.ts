@@ -2,7 +2,7 @@
  * Every path that renders inside the partner console shell, aliases included.
  * Kept free of UI imports: App.tsx reads it on every navigation.
  */
-export const VENDOR_ROUTE_PATHS = [
+const VENDOR_ROUTE_PATHS = [
   '/vendor',
   '/handover',
   '/vendor-handover',

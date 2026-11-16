@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Guardrail 6: no compliance or security claim the system cannot prove.
- * Health records are not encrypted at rest (see PricingScreen), and there is no
+ * Health records are not encrypted at rest (the Plans page says so), and there is no
  * live video service, so these rendered screens must not say otherwise.
  */
 const RENDERED = [

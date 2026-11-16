@@ -51,7 +51,7 @@ export function IconGalleryView() {
         </select>
       </div>
       <Section title="Line and solid icons · 24 px grid · currentColor" names={pick(keys(skIcons), needs?.icons)} render={(n) => <Icon name={n} size={32} />} />
-      <Section title="3D icon tiles · 72 px" names={pick(keys(skIcons3d), needs?.icons3d)} render={(n) => <Icon3d name={n} />} />
+      <Section title="Icon tiles (gradient orbs) · 72 px" names={pick(keys(skIcons3d), needs?.icons3d)} render={(n) => <Icon3d name={n} />} />
       <Section title="Small glyphs and badges" names={pick(keys(skGlyphs), needs?.glyphs)} render={(n) => <Glyph name={n} size={40} />} />
       <Section title="Illustrations" names={pick(keys(skIllustrations), needs?.illustrations)} render={(n) => <Illustration name={n} size={96} />} />
     </main>

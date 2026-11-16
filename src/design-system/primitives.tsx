@@ -119,66 +119,6 @@ export function Skeleton({ width = '100%', height, className }: { width?: number
 }
 
 /* --------------------------------------------------------------- State views */
-
-interface EmptyStateViewProps {
-  title: string;
-  body: string;
-  action?: { label: string; onClick: () => void };
-  /** 3D illustration from /public/illustrations (48–140 px only). */
-  illustration?: string;
-}
-
-export function EmptyStateView({ title, body, action, illustration = '/illustrations/stethoscope-3d.svg' }: EmptyStateViewProps): React.ReactElement {
-  return (
-    <div className="sk-state">
-      <div className="sk-state__body">
-        <img src={illustration} width={96} height={96} alt="" />
-        <h2 className="sk-state__title">{title}</h2>
-        <p className="sk-state__text">{body}</p>
-        {action ? (
-          <div className="sk-state__actions">
-            <SkButton onClick={action.onClick}>{action.label}</SkButton>
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-interface ErrorStateViewProps {
-  title: string;
-  body?: string;
-  onRetry: () => void;
-  onHelp?: () => void;
-  /** Shown in mono, e.g. "Ref ERR-503 · ClinicianToday". */
-  reference: string;
-  retrying?: boolean;
-}
-
-export function ErrorStateView({
-  title,
-  body = 'This is on our side, not yours — nothing was lost. If it keeps happening, the status page will say so.',
-  onRetry,
-  onHelp,
-  reference,
-  retrying = false,
-}: ErrorStateViewProps): React.ReactElement {
-  return (
-    <div className="sk-state">
-      <div className="sk-state__body sk-state__body--card" role="alert">
-        <span className="sk-state__badge"><AnimatedIcon name="anim-alert-circle" size="mark" color="currentColor" poster={<SkIcon name="alert" size={30} strokeWidth={2.2} />} /></span>
-        <h2 className="sk-state__title">{title}</h2>
-        <p className="sk-state__text">{body}</p>
-        <div className="sk-state__actions">
-          <SkButton onClick={onRetry} busy={retrying}>Try again</SkButton>
-          {onHelp ? <SkButton variant="secondary" onClick={onHelp}>Status &amp; help</SkButton> : null}
-        </div>
-        <span className="sk-state__ref">{reference}</span>
-      </div>
-    </div>
-  );
-}
-
 /* --------------------------------------------------------------------- Toast */
 
 /**

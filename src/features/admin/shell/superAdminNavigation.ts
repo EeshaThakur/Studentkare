@@ -17,7 +17,7 @@ import type { RoutePath } from '@/lib/utils/workflowRouting';
  * from design/screens/briefs/SuperAdminConsole.md. `activeFor`: tab routes inside
  * this screen, which highlight this entry too.
  */
-export interface SuperAdminNavItem { label: string; labelKey: MessageKey; icon: SkIconName; route?: RoutePath; activeFor?: RoutePath[] }
+interface SuperAdminNavItem { label: string; labelKey: MessageKey; icon: SkIconName; route?: RoutePath; activeFor?: RoutePath[] }
 export interface SuperAdminNavGroup { title: string; titleKey: MessageKey; items: SuperAdminNavItem[] }
 
 export const SUPER_ADMIN_NAVIGATION: SuperAdminNavGroup[] = [

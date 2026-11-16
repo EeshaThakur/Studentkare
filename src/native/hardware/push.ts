@@ -45,7 +45,7 @@ function projectId(): string {
 }
 
 /** Channels (Android) and categories (iOS). Safe to call more than once. */
-export async function configurePushChannels(t: Translate): Promise<void> {
+async function configurePushChannels(t: Translate): Promise<void> {
   if (Platform.OS === 'web') return;
   const accent = skTokens.color.light.brandNavy;
   if (Platform.OS === 'android') {

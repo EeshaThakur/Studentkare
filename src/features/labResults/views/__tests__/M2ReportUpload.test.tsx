@@ -96,9 +96,9 @@ describe('M2ReportUpload · Add', () => {
     expect(form.get('file')).toBeInstanceOf(Blob);
     expect(screen.getByTestId('m2-upload-stepper')).toHaveAttribute('aria-label', 'Step 2 of 3: Check');
     cleanup();
-    const bad = await mount(checkRoutes({ 'POST /health/documents': new ApiError('Upload a valid PDF, PNG, or JPEG file.', 422) }));
+    const bad = await mount(checkRoutes({ 'POST /health/documents': new ApiError('Upload a valid PDF, PNG, JPEG, or Word (.docx) file.', 422) }));
     await act(async () => { await bad.vm.upload(picked); });
-    expect(screen.getByTestId('m2-upload-failed')).toHaveTextContent('Upload a valid PDF, PNG, or JPEG file.');
+    expect(screen.getByTestId('m2-upload-failed')).toHaveTextContent('Upload a valid PDF, PNG, JPEG, or Word (.docx) file.');
     expect(bad.vm.step).toBe('add');
   });
 
@@ -219,6 +219,34 @@ describe('M2ReportUpload · Check and Saved', () => {
     type('m2-upload-test-0', 'hba');
     fireEvent.click(screen.getByRole('button', { name: 'Use HbA1c from the list' }));
     expect(vm.check?.rows[0]).toMatchObject({ testCode: '4548-4', unit: '%' });
+  });
+
+  it('makes report fields and row actions unavailable throughout saving and restores them on failure', async () => {
+    let refuse: (error: Error) => void = () => { throw new Error('not started'); };
+    const { vm, request } = await toCheck({
+      [`POST /health/documents/${DOC}/lab-results`]: () => new Promise((_resolve, reject) => { refuse = reject; }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add the first value' }));
+    type('m2-upload-date', '2026-06-20');
+    type('m2-upload-lab-name', 'City Lab');
+    type('m2-upload-test-0', 'hba');
+    type('m2-upload-value-0', '5.2');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Save hba' }));
+    fireEvent.click(screen.getByTestId('m2-upload-save'));
+    await waitFor(() => expect(calls(request, `POST /health/documents/${DOC}/lab-results`)).toHaveLength(1));
+    for (const id of ['date', 'lab-name', 'test-0', 'value-0', 'unit-0', 'low-0', 'high-0', 'printed-0']) {
+      expect(screen.getByTestId(`m2-upload-${id}`)).toHaveAttribute('readonly');
+    }
+    for (const action of [screen.getByRole('checkbox'), screen.getByRole('button', { name: 'Remove hba' }),
+      screen.getByRole('button', { name: 'Use HbA1c from the list' })]) {
+      expect(action).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(action);
+    }
+    type('m2-upload-value-0', '99');
+    expect(vm.check?.rows[0]).toMatchObject({ ticked: true, value: '5.2', testCode: null });
+    await act(async () => { refuse(new ApiError('unavailable', 503)); });
+    await waitFor(() => expect(screen.getByTestId('m2-upload-value-0')).not.toHaveAttribute('readonly'));
+    expect(screen.getByRole('checkbox')).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('passes axe on Add and on Check', async () => {

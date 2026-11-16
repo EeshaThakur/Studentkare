@@ -9,7 +9,7 @@
 // Re-exported router primitives (web implementation):
 export {
   BrowserRouter,
-  HashRouter,
+  
   Navigate,
   Route,
   Routes,
@@ -18,4 +18,4 @@ export {
   useParams,
   useSearchParams,
 } from 'react-router-dom';
-export type { Location, NavigateFunction } from 'react-router-dom';
+;

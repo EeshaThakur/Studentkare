@@ -4,7 +4,7 @@ import { Icon } from './icons';
 import type { SkIconName } from './icons';
 import { color, focusRing, font, fontWeight, radius, size, space } from './theme';
 
-export type BannerTone = 'info' | 'attention' | 'positive' | 'danger' | 'crisis';
+type BannerTone = 'info' | 'attention' | 'positive' | 'danger' | 'crisis';
 
 interface ToneStyle { icon: SkIconName; bg: string; rule: string; title: string; body: string; ink: string; alert: boolean }
 

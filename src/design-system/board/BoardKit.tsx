@@ -28,11 +28,6 @@ const TONE: Record<BoardTone, { bg: string; ink: string }> = {
   danger: { bg: color.dangerBg, ink: color.danger },
   neutral: { bg: color.neutralBg, ink: color.text2 },
 };
-
-export function toneColors(tone: BoardTone): { bg: string; ink: string } {
-  return TONE[tone];
-}
-
 type PressState = { pressed: boolean; focused?: boolean; hovered?: boolean };
 
 /**

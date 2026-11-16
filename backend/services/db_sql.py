@@ -19,6 +19,7 @@ from typing import Generator
 from urllib.parse import urlsplit, urlunsplit
 
 from sqlalchemy import create_engine, pool
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 from core.app_env import is_testing
@@ -92,22 +93,19 @@ else:
             pool_timeout=10,
         )
 
-    # Enforce SSL/TLS if not specified, except for internal dokploy-postgres and local/testing instances
-    if "sslmode" not in DATABASE_URL.lower():
+    # Credentials and database names cannot change transport policy. Preserve
+    # explicit sslmode, and the intended local/sidecar/testing exceptions.
+    connection_url = make_url(DATABASE_URL)
+    if "sslmode" not in connection_url.query:
         if (
-            "dokploy-postgres" in DATABASE_URL
-            or "localhost" in DATABASE_URL
-            or "127.0.0.1" in DATABASE_URL
+            (connection_url.host or "").lower() in {"dokploy-postgres", "localhost", "127.0.0.1", "::1"}
             or is_testing()
         ):
             ssl_mode = "disable"
         else:
             ssl_mode = "require"
 
-        if "?" in DATABASE_URL:
-            DATABASE_URL += f"&sslmode={ssl_mode}"
-        else:
-            DATABASE_URL += f"?sslmode={ssl_mode}"
+        DATABASE_URL = connection_url.update_query_dict({"sslmode": ssl_mode}).render_as_string(hide_password=False)
 
 engine = create_engine(DATABASE_URL, connect_args=_connect_args, **_engine_kwargs)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)

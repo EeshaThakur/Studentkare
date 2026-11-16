@@ -38,7 +38,7 @@ export function BillingPanel() {
     <div className="wf-panel-heading">
       <div><span className="care-eyebrow">{t('shopweb.billing.eyebrow')}</span><h2>{t('shopweb.billing.title')}</h2>
         <p>{t('shopweb.billing.body')}</p></div>
-      <button type="button" className="health-text-button" onClick={() => navigate('pricing')}>{t('shopweb.billing.compare')} <ArrowRight size={15} aria-hidden="true" /></button>
+      <button type="button" className="health-text-button" onClick={() => navigate('plans')}>{t('shopweb.billing.compare')} <ArrowRight size={15} aria-hidden="true" /></button>
     </div>
     <FormError message={action.error} />
     {notice && <div className="wf-notice" role="status">{notice}</div>}

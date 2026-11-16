@@ -19,7 +19,7 @@ const BADGE: Record<ConfirmIcon, { name: SkIconName; tone: BadgeTone }> = {
   discard: { name: 'pencil', tone: 'attention' },
 };
 
-export interface ConfirmDone {
+interface ConfirmDone {
   title: string;
   body?: React.ReactNode;
   actionLabel: string;

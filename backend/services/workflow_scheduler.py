@@ -46,7 +46,7 @@ PERIODIC_JOBS = {
     "campus_departures": "Complete campus departures whose date has arrived",
     "account_erasure": "Erase accounts whose deletion grace period has passed; destroy expired archives",
     "payment_expiry": "Release the stock of orders and the slots of lab bookings not paid in time",
-    "content_autopilot": "Content autopilot: official health news and the weekly blog plan (off until turned on)",
+    "content_autopilot": "Content autopilot: official health news and the weekly blog plan (on by default; switch off in Posts, Autopilot)",
     "refill_reminders": "Queue refill reminders for medicines due to run out (student's own counts)",
     "stock_alerts": "Tell students who asked that an item is back in stock",
     "push_dispatch": "Send due push notifications (phones and browsers) and scheduled announcements",

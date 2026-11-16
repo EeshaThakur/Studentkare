@@ -6,7 +6,7 @@ import type { SkAnimatedName, SkIconName } from './icons';
 import { color, focusRing, font, fontWeight, motion, radius, shadow, shadowStyle, size, space } from './theme';
 import { Rise, useReducedMotion } from './motion';
 
-export type ToastTone = 'neutral' | 'success' | 'error' | 'attention' | 'info';
+type ToastTone = 'neutral' | 'success' | 'error' | 'attention' | 'info';
 
 interface ToneStyle { icon: SkIconName | null; anim?: SkAnimatedName; tile: string; ink: string; bar: string; holds: boolean }
 
@@ -23,7 +23,7 @@ const tones: Record<ToastTone, ToneStyle> = {
   info: { icon: 'info-4', tile: color.surface3, ink: color.action, bar: color.action, holds: false },
 };
 
-export interface ToastAction {
+interface ToastAction {
   label: string;
   onPress: () => void;
 }
