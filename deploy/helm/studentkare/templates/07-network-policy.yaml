@@ -1,0 +1,160 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: studentkare-default-deny
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: studentkare-dns
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.dnsNamespace | quote }}
+      ports:
+        - { protocol: TCP, port: 53 }
+        - { protocol: UDP, port: 53 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: studentkare-backend-ingress
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels: { app: studentkare-backend }
+  policyTypes: [Ingress]
+  ingress:
+    {{- toYaml .Values.networkPolicy.ingress | nindent 4 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: studentkare-frontend
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels: { app: studentkare-frontend }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressNamespace | quote }}
+      ports: [{ protocol: TCP, port: 80 }]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app: studentkare-backend }
+      ports: [{ protocol: TCP, port: 8000 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: studentkare-runtime-egress
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: {{ .Values.networkPolicy.runtimeApps | toJson }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app: clamav }
+      ports: [{ protocol: TCP, port: {{ .Values.clamav.port }} }]
+    - to:
+        - podSelector:
+            matchLabels: { app: otel-collector }
+      ports: [{ protocol: TCP, port: 4317 }]
+    {{- range .Values.networkPolicy.runtimeEgress }}
+    {{- if or (not .to) (not .ports) }}{{ fail "runtimeEgress requires explicit destinations and ports" }}{{- end }}
+    - {{ toYaml . | nindent 6 | trim }}
+    {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: studentkare-clamav-ingress
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels: { app: clamav }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: {{ .Values.networkPolicy.runtimeApps | toJson }}
+      ports: [{ protocol: TCP, port: {{ .Values.clamav.port }} }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: studentkare-monitoring
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: {{ .Values.networkPolicy.monitoringApps | toJson }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: {{ concat .Values.networkPolicy.runtimeApps .Values.networkPolicy.monitoringApps | toJson }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressNamespace | quote }}
+      ports:
+        {{- toYaml .Values.networkPolicy.monitoringPorts | nindent 8 }}
+  egress:
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: {{ concat .Values.networkPolicy.runtimeApps .Values.networkPolicy.monitoringApps | toJson }}
+      ports:
+        {{- toYaml .Values.networkPolicy.monitoringPorts | nindent 8 }}
+    {{- range .Values.networkPolicy.monitoringEgress }}
+    {{- if or (not .to) (not .ports) }}{{ fail "monitoringEgress requires explicit destinations and ports" }}{{- end }}
+    - {{ toYaml . | nindent 6 | trim }}
+    {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: studentkare-maintenance-egress
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: {{ .Values.networkPolicy.maintenanceApps | toJson }}
+  policyTypes: [Egress]
+  egress:
+    {{- range .Values.networkPolicy.maintenanceEgress }}
+    {{- if or (not .to) (not .ports) }}{{ fail "maintenanceEgress requires explicit destinations and ports" }}{{- end }}
+    - {{ toYaml . | nindent 6 | trim }}
+    {{- end }}
+{{- end }}
