@@ -11,6 +11,7 @@ import { CanvasImage, CanvasVideo } from '@/design-system/art';
 import { PublicSiteHeader, PublicSitePage } from '@/design-system/public-site';
 import { EMERGENCY_NUMBER } from '@/ai/core/crisisGate';
 import { LwIconTile, offPercent } from './landingWebKit';
+import { LandingFeatureBanners } from './LandingFeatureBanners';
 import './landingWeb.css';
 import './landingHome.css';
 
@@ -268,6 +269,9 @@ export function LandingView(): React.ReactElement {
           </li>
         ))}
       </ul>
+
+      {/* What the app does: one banner per feature, each a link to its page */}
+      <LandingFeatureBanners />
 
       {/* Shop by health concern */}
       <section className="lw-section" aria-labelledby="lh-concerns">

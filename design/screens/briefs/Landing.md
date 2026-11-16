@@ -32,3 +32,7 @@
 —
 
 > Icons, glyphs and illustrations live in `design/icons/` and `design/illustrations/` — names match `design/icons/icon-manifest.json`. Verify with `node scripts/icons/check-icons.mjs --screen Landing`.
+
+## Feature banners (added 2026-11-16, not on the canvas)
+
+Krishna asked on 2026-11-16 for banners on the home page that show what the app does, each opening its page (or sign-in for a page that needs an account). Six banners sit under the four tiles, in `LandingFeatureBanners.tsx`. Icons used, all in the manifest: `vault-alt`, `stetho-alt`, `flask-2`, `pill-2`, `heart-pulse`, `ayush-spark`, `lock`, `arrow-right`.
