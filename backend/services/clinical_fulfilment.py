@@ -80,8 +80,9 @@ DISPENSE_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "RX_ISSUED": ("RX_VERIFIED", "REJECTED", "CANCELLED"),
     "RX_VERIFIED": ("ACCEPTED", "PARTIALLY_ACCEPTED", "REJECTED", "CANCELLED"),
     # SUBSTITUTION_PROPOSED is entered through /dispenses/{id}/substitutions and left
-    # only when the prescriber decides. The pharmacy cannot approve its own proposal.
-    "SUBSTITUTION_PROPOSED": ("RX_VERIFIED", "REJECTED", "CANCELLED"),
+    # back to RX_VERIFIED only when the prescriber decides. Terminal rejection
+    # or cancellation withdraws the proposal; the pharmacy cannot approve it.
+    "SUBSTITUTION_PROPOSED": ("REJECTED", "CANCELLED"),
     "PARTIALLY_ACCEPTED": ("PACKED", "REJECTED", "CANCELLED"),
     "ACCEPTED": ("PACKED", "REJECTED", "CANCELLED"),
     "PACKED": ("OUT_FOR_DELIVERY", "CANCELLED"),
