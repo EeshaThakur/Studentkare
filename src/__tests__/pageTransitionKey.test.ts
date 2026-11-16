@@ -35,8 +35,13 @@ describe('page transition key', () => {
     for (const path of ['/health', '/your-care', '/records', '/health/medicines', '/health/water', '/emergency-card', '/pass', '/orders', '/buy-again', '/notifications', '/profile']) {
       expect(pageTransitionKey(path, 'STUDENT')).toBe('student');
     }
-    // The shop and checkout are other screens, and other roles keep their own keys.
-    expect(pageTransitionKey('/shop', 'STUDENT')).toBe('/shop');
+    // Public routes that a signed-in student sees inside the same shell share its key: keyed by
+    // path, moving between My health and the shop blanked the page and faded the whole shell in.
+    for (const path of ['/shop', '/checkout', '/lab-tests', '/care', '/consult', '/medicine-info', '/find-care']) {
+      expect(pageTransitionKey(path, 'STUDENT')).toBe('student');
+      // A visitor and other roles get those pages in the public site, with its full-page transition.
+      expect(pageTransitionKey(path, null)).toBe(path);
+    }
     expect(pageTransitionKey('/notifications', 'NMC_DOCTOR')).toBe('clinician');
     expect(pageTransitionKey('/health', null)).toBe('/health');
   });

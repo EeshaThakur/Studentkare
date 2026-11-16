@@ -45,6 +45,14 @@ def _fresh_settings():
     yield
     R.reset_cache()
 
+@pytest.fixture(autouse=True)
+def _lanes_start_off(request):
+    """Both lanes ship on (Krishna, 2026-11-16). Each test here turns on only what it exercises."""
+    if "harness" in request.fixturenames:
+        _, factory, _ = request.getfixturevalue("harness")
+        configure(factory, {"autopilot.news_enabled": False, "autopilot.blog_enabled": False})
+
+
 
 def knowledge(monkeypatch, asked=None):
     def search(db, topic, limit):

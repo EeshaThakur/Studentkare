@@ -5,8 +5,14 @@
  * network is always used for API requests and they fall back to an explicit
  * offline state rather than stale data.
  */
-const CACHE = 'studentkare-shell-v1';
+const CACHE = 'studentkare-shell-v2';
 const SHELL = ['/', '/manifest.webmanifest'];
+const STATIC_ROOT_FILES = new Set([
+  '/manifest.webmanifest', '/fonts.css', '/logo.png', '/og.png', '/vite.svg',
+  '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png',
+  '/favicon.ico', '/favicon-16.png', '/favicon-32.png',
+]);
+const STATIC_ASSET_PATH = /^\/(assets|fonts|brand|svg|illustrations|marketplace)\/.*\.(js|mjs|css|json|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|mp4|webm|mp3|wav)$/;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -22,6 +28,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
   // Never cache API calls or private data. Let them hit the network; on failure
   // the app shows its own offline state.
   if (url.pathname.startsWith('/api/')) return;
@@ -43,10 +50,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (event.request.method !== 'GET') return;
+  // Only deployed public assets belong in the shell cache. A private endpoint
+  // outside /api must never be cached merely because it is a GET.
+  if (!STATIC_ROOT_FILES.has(url.pathname) && !STATIC_ASSET_PATH.test(url.pathname)) return;
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+      const cacheControl = res.headers.get('cache-control') || '';
+      if (res.ok && res.status !== 206 && res.type !== 'opaque' && res.type !== 'opaqueredirect'
+          && !/\b(no-store|private)\b/i.test(cacheControl)) {
+        const copy = res.clone();
+        event.waitUntil(caches.open(CACHE).then((cache) => cache.put(event.request, copy)).catch(() => undefined));
+      }
       return res;
     }).catch(() =>
       // Offline and not cached: answer with a network error instead of an

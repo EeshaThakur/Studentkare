@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { QUIET, useSlow } from '@/design-system/feedback/useSlow';
 import { useT } from '@/i18n';
 import type { MessageKey } from '@/i18n';
 import { Icon } from '@/design-system/icons';
@@ -167,7 +168,9 @@ function ShopBrowse({ signedIn, filters, onFilter, onOpen, onBookLab }: {
   let heading: string;
   if (filters.q) heading = t('sw.search.heading', { query: filters.q });
   else heading = filters.kind === 'all' ? t('shopweb.catalog.heading.shopAll') : t(`shopweb.catalog.heading.${filters.kind}` as MessageKey);
-  const countLine = results.data ? (filters.q ? t('sw.search.count', { count: total }) : t('shopweb.catalog.countShop', { count: total })) : t('shopweb.catalog.loading');
+  // The rows below already show a loading placeholder (and say so to a screen reader); the words wait for a slow load.
+  const slow = useSlow(results.loading);
+  const countLine = results.data ? (filters.q ? t('sw.search.count', { count: total }) : t('shopweb.catalog.countShop', { count: total })) : results.loading && !slow ? QUIET : t('shopweb.catalog.loading');
 
   let body: React.ReactNode = null;
   if (!online && (results.error || results.loading)) body = <OfflinePanel onRetry={results.reload} />;

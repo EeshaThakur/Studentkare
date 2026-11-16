@@ -220,7 +220,8 @@ function redirectTo(to: string): React.ComponentType {
 const loadWorkspace = () => import('./screens/WorkspaceRouteScreen').then((m) => ({ default: m.WorkspaceRouteScreen }));
 
 const routes: FeatureRoute[] = [
-  { path: '/pricing', public: true, load: () => import('@/screens/billing/PricingScreen').then((m) => ({ default: m.PricingScreen })) },
+  // The old pricing page said the same as Plans (Krishna, 2026-11-16): its address now opens Plans.
+  { path: '/pricing', public: true, load: () => Promise.resolve({ default: redirectTo('/plans') }) },
   ...workspacePaths.map(({ path, access, public: isPublic }) => ({
     path,
     access,

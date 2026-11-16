@@ -321,8 +321,7 @@ class FakeRazorpay:
             return {"id": "order_RZP1", "amount": body["amount"], "currency": body["currency"], "status": "created"}
         if path.startswith("/payments/") and path.endswith("/refund"):
             if self.fail_refunds:
-                from fastapi import HTTPException
-                raise HTTPException(502, "x")
+                raise razorpay_client.ProviderResponseError(400)
             return {"id": "rfnd_RZP1", "amount": body["amount"], "status": "processed"}
         if path.startswith("/payments/"):
             return {"id": path.split("/")[2], "order_id": "order_RZP1", "amount": self.amount,

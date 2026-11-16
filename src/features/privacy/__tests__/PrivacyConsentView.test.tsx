@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { LanguageProvider, translate } from '@/i18n';
 import { axeViolations, describeViolations } from '@/test/axe';
 import { navigate } from '@/lib/utils/workflowRouting';
 import { PrivacyConsentView } from '../PrivacyConsentView';
@@ -16,6 +18,7 @@ function overview(ayushOn: boolean, withdrawnAt: number | null = null, walletOn 
     optional: [
       { purpose: 'AYUSH_HISTORY', on: ayushOn, canGiveHere: true, version: ayushOn ? 'optional-2026-10-23' : null, givenAt: ayushOn ? SIGNED_UP : null, withdrawnAt },
       { purpose: 'BLOOD_DONOR_CONTACT', on: false, canGiveHere: false, version: null, givenAt: null, withdrawnAt: null },
+      { purpose: 'DOCUMENT_AI_ANALYSIS', on: false, canGiveHere: true, version: null, givenAt: null, withdrawnAt: null },
       { purpose: 'PICKUP_LOCATION', on: false, canGiveHere: true, version: null, givenAt: null, withdrawnAt: null },
       { purpose: 'PREVENTIVE_OFFERS', on: false, canGiveHere: true, version: null, givenAt: null, withdrawnAt: null },
       { purpose: 'SEASONAL_EDUCATION', on: false, canGiveHere: true, version: null, givenAt: null, withdrawnAt: null },
@@ -39,7 +42,7 @@ describe('Privacy & consent (audit H2)', () => {
     expect(navigate).toHaveBeenCalledWith('delete-account');
     // Required ones have no switch; every optional one that can be given here has one, off.
     const switches = screen.getAllByRole('switch');
-    expect(switches).toHaveLength(4);
+    expect(switches).toHaveLength(5);
     expect(switches.every((item) => item.getAttribute('aria-checked') === 'false')).toBe(true);
     const v = await axeViolations(container);
     expect(v, describeViolations(v)).toEqual([]);
@@ -57,12 +60,18 @@ describe('Privacy & consent (audit H2)', () => {
     expect(screen.getByText(/^Turned off/)).toBeTruthy();
   });
 
-  it('keeps the switch as it was and says so when the change fails', async () => {
-    const repo = { consents: vi.fn().mockResolvedValue(overview(true)), change: vi.fn().mockRejectedValue(new Error('500')) };
+  it('requires refresh after an unconfirmed change and keeps data rights reachable', async () => {
+    const repo = { consents: vi.fn().mockResolvedValueOnce(overview(true)).mockResolvedValue(overview(false)), change: vi.fn().mockRejectedValue(new Error('500')) };
     render(<PrivacyConsentView repository={repo} />);
     fireEvent.click(await screen.findByRole('switch', { name: /Keep my Ayush chats/ }));
-    expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(screen.getByRole('switch', { name: /Keep my Ayush chats/ }).getAttribute('aria-checked')).toBe('true');
+    expect(await screen.findByText(translate('en', 'privacy.optional.unconfirmed'))).toHaveAttribute('role', 'alert');
+    expect(screen.queryAllByRole('switch')).toHaveLength(0);
+    expect(screen.queryByText(/nothing changed/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('privacy-rights'));
+    expect(navigate).toHaveBeenCalledWith('data-rights');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('switch', { name: /Keep my Ayush chats Off/ })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByText(translate('en', 'privacy.optional.unconfirmed'))).not.toBeInTheDocument();
   });
 
   it('sends a donor to register before giving donor contact', async () => {
@@ -89,5 +98,110 @@ describe('Privacy & consent (audit H2)', () => {
     render(<PrivacyConsentView repository={{ consents, change: vi.fn() }} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Needed for your account')).toBeTruthy();
+  });
+
+  it.each(['en', 'te', 'hi'] as const)('%s: renders document wording and history and grants/withdraws using the current language', async (lang) => {
+    const off = overview(false);
+    const on: ConsentOverview = {
+      ...off,
+      optional: off.optional.map((item) => item.purpose === 'DOCUMENT_AI_ANALYSIS' ? { ...item, on: true, givenAt: SIGNED_UP, version: 'document-analysis-2026-11-15' } : item),
+      history: [{ purposes: ['DOCUMENT_AI_ANALYSIS'], givenAt: SIGNED_UP, withdrawnAt: null, version: 'document-analysis-2026-11-15' }],
+    };
+    const withdrawn: ConsentOverview = {
+      ...off, history: on.history.map((row) => ({ ...row, withdrawnAt: SIGNED_UP + 60 })),
+    };
+    const change = vi.fn().mockResolvedValueOnce(on).mockResolvedValueOnce(withdrawn);
+    render(<LanguageProvider initial={lang}><PrivacyConsentView repository={{ consents: vi.fn().mockResolvedValue(off), change }} /></LanguageProvider>);
+    const row = await screen.findByTestId('privacy-row-DOCUMENT_AI_ANALYSIS');
+    expect(within(row).getByText(translate(lang, 'privacy.purpose.DOCUMENT_AI_ANALYSIS.body'))).toBeInTheDocument();
+    const control = within(row).getByRole('switch');
+    expect(control).toHaveAccessibleName(`${translate(lang, 'privacy.purpose.DOCUMENT_AI_ANALYSIS.title')} ${translate(lang, 'privacy.optional.off')}`);
+    fireEvent.click(control);
+    expect(change).toHaveBeenCalledWith('DOCUMENT_AI_ANALYSIS', true, lang);
+    await waitFor(() => expect(within(screen.getByTestId('privacy-row-DOCUMENT_AI_ANALYSIS')).getByRole('switch')).toHaveAttribute('aria-checked', 'true'));
+    const history = screen.getByTestId('privacy-timeline');
+    expect(within(history).getByText(translate(lang, 'privacy.purpose.DOCUMENT_AI_ANALYSIS.title'))).toBeInTheDocument();
+    expect(within(history).getByText('document-analysis-2026-11-15')).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId('privacy-row-DOCUMENT_AI_ANALYSIS')).getByRole('switch'));
+    expect(change).toHaveBeenLastCalledWith('DOCUMENT_AI_ANALYSIS', false, lang);
+    await waitFor(() => expect(within(screen.getByTestId('privacy-row-DOCUMENT_AI_ANALYSIS')).getByRole('switch')).toHaveAttribute('aria-checked', 'false'));
+  });
+
+  it('serializes mutations and keeps the last confirmed state while saving', async () => {
+    let finish: (value: ConsentOverview) => void = () => { throw new Error('not started'); };
+    const change = vi.fn(() => new Promise<ConsentOverview>((resolve) => { finish = resolve; }));
+    render(<PrivacyConsentView repository={{ consents: vi.fn().mockResolvedValue(overview(false)), change }} />);
+    const document = await screen.findByTestId('privacy-switch-DOCUMENT_AI_ANALYSIS');
+    fireEvent.click(document);
+    expect(document).toHaveAttribute('aria-checked', 'false');
+    expect(document).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getAllByRole('switch').every((control) => control.getAttribute('aria-disabled') === 'true')).toBe(true);
+    fireEvent.click(screen.getByTestId('privacy-switch-AYUSH_HISTORY'));
+    fireEvent.click(document);
+    expect(change).toHaveBeenCalledTimes(1);
+    await act(async () => { finish(overview(false)); });
+    expect(document).toHaveAttribute('aria-busy', 'false');
+  });
+
+  it('denies offline changes and resumes from server state after reconnect', async () => {
+    const change = vi.fn().mockResolvedValue(overview(false));
+    render(<PrivacyConsentView repository={{ consents: vi.fn().mockResolvedValue(overview(false)), change }} />);
+    const control = await screen.findByTestId('privacy-switch-DOCUMENT_AI_ANALYSIS');
+    act(() => { window.dispatchEvent(new Event('offline')); });
+    expect(control).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(control);
+    expect(change).not.toHaveBeenCalled();
+    act(() => { window.dispatchEvent(new Event('online')); });
+    fireEvent.click(control);
+    expect(change).toHaveBeenCalledWith('DOCUMENT_AI_ANALYSIS', true, 'en');
+  });
+
+  it.each([' ', '{Enter}'])('supports %s keyboard activation of the labelled document switch', async (key) => {
+    const change = vi.fn().mockResolvedValue(overview(false));
+    render(<PrivacyConsentView repository={{ consents: vi.fn().mockResolvedValue(overview(false)), change }} />);
+    const control = await screen.findByTestId('privacy-switch-DOCUMENT_AI_ANALYSIS');
+    control.focus();
+    await userEvent.keyboard(key);
+    expect(change).toHaveBeenCalledWith('DOCUMENT_AI_ANALYSIS', true, 'en');
+  });
+
+  it('does not let a stale mutation overwrite a different repository ledger', async () => {
+    let finish: (value: ConsentOverview) => void = () => { throw new Error('not started'); };
+    const oldRepo = { consents: vi.fn().mockResolvedValue(overview(false)), change: vi.fn(() => new Promise<ConsentOverview>((resolve) => { finish = resolve; })) };
+    const { rerender } = render(<PrivacyConsentView repository={oldRepo} />);
+    fireEvent.click(await screen.findByTestId('privacy-switch-DOCUMENT_AI_ANALYSIS'));
+    rerender(<PrivacyConsentView repository={{ consents: vi.fn().mockResolvedValue(overview(true)), change: vi.fn() }} />);
+    expect(await screen.findByRole('switch', { name: /Keep my Ayush chats On/ })).toHaveAttribute('aria-checked', 'true');
+    await act(async () => { finish(overview(false)); });
+    expect(screen.getByRole('switch', { name: /Keep my Ayush chats On/ })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('labels unknown historical purposes without exposing raw keys', async () => {
+    const data = { ...overview(false), history: [{ purposes: ['FUTURE_UNKNOWN_PURPOSE', 'constructor'], version: 'historic', givenAt: SIGNED_UP, withdrawnAt: null }] };
+    render(<PrivacyConsentView repository={{ consents: vi.fn().mockResolvedValue(data), change: vi.fn() }} />);
+    expect(await screen.findByTestId('privacy-timeline')).toHaveTextContent('Other recorded consent');
+    expect(screen.queryByText(/FUTURE_UNKNOWN_PURPOSE|privacy.purpose|constructor/)).not.toBeInTheDocument();
+  });
+
+  it('disables document consent when the server denies changes', async () => {
+    const data = overview(false);
+    data.optional = data.optional.map((item) => item.purpose === 'DOCUMENT_AI_ANALYSIS' ? { ...item, canGiveHere: false } : item);
+    const change = vi.fn();
+    render(<PrivacyConsentView repository={{ consents: vi.fn().mockResolvedValue(data), change }} />);
+    const row = await screen.findByTestId('privacy-row-DOCUMENT_AI_ANALYSIS');
+    expect(within(row).getByRole('switch')).toHaveAttribute('aria-disabled', 'true');
+    expect(within(row).queryByRole('button')).not.toBeInTheDocument();
+    fireEvent.click(within(row).getByRole('switch'));
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it('ignores a stale initial load after the repository changes', async () => {
+    let finish: (value: ConsentOverview) => void = () => { throw new Error('not started'); };
+    const oldRepo = { consents: vi.fn(() => new Promise<ConsentOverview>((resolve) => { finish = resolve; })), change: vi.fn() };
+    const { rerender } = render(<PrivacyConsentView repository={oldRepo} />);
+    rerender(<PrivacyConsentView repository={{ consents: vi.fn().mockResolvedValue(overview(true)), change: vi.fn() }} />);
+    expect(await screen.findByRole('switch', { name: /Keep my Ayush chats On/ })).toHaveAttribute('aria-checked', 'true');
+    await act(async () => { finish(overview(false)); });
+    expect(screen.getByRole('switch', { name: /Keep my Ayush chats On/ })).toHaveAttribute('aria-checked', 'true');
   });
 });

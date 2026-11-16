@@ -9,6 +9,7 @@ vi.mock('@/design-system/motion', async (importOriginal) => ({
 }));
 
 import { LanguageProvider, translate } from '@/i18n';
+import { invalidateSessionScope, setSessionAccount } from '@/core/session/sessionScope';
 import { fakeRequest } from '@/features/phoneKit/__tests__/fixtures';
 import { axeViolations, describeViolations } from '@/test/axe';
 import { MedsTodayViewModel } from '../viewmodel/MedsTodayViewModel';
@@ -28,8 +29,8 @@ const en = (key: Parameters<typeof translate>[1], vars?: Parameters<typeof trans
 const wrap = (ui: React.ReactElement) => render(<LanguageProvider>{ui}</LanguageProvider>);
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-beforeEach(() => { motionFlag.reduced = true; });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+beforeEach(() => { motionFlag.reduced = true; invalidateSessionScope(); setSessionAccount('synthetic-student'); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); invalidateSessionScope(); });
 
 const WATER_TODAY = {
   date: '2026-10-21', timezone: 'Asia/Kolkata', consumedMl: 750, goalMl: 2000, goalSource: 'OWNER', percent: 38,

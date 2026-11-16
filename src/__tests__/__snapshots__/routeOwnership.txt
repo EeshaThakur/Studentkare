@@ -51,7 +51,7 @@
 /meo | care | MeoDashboardScreenUnwrapped | login home:/health page page home:/counsellor home:/vendor page home:/staff-collect
 /privacy | care | WebLegalView | page page page page page page page page
 /terms | care | WebLegalView | page page page page page page page page
-/pricing | health | PricingScreen | page page page page page page page page
+/pricing | health | Redirect(/plans) | page page page page page page page page
 /health | health | WorkspaceRouteScreen | login page page page page page page page
 /profile | health | WorkspaceRouteScreen | login page page page page page page page
 /billing | health | WorkspaceRouteScreen | login page page page page page page page

@@ -155,3 +155,30 @@
 .lh-read__art { height: 120px; }
 .lh-read__body { display: flex; flex-direction: column; gap: var(--sk-space-8); padding: var(--sk-space-14) var(--sk-space-16) var(--sk-space-16); }
 .lh-read__none { display: inline-flex; align-items: center; gap: var(--sk-space-6); font-size: 12.5px; font-weight: 600; color: var(--sk-color-text-3); }
+
+/* Feature banners (LandingFeatureBanners.tsx): a gradient card per feature, the hue from the service palette. */
+.lh-features { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+.sk-psite-page .lh-feature {
+  --lh-feature-light: var(--sk-color-service-indigo); --lh-feature-deep: var(--sk-color-brand-navy);
+  position: relative; display: flex; flex-direction: column; gap: var(--sk-space-12); height: 100%; min-height: 200px; box-sizing: border-box;
+  padding: 22px; border-radius: 22px; overflow: hidden; color: var(--sk-color-on-hero); text-decoration: none;
+  background-color: var(--lh-feature-deep);
+  background-image: radial-gradient(circle at 88% 8%, var(--sk-color-on-hero-veil) 0 26%, transparent 27%), linear-gradient(150deg, color-mix(in srgb, var(--lh-feature-light) 30%, var(--lh-feature-deep)) 0%, var(--lh-feature-deep) 45%);
+  transition: transform var(--sk-motion-duration-fast, 150ms) ease;
+}
+.sk-psite-page .lh-feature:hover { transform: translateY(-3px); color: var(--sk-color-on-hero); }
+.sk-psite-page .lh-feature:focus-visible { outline: 3px solid var(--sk-color-action); outline-offset: 3px; }
+.sk-psite-page .lh-feature--violet { --lh-feature-light: var(--sk-color-service-violet); --lh-feature-deep: var(--sk-color-service-violet-deep); }
+.sk-psite-page .lh-feature--blue { --lh-feature-light: var(--sk-color-service-blue); --lh-feature-deep: var(--sk-color-service-blue-deep); }
+.sk-psite-page .lh-feature--teal { --lh-feature-light: var(--sk-color-service-teal); --lh-feature-deep: var(--sk-color-service-teal-deep); }
+.sk-psite-page .lh-feature--orange { --lh-feature-light: var(--sk-color-service-orange); --lh-feature-deep: var(--sk-color-service-orange-deep); }
+.sk-psite-page .lh-feature--rose { --lh-feature-light: var(--sk-color-service-rose); --lh-feature-deep: var(--sk-color-service-rose-deep); }
+.sk-psite-page .lh-feature--green { --lh-feature-light: var(--sk-color-service-green); --lh-feature-deep: var(--sk-color-service-green-deep); }
+.lh-feature__orb { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: var(--sk-color-on-hero-veil); }
+.lh-feature__text { display: flex; flex-direction: column; gap: 6px; flex-grow: 1; }
+.lh-feature__title { font-size: 20px; line-height: 26px; font-weight: 800; letter-spacing: -0.4px; }
+.lh-feature__body { font-size: 14px; line-height: 21px; font-weight: 500; }
+.lh-feature__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sk-space-12); font-size: 13px; font-weight: 800; }
+.lh-feature__lock, .lh-feature__open { display: inline-flex; align-items: center; gap: 6px; }
+.lh-feature__lock { padding: 4px 10px; border-radius: 999px; background: var(--sk-color-on-hero-veil); }
+@media (prefers-reduced-motion: reduce) { .sk-psite-page .lh-feature { transition: none; } .sk-psite-page .lh-feature:hover { transform: none; } }

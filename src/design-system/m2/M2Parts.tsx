@@ -201,7 +201,7 @@ export function M2SearchField({ placeholder, label, onPress, value = '', onChang
   );
   if (onPress) {
     return (
-      <Pressable testID={testID} {...webAttrs({ role: 'search' })} accessibilityRole="search" accessibilityLabel={label} aria-label={label} onPress={onPress}
+      <Pressable testID={testID} role="button" accessibilityRole="button" accessibilityLabel={label} aria-label={label} onPress={onPress}
         style={({ focused }: PressState) => [styles.search, wide, focused ? focusRing : null]}>
         {body}
       </Pressable>

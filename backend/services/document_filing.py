@@ -48,6 +48,15 @@ CROSS_CHECK_DATE_MISMATCH = "DATE_MISMATCH"
 # Review-queue field names this module adds.
 FIELD_SUGGESTED_CATEGORY = "suggested_category"
 FIELD_DATE_CONFLICT = "document_date_conflict"
+# "Choose for me" uploads: the folder we picked (for the student to confirm), or that we
+# could not tell what the record is.
+FIELD_AUTO_CATEGORY = "auto_category"
+FIELD_UNRECOGNISED = "unrecognised_record"
+
+# Document.category_source values.
+CATEGORY_BY_STUDENT_AT_UPLOAD = ""
+CATEGORY_AUTO = "auto"
+CATEGORY_CONFIRMED = "student"
 
 SKIP_VERIFIED = "verified"
 SKIP_NO_BETTER_MATCH = "no_better_match"
@@ -73,13 +82,33 @@ def find_duplicate(db: DBSession, account_id: str, digest: str, category: str) -
 
     Per category on purpose: flows such as sending a prescription to a pharmacist key on
     the category, so the same file filed again under another category is a new record.
+    A "Choose for me" upload (``classifier.AUTO``) has no category yet, so the same bytes
+    anywhere in the vault are the same record.
     """
     if not digest:
         return None
-    return db.scalar(select(M.Document.id).where(M.Document.account_id == account_id,
-                                                 M.Document.checksum_sha256 == digest,
-                                                 M.Document.category == category)
-                     .order_by(M.Document.created_at).limit(1))
+    stmt = select(M.Document.id).where(M.Document.account_id == account_id, M.Document.checksum_sha256 == digest)
+    if category != classifier.AUTO:
+        stmt = stmt.where(M.Document.category == category)
+    return db.scalar(stmt.order_by(M.Document.created_at).limit(1))
+
+
+def starting_category(file_name: str) -> str:
+    """Where a "Choose for me" upload is stored before it is read: by its file name, or Other."""
+    by_name = classifier.classify_file_name(file_name)
+    return by_name.category if by_name.matched else classifier.FALLBACK_CATEGORY
+
+
+def _learned_anywhere(db: DBSession, account_id: str, file_name: str) -> tuple[str, str] | None:
+    """The student's latest correction for this file name in any folder, as ``(category, kind)``."""
+    norm = classifier.normalise_file_name(file_name)
+    if not classifier.is_distinctive_name(norm):
+        return None
+    found = db.execute(select(M.DocumentLabelCorrection.category, M.DocumentLabelCorrection.corrected_kind).where(
+        M.DocumentLabelCorrection.account_id == account_id,
+        M.DocumentLabelCorrection.file_name_norm == norm)
+        .order_by(M.DocumentLabelCorrection.created_at.desc()).limit(1)).first()
+    return (found.category, found.corrected_kind) if found else None
 
 
 def _learned(db: DBSession, account_id: str, file_name: str, category: str) -> tuple[str, str] | None:
@@ -138,8 +167,15 @@ def _file(db: DBSession, row: M.Document, text: str, engine: str) -> classifier.
     """Set ``doc_kind`` and its provenance. Leaves a subfolder the student chose alone."""
     row.ocr_engine = engine
     row.ocr_text_len = len(text)
-    suggestion = classifier.classify(row.filename, text, category=row.category,
-                                     learned=_learned(db, row.account_id, row.filename, row.category))
+    if row.category_source == CATEGORY_AUTO and not row.kind_verified:
+        # The student asked us to choose the folder: the file name, then the text, across
+        # every folder. Nothing matched means Other, unfiled, for them to place.
+        suggestion = classifier.classify(row.filename, text,
+                                         learned=_learned_anywhere(db, row.account_id, row.filename))
+        row.category = suggestion.category if suggestion.matched else classifier.FALLBACK_CATEGORY
+    else:
+        suggestion = classifier.classify(row.filename, text, category=row.category,
+                                         learned=_learned(db, row.account_id, row.filename, row.category))
     if not row.kind_verified:
         row.doc_kind = classifier.kind_for(row.category, suggestion)
         filed = row.doc_kind != classifier.UNFILED
@@ -183,7 +219,13 @@ def review_fields(row: M.Document, filed: Filed) -> list[dict]:
     """Extra items for the owner's review queue: things filing noticed but did not act on."""
     fields: list[dict] = []
     suggestion = filed.suggestion
-    if suggestion.matched and suggestion.category != row.category:
+    if row.category_source == CATEGORY_AUTO:
+        # We chose the folder: ask the student to confirm it, or say we could not tell.
+        if suggestion.matched:
+            fields.append({"field": FIELD_AUTO_CATEGORY, "value": row.category, "confidence": suggestion.confidence})
+        else:
+            fields.append({"field": FIELD_UNRECOGNISED, "value": "", "confidence": classifier.CONFIDENCE_NONE})
+    elif suggestion.matched and suggestion.category != row.category:
         # The rules read this as a different category. The student's pick stands.
         fields.append({"field": FIELD_SUGGESTED_CATEGORY, "value": suggestion.category,
                        "confidence": suggestion.confidence})
@@ -230,6 +272,39 @@ def set_kind(db: DBSession, row: M.Document, kind: str) -> None:
     row.classification_source = classifier.SOURCE_MANUAL
     row.classification_confidence = classifier.CONFIDENCE_LEARNED
     row.kind_verified = True
+
+
+def set_category(db: DBSession, row: M.Document, category: str) -> None:
+    """The student puts a record in a folder themselves (or confirms the one we chose).
+
+    From here the folder is theirs and filing never changes it. When the folder changes,
+    the subfolder is taken from the file name if it fits the new folder, else ``unfiled``,
+    and the move is remembered for the next "Choose for me" upload with that file name.
+    """
+    if category not in classifier.CATEGORIES:
+        raise ValueError("unsupported folder")
+    moved = category != row.category
+    row.category = category
+    row.category_source = CATEGORY_CONFIRMED
+    if not moved:
+        return
+    by_rule = classifier.classify_file_name(row.filename)
+    row.doc_kind = classifier.kind_for(category, by_rule)
+    filed = row.doc_kind != classifier.UNFILED
+    row.classification_source = by_rule.source if filed else classifier.SOURCE_NONE
+    row.classification_confidence = by_rule.confidence if filed else classifier.CONFIDENCE_NONE
+    row.kind_verified = False
+    norm = classifier.normalise_file_name(row.filename)
+    if not classifier.is_distinctive_name(norm):
+        return
+    existing = _correction(db, row.account_id, norm, category)
+    if existing:
+        existing.corrected_kind, existing.created_at = row.doc_kind, time.time()
+    else:
+        db.add(M.DocumentLabelCorrection(
+            id=uuid.uuid4().hex, account_id=row.account_id, file_name_norm=norm, category=category,
+            corrected_kind=row.doc_kind, rule_said_kind=classifier.kind_for(by_rule.category, by_rule),
+            rule_said_source=by_rule.source, created_at=time.time()))
 
 
 def _proposal(category: str, current_kind: str, verified: bool, suggestion: classifier.Classification) -> dict:

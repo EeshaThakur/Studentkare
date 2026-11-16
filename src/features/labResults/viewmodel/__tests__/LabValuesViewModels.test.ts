@@ -209,4 +209,135 @@ describe('ReportCheckViewModel', () => {
     expect(vm.rows).toHaveLength(3);
     expect(vm.canAddRow).toBe(false);
   });
+
+  const confirmation = { documentId: 'doc-1', confirmed: 1, discarded: 0, outsideRange: 0,
+    rangeCounts: { IN_RANGE: 1, ABOVE: 0, BELOW: 0, NO_RANGE: 0 }, items: [] };
+
+  it('locks all edits while a request is pending and confirms the reviewed snapshot', async () => {
+    let finish: (result: unknown) => void = () => { throw new Error('request not started'); };
+    const { vm, request, id } = await ready({
+      'POST /health/documents/doc-1/lab-results': () => new Promise(resolve => { finish = resolve; }),
+      'POST /health/documents/doc-1/lab-results/confirm': confirmation,
+    });
+    vm.setTicked(id, true);
+    const before = JSON.stringify(vm.rows);
+    const saving = vm.save();
+    await vi.waitFor(() => expect(calls(request, 'POST /health/documents/doc-1/lab-results')).toHaveLength(1));
+    vm.updateRow(id, { value: '99' });
+    vm.setTicked(id, false);
+    vm.setReport({ collectedOn: '2025-01-01', labName: 'Changed' });
+    vm.removeRow(id);
+    vm.addRow();
+    vm.chooseTest(id, '4548-4');
+    await vm.load();
+    expect(JSON.stringify(vm.rows)).toBe(before);
+    expect(vm.labName).toBe('City Lab');
+    finish({ documentId: 'doc-1', items: [value({ id: 'srv-new', status: 'DRAFT' })] });
+    await saving;
+    expect(vm.step).toBe('saved');
+    expect(JSON.parse(String(calls(request, 'POST /health/documents/doc-1/lab-results/confirm')[0]?.[1]?.body)))
+      .toEqual({ ids: ['srv-new'] });
+  });
+
+  it('retains a new draft id when a later existing-row correction fails', async () => {
+    let attempts = 0;
+    const { vm, request, id } = await ready({
+      'GET /health/documents/doc-1/lab-results': { documentId: 'doc-1', items: [value({ id: 'srv-old', status: 'DRAFT' })], maxRows: 3 },
+      'POST /health/documents/doc-1/lab-results': { documentId: 'doc-1', items: [value({ id: 'srv-new', status: 'DRAFT' })] },
+      'PATCH /health/lab-results/srv-old': () => {
+        if (++attempts === 1) throw new ApiError('lost', 503);
+        return value({ id: 'srv-old', status: 'DRAFT' });
+      },
+      'POST /health/documents/doc-1/lab-results/confirm': confirmation,
+    });
+    const freshId = vm.rows[1]?.localId ?? '';
+    vm.chooseTest(freshId, '4548-4');
+    vm.updateRow(freshId, { value: '5.1' });
+    vm.setTicked(freshId, true);
+    vm.setTicked(id, true);
+    await vm.save();
+    expect(vm.rows[1]).toMatchObject({ serverId: 'srv-new', dirty: false });
+    expect(vm.error).toBe('network');
+    await vm.save();
+    expect(vm.step).toBe('saved');
+    expect(calls(request, 'POST /health/documents/doc-1/lab-results')).toHaveLength(1);
+    expect(calls(request, 'PATCH /health/lab-results/srv-old')).toHaveLength(2);
+  });
+
+  it('replays the same immutable packet after a lost acknowledgment, then corrects newer reviewed edits', async () => {
+    let attempts = 0;
+    const { vm, request, id } = await ready({
+      'POST /health/documents/doc-1/lab-results': () => {
+        if (++attempts === 1) throw new ApiError('lost acknowledgment', 503);
+        return { documentId: 'doc-1', items: [value({ id: 'srv-new', status: 'DRAFT' })] };
+      },
+      'PATCH /health/lab-results/srv-new': value({ id: 'srv-new', status: 'DRAFT' }),
+      'POST /health/documents/doc-1/lab-results/confirm': confirmation,
+    });
+    vm.setTicked(id, true);
+    await vm.save();
+    vm.updateRow(id, { value: '5.2' });
+    vm.setReport({ collectedOn: '2026-06-19', labName: 'New lab' });
+    await vm.save();
+    const posts = calls(request, 'POST /health/documents/doc-1/lab-results');
+    expect(posts).toHaveLength(2);
+    expect(posts[0]?.[1]?.body).toBe(posts[1]?.[1]?.body);
+    expect(JSON.parse(String(posts[0]?.[1]?.body)).requestId).toEqual(expect.any(String));
+    const patches = calls(request, 'PATCH /health/lab-results/srv-new');
+    expect(patches).toHaveLength(1);
+    expect(JSON.parse(String(patches[0]?.[1]?.body))).toMatchObject({ valueNumeric: 5.2, collectedOn: '2026-06-19', labName: 'New lab' });
+    expect(vm.step).toBe('saved');
+  });
+
+  it('keeps newer metadata dirty when reconciliation succeeds but the correction fails', async () => {
+    let attempts = 0;
+    const { vm, request, id } = await ready({
+      'POST /health/documents/doc-1/lab-results': () => {
+        if (++attempts === 1) throw new ApiError('lost', 503);
+        return { documentId: 'doc-1', items: [value({ id: 'srv-new', status: 'DRAFT' })] };
+      },
+      'PATCH /health/lab-results/srv-new': new ApiError('lost correction', 503),
+    });
+    vm.setTicked(id, true);
+    await vm.save();
+    vm.setReport({ labName: 'New lab' });
+    await vm.save();
+    expect(vm.rows[0]).toMatchObject({ serverId: 'srv-new', dirty: true });
+    await vm.save();
+    expect(calls(request, 'POST /health/documents/doc-1/lab-results')).toHaveLength(2);
+    expect(calls(request, 'PATCH /health/lab-results/srv-new')).toHaveLength(2);
+  });
+
+  it('uses a new packet for corrected input after a definitive validation refusal', async () => {
+    let attempts = 0;
+    const { vm, request, id } = await ready({
+      'POST /health/documents/doc-1/lab-results': () => {
+        if (++attempts === 1) throw new ApiError('refused', 422);
+        return { documentId: 'doc-1', items: [value({ id: 'srv-new', status: 'DRAFT' })] };
+      },
+      'POST /health/documents/doc-1/lab-results/confirm': confirmation,
+    });
+    vm.setTicked(id, true);
+    await vm.save();
+    vm.updateRow(id, { value: '5.2' });
+    await vm.save();
+    const posts = calls(request, 'POST /health/documents/doc-1/lab-results').map(call => JSON.parse(String(call[1]?.body)));
+    expect(posts[0].requestId).not.toBe(posts[1].requestId);
+    expect(posts[1].rows[0].valueNumeric).toBe(5.2);
+    expect(vm.step).toBe('saved');
+  });
+
+  it('does not confirm a completed draft response after disposal', async () => {
+    let finish: (result: unknown) => void = () => { throw new Error('not started'); };
+    const { vm, request, id } = await ready({
+      'POST /health/documents/doc-1/lab-results': () => new Promise(resolve => { finish = resolve; }),
+    });
+    vm.setTicked(id, true);
+    const saving = vm.save();
+    await vi.waitFor(() => expect(calls(request, 'POST /health/documents/doc-1/lab-results')).toHaveLength(1));
+    vm.dispose();
+    finish({ documentId: 'doc-1', items: [value({ id: 'srv-new', status: 'DRAFT' })] });
+    await saving;
+    expect(calls(request, 'POST /health/documents/doc-1/lab-results/confirm')).toHaveLength(0);
+  });
 });

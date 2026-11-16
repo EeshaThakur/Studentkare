@@ -30,7 +30,7 @@ const CLINICIAN = codeOf('src/features/landing/views/LandingClinicianView.tsx');
 const PARTNERSHIPS = codeOf('src/features/landing/views/LandingPartnershipsView.tsx');
 const LABTESTS = codeOf('src/features/landing/views/LandingLabTestsView.tsx');
 // The pricing page's copy lives in the shopweb catalogue (every language), so check both.
-const PRICING = codeOf('src/screens/billing/PricingScreen.tsx') + codeOf('src/i18n/areas/shopweb.ts')
+const PRICING = codeOf('src/i18n/areas/shopweb.ts')
   .split('\n').filter(line => line.includes("'shopweb.pricing.")).join('\n');
 // The shared public header, footer and newsletter band are on every public page.
 const CHROME = ['PublicSiteHeader.tsx', 'PublicSiteFooter.tsx', 'NewsletterBand.tsx', 'publicSiteNav.ts', 'PublicSitePage.tsx', 'PublicTrustBand.tsx', 'PublicAppBand.tsx']
