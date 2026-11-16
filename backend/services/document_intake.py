@@ -19,16 +19,31 @@ failed, via ``draft["read"]``, and the caller sets the intake's status according
 """
 from __future__ import annotations
 
+import logging
 import re
+import time
+import uuid
 from typing import List
 
-from services import document_classifier
+from sqlalchemy import delete, or_, select, update
+
+from core import workflow_models as M
+from core.settings_registry import setting
+from services import document_classifier, document_filing
+
+logger = logging.getLogger(__name__)
 
 # States extract_fields can report for the read step (draft["read"]["state"]).
 READ_OK = "OK"
 READ_NOT_CONFIGURED = "NOT_CONFIGURED"
 READ_UNAVAILABLE = "UNAVAILABLE"
 READ_FAILED = "FAILED"
+
+# DocumentIntake.status values this module owns (core/workflow_models.py).
+INTAKE_QUEUED = "QUEUED"
+INTAKE_READING = "READING"
+INTAKE_DRAFT = "DRAFT"
+INTAKE_FAILED = "FAILED"
 
 
 def extract_fields(content: bytes, title: str, category: str, mime_type: str = "",
@@ -100,10 +115,10 @@ def intake_status_for(draft: dict) -> str:
     """
     state = (draft.get("read") or {}).get("state", READ_OK)
     if state == READ_OK:
-        return "DRAFT"
+        return INTAKE_DRAFT
     if state == READ_FAILED:
-        return "FAILED"
-    return "QUEUED"
+        return INTAKE_FAILED
+    return INTAKE_QUEUED
 
 
 def _read(content: bytes, mime_type: str) -> tuple[str, dict]:
@@ -128,3 +143,145 @@ def _decode(content: bytes) -> str:
         except UnicodeDecodeError:
             continue
     return ""
+
+
+# ── the queue: enqueue on upload, read in the worker ────────────────────────────
+#
+# Reading a document is the slow part (a scanned page takes about two seconds, so
+# a six-page report is past the app's 20 s request budget), and it must never hold
+# an upload open. The upload therefore writes one QUEUED row and returns; the
+# periodic job ``document_intake_reconcile`` (services/workflow_scheduler.py)
+# calls process_queued, which reads, files, extracts and indexes each document in
+# turn. Ordering is oldest first, so a burst is read in the order it arrived.
+
+
+def enqueue(db, *, document_id: str, account_id: str) -> str:
+    """Queue a stored document for reading. Writes one row; reads nothing."""
+    intake_id = f"int_{uuid.uuid4().hex[:10]}"
+    db.add(M.DocumentIntake(id=intake_id, document_id=document_id, account_id=account_id,
+                            status=INTAKE_QUEUED, extractor="heuristic", draft={},
+                            created_at=time.time()))
+    return intake_id
+
+
+def _claim(db, intake) -> bool:
+    """Take one queued intake, atomically. True only for the single winner.
+
+    The comparison is against the values this pass actually read, so a worker that
+    lost the race updates nothing. The claim is committed on its own: the document
+    is then read with no transaction open (a slow OCR service must not hold a
+    connection), and a worker killed mid-read leaves a claim another worker may
+    take once ``documents.intake_claim_seconds`` have passed.
+    """
+    claimed = db.execute(
+        update(M.DocumentIntake)
+        .where(M.DocumentIntake.id == intake.id,
+               M.DocumentIntake.status == intake.status,
+               M.DocumentIntake.processed_at == intake.processed_at)
+        .values(status=INTAKE_READING, processed_at=time.time())
+        .execution_options(synchronize_session=False)
+    ).rowcount == 1
+    db.commit()
+    return claimed
+
+
+def _store(db, intake_id: str, status: str, draft: dict, fields: list[dict]) -> None:
+    """Write the outcome and replace the fields still waiting for review.
+
+    A field the student has already reviewed is left alone: a retry rewrites the
+    queue, never the student's own decisions.
+    """
+    db.execute(delete(M.IntakeReviewItem).where(M.IntakeReviewItem.intake_id == intake_id,
+                                                M.IntakeReviewItem.status == "PENDING"))
+    for field in fields:
+        db.add(M.IntakeReviewItem(id=f"ir_{uuid.uuid4().hex[:10]}", intake_id=intake_id,
+                                  field=field["field"], value=field["value"],
+                                  confidence=field["confidence"], status="PENDING"))
+    db.execute(update(M.DocumentIntake).where(M.DocumentIntake.id == intake_id)
+               .values(status=status, draft=draft, processed_at=time.time())
+               .execution_options(synchronize_session=False))
+
+
+def process_queued(db, *, limit: int) -> dict:
+    """Read, file and extract up to ``limit`` queued documents. Returns counts only.
+
+    Counts only: this runs in a periodic job whose summary an operator reads, and a
+    student's document id, file name or text must never travel there (AGENTS.md 9).
+    One document failing never stops the pass, and nothing the reader does escapes
+    as an exception: the record is the student's either way and stays unfiled.
+
+    This function commits for itself, per document: each read happens with no
+    transaction open, and its outcome is durable before the next document starts.
+    """
+    claim_window = setting("documents.intake_claim_seconds", db)
+    timeout = setting("documents.intake_read_timeout_seconds", db)
+    max_attempts = setting("documents.intake_max_attempts", db)
+    now = time.time()
+    candidates = db.execute(
+        select(M.DocumentIntake.id, M.DocumentIntake.document_id, M.DocumentIntake.account_id,
+               M.DocumentIntake.status, M.DocumentIntake.processed_at, M.DocumentIntake.draft)
+        .where(or_(M.DocumentIntake.status == INTAKE_QUEUED,
+                   (M.DocumentIntake.status == INTAKE_READING)
+                   & (M.DocumentIntake.processed_at < now - claim_window)))
+        .order_by(M.DocumentIntake.created_at)
+        .limit(max(1, int(limit)))
+    ).all()
+
+    counts = {"read": 0, "drafted": 0, "failed": 0, "requeued": 0, "skipped": 0}
+    for intake in candidates:
+        if not _claim(db, intake):
+            counts["skipped"] += 1   # another worker took it, or it was already done
+            continue
+        try:
+            outcome = _process_one(db, intake, timeout=timeout, max_attempts=max_attempts)
+        except Exception as exc:  # noqa: BLE001 - one document must not stop the pass
+            db.rollback()
+            logger.warning("queued document read failed: %s", type(exc).__name__)
+            outcome = INTAKE_FAILED
+            try:
+                _store(db, intake.id, INTAKE_FAILED, {"attempts": _attempts(intake.draft) + 1}, [])
+                db.commit()
+            except Exception:  # noqa: BLE001 - a failed write leaves the claim to expire
+                db.rollback()
+        counts["read"] += 1
+        if outcome == INTAKE_DRAFT:
+            counts["drafted"] += 1
+        elif outcome == INTAKE_FAILED:
+            counts["failed"] += 1
+        else:
+            counts["requeued"] += 1
+    return counts
+
+
+def _attempts(draft) -> int:
+    try:
+        return int((draft or {}).get("attempts", 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _process_one(db, intake, *, timeout: int, max_attempts: int) -> str:
+    """Read one claimed document and store its outcome. Returns the intake's new status."""
+    row = db.get(M.Document, intake.document_id)
+    attempts = _attempts(intake.draft) + 1
+    if row is None:
+        _store(db, intake.id, INTAKE_FAILED, {"attempts": attempts}, [])
+        db.commit()
+        return INTAKE_FAILED
+
+    filed = document_filing.read_and_file(db, row, timeout_seconds=timeout)
+    result = extract_fields(row.content, row.title, row.category, row.mime_type,
+                            preread=(filed.text, filed.read))
+    fields = result["fields"] + document_filing.review_fields(row, filed)
+    status = intake_status_for(result["draft"])
+    # A reader that is off or unreachable is a reason to try again, not to give up —
+    # but only for so long. Past the limit the student is told plainly, not left queued.
+    if status == INTAKE_QUEUED and attempts >= max_attempts:
+        status = INTAKE_FAILED
+    _store(db, intake.id, status, {"draft": result["draft"], "fields": fields, "attempts": attempts}, fields)
+    if result["draft"]["read"]["state"] == READ_OK:
+        from services import personal_document_rag
+        personal_document_rag.index_document(db, row.id, row.account_id, result["text"])
+    db.commit()
+    return status
+

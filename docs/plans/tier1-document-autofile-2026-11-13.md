@@ -92,17 +92,28 @@ upload sends no category and takes the classifier's answer unverified.
 
 ## 5. Pipeline order on upload
 
+**As built (2026-11-16): the upload never waits for a reader.** A scanned page takes about two
+seconds to read, so a six-page report is past the app's 20 s request budget; reading inside the
+request meant a multi-page scan timed out and filed as `unfiled`. The upload now stores the
+record, files it by its file name, and queues the read. The worker does the slow part.
+
 1. Size, type and virus checks — unchanged, fail-closed.
 2. `checksum_sha256`; if `{account_id, checksum}` exists, return that document (`200`, not `201`).
-3. Store the row.
-4. Read text: `pypdf` first for PDFs; only when shorter than `documents.min_text_chars` go to the
-   OCR engine (D1), retrying 0/90/180/270 for images. One `care_ocr_jobs` row per attempt.
-5. Classify (section 4), persist provenance.
-6. Existing field draft, review items and search indexing — unchanged, but
-   `document_intake.type_map` is replaced by the classifier's answer.
+3. Store the row and commit it — before anything is read, so no later failure can take it back.
+4. File by file name and the student's stored corrections (`document_filing.file_by_name`): no
+   bytes are read and no service is called. A name that says nothing leaves it `unfiled`.
+5. Add one `care_document_intake` row, `status = QUEUED`, and return.
+6. The worker (`document_intake_reconcile`, `services/document_intake.process_queued`), oldest
+   first and at most `documents.intake_batch_size` per pass: read text (`pypdf` first for PDFs;
+   only when shorter than `documents.min_text_chars` go to the OCR engine, D1, retrying
+   0/90/180/270 for images), re-file from the text, persist provenance, write the field draft and
+   review items, index for search (consent-gated), and set the intake `DRAFT`, `QUEUED` or
+   `FAILED`. One `care_ocr_jobs` row per attempt.
 
-Steps 4–6 are wrapped so a failure logs an event code, leaves `doc_kind = "unfiled"`, and the
-upload still returns. No PHI in the log line.
+A worker failure never costs the student the record: it stays stored and unfiled. A read that
+failed for a reason that says nothing about the document (timeout, unreachable, a bad answer) is
+retried up to `documents.intake_max_attempts`; a read that ran and found nothing is `FAILED` at
+once. No PHI in any log line.
 
 ## 6. Reprocess and backfill
 
@@ -115,7 +126,9 @@ upload still returns. No PHI in the log line.
 ## 7. Settings, config, copy (guardrail 11)
 
 - Settings registry: `documents.min_text_chars`, `documents.ocr_timeout_seconds`,
-  `documents.ocr_batch_concurrency`, `documents.backfill_page_size`.
+  `documents.backfill_page_size`, and the queued read's four bounds —
+  `documents.intake_batch_size`, `documents.intake_read_timeout_seconds`,
+  `documents.intake_max_attempts`, `documents.intake_claim_seconds`.
 - Environment (read in `integration_config.py` only): `DOCUMENT_OCR_URL`, `DOCUMENT_OCR_KEY`,
   `DOCUMENT_OCR_TEXT_LAYERS` — only if D1 picks the shared service.
 - Kind labels: `src/i18n` in English, Telugu and Hindi.
@@ -135,6 +148,9 @@ upload still returns. No PHI in the log line.
 10. A verified document survives `reclassify` unchanged.
 11. OCR service down → upload returns `201`, `doc_kind = unfiled`, one failed `care_ocr_jobs` row.
 12. Virus scanner down on a prescription → upload still refused.
+13. An upload returns before anything is read; the worker then files it (`matched_via: ocr`).
+14. Two worker passes over one queued document read it once (a claim is single-winner).
+15. A read retried past `documents.intake_max_attempts` ends `FAILED` and the record stays.
 13. Reachability: the new modules are imported by `workflow_api`.
 
 ## 9. Decisions (Krishna, 2026-11-13)
