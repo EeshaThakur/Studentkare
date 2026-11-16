@@ -73,10 +73,27 @@ const EYE_CONTEXT: Record<EyeStrainRisk, MessageKey> = {
   high: 'assist.calc.eyes.ctx.high',
 };
 
+/** `?tool=` names used by links into the calculators (the home page slides). */
+const TOOL_TABS: Record<string, HealthToolTab> = {
+  body: 'BODY_BMI',
+  sleep: 'SLEEP',
+  vitals: 'CARDIO',
+  vision: 'VISION',
+  hydration: 'HYDRATION',
+};
+
+/** The tab a link asked for (`/calculators?tool=hydration`); Body and BMI when it names none. */
+export function toolTabFromSearch(search: string): HealthToolTab {
+  const asked = new URLSearchParams(search).get('tool');
+  return (asked && TOOL_TABS[asked.toLowerCase()]) || 'BODY_BMI';
+}
+
 export function ComprehensiveHealthCalculators(): React.ReactElement {
   const { tokens } = useTheme();
   const t = useT();
-  const [activeTab, setActiveTab] = useState<HealthToolTab>('BODY_BMI');
+  const [activeTab, setActiveTab] = useState<HealthToolTab>(() =>
+    toolTabFromSearch(typeof window !== 'undefined' && window.location ? window.location.search ?? '' : ''),
+  );
 
   // Sleep State
   const [bedHours, setBedHours] = useState('8');
