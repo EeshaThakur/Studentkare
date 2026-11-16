@@ -26,6 +26,14 @@ from core.rate_limiter import account_api_limiter, global_api_limiter  # noqa: E
 
 
 @pytest.fixture(autouse=True)
+def _isolate_signup_welcome_delivery(monkeypatch):
+    """Auth tests never send real welcome mail; sender-contract tests restore the boundary."""
+    from services import workflow_auth
+
+    monkeypatch.setattr(workflow_auth, "_send_signup_welcome", lambda *args: None)
+
+
+@pytest.fixture(autouse=True)
 def _reset_global_rate_limiter():
     """Every test gets a fresh IP budget.
 

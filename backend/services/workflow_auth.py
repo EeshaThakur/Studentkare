@@ -736,20 +736,23 @@ def signup(body: Signup, request: Request, response: Response, db: DBSession = D
         raise HTTPException(409, "An account already exists. Please sign in.")
     response.delete_cookie(GRANT_COOKIE, path="/api")
 
-    # --- SEND WELCOME EMAIL ---
+    # The account is already committed; welcome delivery is best-effort.
     if grant.channel == "EMAIL" and "@" in grant.identifier:
-        try:
-            import asyncio
-
-            from core.email import send_email
-            from core.email_templates import welcome_email
-
-            subject, html = welcome_email(body.fullName, "STUDENT")
-            asyncio.run(send_email(grant.identifier, subject, html))
-        except Exception as e:
-            print(f"[ERROR] Failed to send welcome email: {e}")
-    # --------------------------
+        _send_signup_welcome(grant.identifier, body.fullName)
     return {"success": True, "user": session_payload(db, account), "csrfToken": csrf, "referralApplied": referral_applied}
+
+
+def _send_signup_welcome(identifier: str, full_name: str) -> None:
+    try:
+        import asyncio
+
+        from core.email import send_email
+        from core.email_templates import welcome_email
+
+        subject, html, _plain = welcome_email(full_name, "STUDENT")
+        asyncio.run(send_email(identifier, subject, html))
+    except Exception as exc:
+        print(f"[ERROR] Failed to send welcome email: {type(exc).__name__}")
 
 
 @router.get("/consents")
