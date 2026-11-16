@@ -20,12 +20,13 @@ failed, via ``draft["read"]``, and the caller sets the intake's status according
 from __future__ import annotations
 
 import logging
+import math
 import re
 import time
 import uuid
 from typing import List
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import case, delete, or_, select, update
 
 from core import workflow_models as M
 from core.settings_registry import setting
@@ -164,8 +165,12 @@ def enqueue(db, *, document_id: str, account_id: str) -> str:
     return intake_id
 
 
-def _claim(db, intake) -> bool:
-    """Take one queued intake, atomically. True only for the single winner.
+class ClaimLost(RuntimeError):
+    """A retired or expired reader must not publish any part of its outcome."""
+
+
+def _claim(db, intake) -> float | None:
+    """Take one queued intake atomically, returning the winner's completion fence.
 
     The comparison is against the values this pass actually read, so a worker that
     lost the race updates nothing. The claim is committed on its own: the document
@@ -173,16 +178,28 @@ def _claim(db, intake) -> bool:
     connection), and a worker killed mid-read leaves a claim another worker may
     take once ``documents.intake_claim_seconds`` have passed.
     """
+    # Monotone per-intake fence, even if the wall clock repeats or moves backward.
+    claimed_at = max(time.time(), math.nextafter(intake.processed_at, math.inf))
     claimed = db.execute(
         update(M.DocumentIntake)
         .where(M.DocumentIntake.id == intake.id,
                M.DocumentIntake.status == intake.status,
                M.DocumentIntake.processed_at == intake.processed_at)
-        .values(status=INTAKE_READING, processed_at=time.time())
+        .values(status=INTAKE_READING, processed_at=claimed_at)
         .execution_options(synchronize_session=False)
     ).rowcount == 1
     db.commit()
-    return claimed
+    return claimed_at if claimed else None
+
+
+def _guard_claim(db, intake_id: str, claimed_at: float, claim_window: int) -> None:
+    """Hold the current claim lock through every outcome/metadata/index write."""
+    with db.no_autoflush:
+        row = db.scalar(select(M.DocumentIntake).where(M.DocumentIntake.id == intake_id)
+                        .with_for_update().execution_options(populate_existing=True))
+    if (row is None or row.status != INTAKE_READING or row.processed_at != claimed_at
+            or time.time() >= claimed_at + claim_window):
+        raise ClaimLost("Document read claim retired")
 
 
 def _store(db, intake_id: str, status: str, draft: dict, fields: list[dict]) -> None:
@@ -197,8 +214,11 @@ def _store(db, intake_id: str, status: str, draft: dict, fields: list[dict]) -> 
         db.add(M.IntakeReviewItem(id=f"ir_{uuid.uuid4().hex[:10]}", intake_id=intake_id,
                                   field=field["field"], value=field["value"],
                                   confidence=field["confidence"], status="PENDING"))
+    completed_at = time.time()
     db.execute(update(M.DocumentIntake).where(M.DocumentIntake.id == intake_id)
-               .values(status=status, draft=draft, processed_at=time.time())
+               .values(status=status, draft=draft, processed_at=case(
+                   (M.DocumentIntake.processed_at >= completed_at, M.DocumentIntake.processed_at),
+                   else_=completed_at))
                .execution_options(synchronize_session=False))
 
 
@@ -213,8 +233,9 @@ def process_queued(db, *, limit: int) -> dict:
     This function commits for itself, per document: each read happens with no
     transaction open, and its outcome is durable before the next document starts.
     """
-    claim_window = setting("documents.intake_claim_seconds", db)
     timeout = setting("documents.intake_read_timeout_seconds", db)
+    claim_window = max(setting("documents.intake_claim_seconds", db),
+                       timeout + setting("documents.intake_processing_margin_seconds", db))
     max_attempts = setting("documents.intake_max_attempts", db)
     now = time.time()
     candidates = db.execute(
@@ -229,21 +250,38 @@ def process_queued(db, *, limit: int) -> dict:
 
     counts = {"read": 0, "drafted": 0, "failed": 0, "requeued": 0, "skipped": 0}
     for intake in candidates:
-        if not _claim(db, intake):
+        stop = db.info.get("worker_stop")
+        if stop is not None and stop.is_set():
+            break
+        claimed_at = _claim(db, intake)
+        if claimed_at is None:
             counts["skipped"] += 1   # another worker took it, or it was already done
             continue
         try:
-            outcome = _process_one(db, intake, timeout=timeout, max_attempts=max_attempts)
+            outcome = _process_one(db, intake, timeout=timeout, max_attempts=max_attempts,
+                                   claimed_at=claimed_at, claim_window=claim_window)
+        except ClaimLost:
+            db.rollback()
+            counts["skipped"] += 1
+            continue
         except Exception as exc:  # noqa: BLE001 - one document must not stop the pass
             db.rollback()
             logger.warning("queued document read failed: %s", type(exc).__name__)
             outcome = INTAKE_FAILED
             try:
+                _guard_claim(db, intake.id, claimed_at, claim_window)
                 _store(db, intake.id, INTAKE_FAILED, {"attempts": _attempts(intake.draft) + 1}, [])
                 db.commit()
+            except ClaimLost:
+                db.rollback()
+                counts["skipped"] += 1
+                continue
             except Exception:  # noqa: BLE001 - a failed write leaves the claim to expire
                 db.rollback()
         counts["read"] += 1
+        progress = db.info.get("worker_progress")
+        if progress is not None:
+            progress()
         if outcome == INTAKE_DRAFT:
             counts["drafted"] += 1
         elif outcome == INTAKE_FAILED:
@@ -260,16 +298,24 @@ def _attempts(draft) -> int:
         return 0
 
 
-def _process_one(db, intake, *, timeout: int, max_attempts: int) -> str:
+def _process_one(db, intake, *, timeout: int, max_attempts: int,
+                 claimed_at: float, claim_window: int) -> str:
     """Read one claimed document and store its outcome. Returns the intake's new status."""
     row = db.get(M.Document, intake.document_id)
     attempts = _attempts(intake.draft) + 1
     if row is None:
+        _guard_claim(db, intake.id, claimed_at, claim_window)
         _store(db, intake.id, INTAKE_FAILED, {"attempts": attempts}, [])
         db.commit()
         return INTAKE_FAILED
 
-    filed = document_filing.read_and_file(db, row, timeout_seconds=timeout)
+    def guard() -> None:
+        _guard_claim(db, intake.id, claimed_at, claim_window)
+        # A student may have confirmed the folder while the service was reading.
+        with db.no_autoflush:
+            db.refresh(row, with_for_update=True)
+
+    filed = document_filing.read_and_file(db, row, timeout_seconds=timeout, before_store=guard)
     result = extract_fields(row.content, row.title, row.category, row.mime_type,
                             preread=(filed.text, filed.read))
     fields = result["fields"] + document_filing.review_fields(row, filed)
@@ -282,6 +328,8 @@ def _process_one(db, intake, *, timeout: int, max_attempts: int) -> str:
     if result["draft"]["read"]["state"] == READ_OK:
         from services import personal_document_rag
         personal_document_rag.index_document(db, row.id, row.account_id, result["text"])
+    if time.time() >= claimed_at + claim_window:
+        raise ClaimLost("Document read claim expired before commit")
     db.commit()
     return status
 

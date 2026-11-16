@@ -61,10 +61,12 @@ Crisis signals are **not** pushed. Counsellors see them only by opening the
 crisis queue (`GET /api/ops/crisis-events`). Staff a rota to watch it;
 nothing pages anyone.
 
-The worker is the backend image with a different command:
+Run two separate processes from the backend image. The general worker carries
+urgent delivery and the other jobs; the document worker reads queued uploads:
 
 ```bash
-python -m scripts.workflow_worker --loop --heartbeat-file /tmp/workflow-worker.heartbeat
+python -m scripts.workflow_worker --loop --role general --heartbeat-file /tmp/workflow-worker.heartbeat
+python -m scripts.workflow_worker --loop --role documents --heartbeat-file /tmp/workflow-worker.heartbeat
 ```
 
 - It polls every 15 s (`--poll-seconds`, 1–300) and runs whatever is due.
@@ -76,13 +78,22 @@ python -m scripts.workflow_worker --loop --heartbeat-file /tmp/workflow-worker.h
   workers, backend replicas running their startup pass, and "run now" never run
   the same job at the same time; "run now" on a busy job returns 409. A lease
   left by a crashed worker expires after 15 minutes.
-- `SIGTERM` finishes the current pass and exits 0. Allow a stop grace period
-  of at least 120 s.
+- `SIGTERM` stops taking new jobs/documents and lets the current operation finish.
+  Compose and Helm allow 120 s before a forced kill. A longer read may therefore
+  be interrupted; its claim remains recoverable, and a retired worker cannot
+  replace a newer outcome. Increase the grace period if operations need the full
+  configured read budget to finish during redeployment.
 - It does not run migrations. Start it after the backend has migrated the
   database (lease columns come from migration `a1c7e93f5d20`).
-- Health: the heartbeat file is touched after every completed pass; it is
-  healthy while the file is less than 2 minutes old. The image's default
-  HTTP healthcheck does not apply to the worker; replace it.
+- Health: the watchdog refreshes the heartbeat during permitted work. Completed
+  passes and individual document completions reset its progress deadline. A
+  permitted 600 s read does not age the heartbeat into an early liveness failure;
+  a stuck operation still exits after the bounded watchdog deadline. The image's
+  HTTP healthcheck does not apply to these workers.
+- Document claims last at least the read timeout plus the processing margin in
+  the settings registry. Completion checks the current claim before changing
+  drafts, fields, OCR metadata or indexing. The document job's lease covers its
+  configured batch budget; an expired job cannot publish a newer schedule outcome.
 
 - Outbox delivery never repeats a send: each event is committed as `SENDING`
   before the provider is called and its outcome right after. If a worker is
@@ -95,22 +106,23 @@ python -m scripts.workflow_worker --loop --heartbeat-file /tmp/workflow-worker.h
 
 ### Helm
 `deploy/helm/studentkare/templates/04-worker.yaml` (values: `worker:` in
-`values/production.yaml`) runs the same command with the backend image and
+`values/production.yaml`) creates both worker roles with the backend image and
 secrets, a heartbeat liveness probe, a `/tmp` emptyDir (read-only root) and a
 120 s termination grace period.
 
 ### Docker Compose
-`docker compose up` starts the `worker` service (see `docker-compose.yml`;
-the production overlay gives it the same secrets as `backend`).
+`docker compose up` starts `worker` and `document-worker` (see `docker-compose.yml`;
+the production overlay gives both the same environment as `backend`).
 
 ### Dokploy
-Run the worker as a second application from the same repository:
+Run both worker roles as separate applications from the same repository:
 
 1. Create a new Application (or a second service in the Compose app) that
    builds `backend/Dockerfile` with build context `backend`, exactly like the
    backend app.
 2. Set the start command / command override to
-   `python -m scripts.workflow_worker --loop --heartbeat-file /tmp/workflow-worker.heartbeat`.
+   `python -m scripts.workflow_worker --loop --role general --heartbeat-file /tmp/workflow-worker.heartbeat`.
+   Repeat for a separate document-worker application with `--role documents`.
 3. Copy every environment variable and secret from the backend app
    (`DATABASE_URL`, `APP_ENV`, `OTP_HASH_SECRET`, integration and messaging
    credentials, `SENTRY_DSN`, ...). It sends messages and erases accounts, so
