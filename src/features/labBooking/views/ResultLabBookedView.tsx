@@ -50,12 +50,12 @@ export const ResultLabBookedView = observer(function ResultLabBookedView({
   const amount = booking?.booking.amountPaise != null ? money(booking.booking.amountPaise) : '';
 
   const copy = async () => {
-    if (!booking) return;
+    if (!booking || vm.outcome !== 'booked' || booking.order.status === 'CANCELLED') return;
     const ok = await onCopy(t('labbook.result.share', { ref, lab: booking.booking.labName, when }));
     setToast(ok ? 'labbook.result.copied' : 'labbook.result.copyFailed');
   };
   const calendar = () => {
-    if (!booking) return;
+    if (!booking || vm.outcome !== 'booked' || booking.order.status === 'CANCELLED') return;
     const saved = onCalendar(icsFor(t('labbook.result.calendarTitle'), booking.order.slotStart, booking.booking.slotEnd, ref),
       `${ref}.ics`);
     if (saved) setToast('labbook.result.calendarDone');
@@ -121,6 +121,16 @@ export const ResultLabBookedView = observer(function ResultLabBookedView({
             title={t('labbook.result.failedTitle')}
             sub={t('labbook.result.failedBody')}
             primary={{ label: t('labbook.result.again'), onPress: vm.startOver }}
+          />
+        ) : null}
+
+        {vm.outcome === 'cancelled' ? (
+          <ResultMomentCard
+            testID="lab-result-cancelled"
+            moment={{ kind: 'failure' }}
+            title={t('labbook.result.cancelledTitle')}
+            sub={t('labbook.result.cancelledBody')}
+            primary={{ label: t('labbook.result.view'), onPress: onViewBooking }}
           />
         ) : null}
       </ResultMomentScreen>
