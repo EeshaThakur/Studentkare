@@ -35,7 +35,7 @@ def test_held_lease_blocks_manual_and_scheduled_runs(factory, monkeypatch):  # n
         results = scheduler.workflow_scheduler.run_due_jobs(db)
     assert "account_erasure" not in results
     assert "account_erasure" not in calls
-    assert set(results) == set(scheduler.PERIODIC_JOBS) - {"account_erasure"}
+    assert set(results) == scheduler.jobs_for_role("general") - {"account_erasure"}
     with factory() as db:
         assert _runs(db, "account_erasure") == 0
         assert db.get(M.ScheduledJob, "account_erasure").lease_owner == "other-replica/abc"
@@ -138,10 +138,10 @@ def test_loop_runs_due_jobs_until_stopped(factory):  # noqa: F811
 
     passes = scheduler.run_worker_loop(factory, stop, poll_seconds=0.01, on_pass=on_pass)
     assert passes == 2
-    assert set(outcomes[0]) == set(scheduler.PERIODIC_JOBS)
+    assert set(outcomes[0]) == scheduler.jobs_for_role("general")
     assert outcomes[1] == {}  # nothing due again yet
     with factory() as db:
-        assert _runs(db) == len(scheduler.PERIODIC_JOBS)
+        assert _runs(db) == len(scheduler.jobs_for_role("general"))
 
 
 def test_loop_survives_a_failed_pass(factory, caplog):  # noqa: F811
@@ -173,27 +173,44 @@ def test_sigterm_sets_stop_event():
         signal.signal(signal.SIGINT, previous[1])
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows os.kill(SIGTERM) terminates the process; Linux CI exercises POSIX signal delivery")
-def test_cli_loop_exits_cleanly_on_sigterm(factory, monkeypatch, tmp_path, capsys):  # noqa: F811
+@pytest.mark.parametrize("delivery", ["handler", "posix"])
+def test_cli_loop_exits_cleanly_on_sigterm(factory, monkeypatch, tmp_path, capsys, delivery):  # noqa: F811
     from services import db_sql
 
+    if delivery == "posix" and os.name == "nt":
+        pytest.skip("Windows SIGTERM terminates the process; Linux CI exercises POSIX signal delivery")
     monkeypatch.setattr(db_sql, "SessionLocal", factory)
     monkeypatch.setattr(integration_config, "load_from_db", lambda: None)
+    executed = []
+
+    def stop_during_job(key, db):
+        executed.append(key)
+        if delivery == "posix":
+            os.kill(os.getpid(), signal.SIGTERM)
+        else:
+            handler = signal.getsignal(signal.SIGTERM)
+            assert callable(handler)
+            handler(signal.SIGTERM, None)
+        return {"stopped_during_job": True}
+
+    monkeypatch.setattr(scheduler.workflow_scheduler, "_execute", stop_during_job)
     heartbeat = tmp_path / "heartbeat"
     previous = signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT)
-    timer = threading.Timer(0.5, os.kill, (os.getpid(), signal.SIGTERM))
     try:
-        timer.start()
         code = worker.main(["--loop", "--poll-seconds", "1", "--heartbeat-file", str(heartbeat)])
     finally:
-        timer.cancel()
         signal.signal(signal.SIGTERM, previous[0])
         signal.signal(signal.SIGINT, previous[1])
     assert code == 0
     assert heartbeat.exists()
     assert '"stopped": true' in capsys.readouterr().out
+    assert executed == ["reminder_reconcile"]
     with factory() as db:
-        assert _runs(db) == len(scheduler.PERIODIC_JOBS)
+        assert _runs(db) == 1
+        run = db.scalar(select(M.AgentRun))
+        assert run.job_key == "reminder_reconcile" and run.status == "SUCCESS"
+        assert all(job.lease_owner == "" and job.lease_expires_at == 0.0
+                   for job in db.scalars(select(M.ScheduledJob)))
 
 
 @pytest.mark.parametrize("args", [["--loop", "--poll-seconds", "0"], ["--loop", "--poll-seconds", "301"],
@@ -241,7 +258,7 @@ def test_urgent_delivery_runs_first_and_again_between_slow_jobs(factory, monkeyp
     after_slow = order.index("integration_health") + 1
     assert order[after_slow] == "reminder_reconcile"
     assert order.count("reminder_reconcile") == 2
-    assert set(order) == set(scheduler.PERIODIC_JOBS)
+    assert set(order) == scheduler.jobs_for_role("general")
 
 
 def test_watchdog_exits_when_no_pass_completes():

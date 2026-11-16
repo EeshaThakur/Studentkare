@@ -66,6 +66,7 @@ def _email_configured() -> bool:
 # the deployed gateway: a READY session accepted a send with 201), while the same
 # build answers INITIALIZING/QR_READY before the phone is linked.
 WHATSAPP_CONNECTED_STATES = frozenset({"CONNECTED", "WORKING", "READY"})
+SMTP_TLS_MODES = frozenset({"starttls", "ssl", "none"})
 # 400 / 422 mean "this recipient", not "this channel": one student's wrong number
 # must not switch WhatsApp off for everyone.
 _RECIPIENT_ERRORS = frozenset({400, 422})
@@ -238,7 +239,9 @@ def _deliver_email(to_email: str, subject: str, html_body: str, plain_body: str)
             message["Subject"] = subject
             message.set_content(plain_body)
             message.add_alternative(html_body, subtype="html")
-            mode = os.getenv("SMTP_TLS", "starttls").lower()
+            mode = os.getenv("SMTP_TLS", "starttls").strip().lower()
+            if mode not in SMTP_TLS_MODES:
+                return {"status": "failed", "reason": "smtp_tls_invalid"}
             host = os.environ["SMTP_HOST"]
             if mode == "none" and host not in ("localhost", "127.0.0.1"):
                 return {"status": "failed", "reason": "tls-required"}
@@ -251,13 +254,13 @@ def _deliver_email(to_email: str, subject: str, html_body: str, plain_body: str)
                 refused = client.send_message(message)
                 return {"status": "sent" if not refused else "failed", "channel": "EMAIL"}
         except (smtplib.SMTPException, OSError, ValueError) as err:
-            return {"status": "failed", "reason": str(err)[:200]}
+            return {"status": "failed", "reason": f"smtp_error:{type(err).__name__}"}
     postal = _postal()
     if not (postal["enabled"] and postal["api_url"] and postal["server_api_key"]):
         return {"status": "skipped", "reason": "email_not_configured"}
     try:
         url = f"{postal['api_url'].rstrip('/')}/api/v1/send/message"
-        print(f"[OTP] Postal request: POST {url}, to={mask_email(to_email)}, from={postal['from_email']}", flush=True)
+        print("[OTP] Postal request", flush=True)
         response = httpx.post(
             url,
             headers={"X-Server-API-Key": postal["server_api_key"]},
@@ -267,14 +270,18 @@ def _deliver_email(to_email: str, subject: str, html_body: str, plain_body: str)
         )
         print(f"[OTP] Postal response: status={response.status_code}", flush=True)
         if response.status_code >= 400:
-            return {"status": "failed", "reason": f"postal_http_{response.status_code}: {response.text[:200]}"}
+            return {"status": "failed", "reason": f"postal_http_{response.status_code}"}
         resp_json = response.json()
-        if resp_json.get("status") == "success" or resp_json.get("data", {}).get("message_id"):
+        if not isinstance(resp_json, dict):
+            return {"status": "failed", "reason": "postal_bad_response"}
+        data = resp_json.get("data")
+        if resp_json.get("status") == "success" or (isinstance(data, dict) and data.get("message_id")):
             return {"status": "sent", "channel": "EMAIL"}
-        return {"status": "failed", "reason": f"postal_response: {str(resp_json)[:200]}"}
+        return {"status": "failed", "reason": "postal_rejected"}
     except (httpx.HTTPError, OSError, ValueError) as err:
-        print(f"[OTP] Postal exception: {err}", flush=True)
-        return {"status": "failed", "reason": str(err)[:200]}
+        reason = f"postal_error:{type(err).__name__}"
+        print(f"[OTP] Postal exception: {reason}", flush=True)
+        return {"status": "failed", "reason": reason}
 
 
 def _whatsapp_otp_text(code: str) -> str:

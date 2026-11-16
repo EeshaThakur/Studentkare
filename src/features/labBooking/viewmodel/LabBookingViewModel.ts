@@ -19,7 +19,7 @@ export type SlotPhase = 'idle' | 'loading' | 'ready' | 'error';
 /** browse: the list and the slot sheet · pay: the Pay step · result: ResultLabBooked. */
 export type FlowStep = 'browse' | 'pay' | 'result';
 /** What the result screen shows, from the server's word on the booking. */
-export type ResultOutcome = 'loading' | 'booked' | 'pending' | 'failed' | 'error';
+export type ResultOutcome = 'loading' | 'booked' | 'cancelled' | 'pending' | 'failed' | 'error';
 
 const EMPTY_ADDRESS: LabAddress = { kind: 'HOSTEL', hostelBlock: '', room: '', line: '', city: '', pincode: '', landmark: '' };
 const PAID_STATES = new Set(['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED']);
@@ -250,9 +250,9 @@ export class LabBookingViewModel implements ViewModel {
       runInAction(() => {
         this.result = booking;
         const status = booking.booking.paymentStatus ?? '';
-        this.outcome = PAID_STATES.has(status) ? 'booked'
+        this.outcome = booking.order.status === 'CANCELLED' ? 'cancelled' : PAID_STATES.has(status) ? 'booked'
           : status === 'UNPAID' ? 'pending' : 'failed';
-        if (this.outcome === 'booked') { this.pending = null; this.key = newKey(); }
+        if (this.outcome === 'booked' || this.outcome === 'cancelled') { this.pending = null; this.key = newKey(); }
       });
     } catch {
       if (!this.disposed) runInAction(() => { this.outcome = 'error'; });

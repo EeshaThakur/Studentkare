@@ -56,6 +56,10 @@ export class PayStepViewModel implements ViewModel {
   private disposed = false;
   /** The start in flight: a second start() (StrictMode runs the mount effect twice) joins it. */
   private starting: Promise<void> | null = null;
+  private checking: Promise<void> | null = null;
+  private uncertain = false;
+  private attemptId = '';
+  checkingStatus = false;
   /** One key for this Pay step: every start, retry included, asks for the same payment (live-run audit #9). */
   private readonly idempotencyKey = newPaymentKey();
 
@@ -65,8 +69,8 @@ export class PayStepViewModel implements ViewModel {
     private readonly repository: PaymentRepository = paymentRepository,
     private readonly openCheckout: OpenCheckout = openRazorpay,
   ) {
-    makeAutoObservable<PayStepViewModel, 'disposed' | 'repository' | 'openCheckout' | 'starting' | 'idempotencyKey'>(
-      this, { disposed: false, repository: false, openCheckout: false, orderId: false, amountPaise: false, starting: false, idempotencyKey: false },
+    makeAutoObservable<PayStepViewModel, 'disposed' | 'repository' | 'openCheckout' | 'starting' | 'checking' | 'idempotencyKey'>(
+      this, { disposed: false, repository: false, openCheckout: false, orderId: false, amountPaise: false, starting: false, checking: false, idempotencyKey: false },
       { autoBind: true },
     );
   }
@@ -77,7 +81,7 @@ export class PayStepViewModel implements ViewModel {
   }
 
   get busy(): boolean {
-    return this.phase === 'starting' || this.phase === 'paying' || this.phase === 'verifying';
+    return this.checkingStatus || this.phase === 'starting' || this.phase === 'paying' || this.phase === 'verifying';
   }
 
   /** Short order reference for copy and support (never a provider id). */
@@ -95,6 +99,7 @@ export class PayStepViewModel implements ViewModel {
 
   start(): Promise<void> {
     this.disposed = false;
+    if (this.uncertain) return this.checkStatus();
     if (this.starting) return this.starting;
     const run = this.openPayment().finally(() => { this.starting = null; });
     this.starting = run;
@@ -123,8 +128,10 @@ export class PayStepViewModel implements ViewModel {
 
   async pay(): Promise<void> {
     const payment = this.payment;
-    if (!payment || this.busy) return;
+    if (this.disposed || !payment || this.busy || this.uncertain || (this.phase !== 'ready' && this.phase !== 'failed')) return;
     this.phase = 'paying';
+    this.uncertain = true;
+    this.attemptId = '';
     this.error = '';
     this.notice = '';
     try {
@@ -132,7 +139,7 @@ export class PayStepViewModel implements ViewModel {
         ? await this.repository.mockCheckout(this.orderId, payment.providerOrderId, TEST_CARD_NUMBERS[this.testCard])
         : await this.openProvider(payment);
       if (this.disposed) return;
-      runInAction(() => { this.phase = 'verifying'; });
+      runInAction(() => { this.phase = 'verifying'; this.attemptId = proof.providerPaymentId; });
       const result = await this.repository.verify(this.orderId, {
         providerOrderId: proof.providerOrderId, providerPaymentId: proof.providerPaymentId, signature: proof.signature,
       });
@@ -140,12 +147,12 @@ export class PayStepViewModel implements ViewModel {
     } catch (error) {
       if (this.disposed) return;
       runInAction(() => {
-        if (error instanceof CheckoutDismissed) { this.phase = 'ready'; this.notice = 'pay.notice.dismissed'; return; }
-        if (error instanceof ApiError && error.status === 400) { this.phase = 'failed'; this.error = 'pay.failed.verify'; return; }
-        if (error instanceof ApiError && error.status === 409) { this.phase = 'error'; this.error = 'pay.error.mismatch'; return; }
+        if (error instanceof CheckoutDismissed) { this.uncertain = false; this.phase = 'ready'; this.notice = 'pay.notice.dismissed'; return; }
+        if (error instanceof ApiError && error.status === 400) { this.phase = 'pending'; this.error = 'pay.failed.verify'; return; }
+        if (error instanceof ApiError && error.status === 409) { this.phase = 'pending'; this.error = 'pay.error.mismatch'; return; }
         // We may not know whether money moved: never invite a second payment blind.
-        this.phase = this.phase === 'verifying' ? 'pending' : 'error';
-        this.error = this.phase === 'pending' ? '' : 'pay.error.provider';
+        this.phase = 'pending';
+        this.error = 'pay.error.status';
       });
     }
   }
@@ -169,41 +176,67 @@ export class PayStepViewModel implements ViewModel {
   private applyVerify(result: VerifyResult): void {
     runInAction(() => {
       if (result.paymentStatus === 'EXPIRED' || result.paymentStatus === 'CANCELLED') {
+        this.uncertain = false;
         this.phase = result.outcome === 'LATE' || result.outcome === 'DUPLICATE' ? 'late' : 'closed';
         return;
       }
       if (result.paymentStatus === 'PAID' || result.paymentStatus === 'PARTIALLY_REFUNDED' || result.paymentStatus === 'REFUNDED') {
+        this.uncertain = false;
         this.phase = 'paid';
         // The kind of method only (a reorder starts from it); nothing about the order.
         void rememberPayMethod(this.method);
         return;
       }
-      if (result.outcome === 'LATE') { this.phase = 'late'; return; }
-      if (result.outcome === 'FAILED') { this.phase = 'failed'; this.error = 'pay.failed.declined'; return; }
+      if (result.outcome === 'LATE') { this.uncertain = false; this.phase = 'late'; return; }
+      if (result.outcome === 'FAILED') { this.uncertain = false; this.phase = 'failed'; this.error = 'pay.failed.declined'; return; }
       this.phase = 'pending';
     });
   }
 
   /** Re-read the order's payment state from the server (pending, or after a 409). */
-  async checkStatus(): Promise<void> {
+  checkStatus(): Promise<void> {
+    if (this.phase === 'paying' || this.phase === 'verifying') return Promise.resolve();
+    if (this.checking) return this.checking;
+    const run = this.readStatus().finally(() => { this.checking = null; });
+    this.checking = run;
+    return run;
+  }
+
+  private async readStatus(): Promise<void> {
+    if (this.disposed) return;
+    this.checkingStatus = true;
     this.error = '';
     try {
       const status: PaymentStatus = await this.repository.status(this.orderId);
       if (this.disposed) return;
       runInAction(() => {
-        if (status.paymentStatus === 'PAID' || status.paymentStatus === 'PARTIALLY_REFUNDED' || status.paymentStatus === 'REFUNDED') { this.phase = 'paid'; return; }
-        if (status.paymentStatus === 'EXPIRED' || status.paymentStatus === 'CANCELLED') { this.phase = 'closed'; return; }
-        if (this.phase === 'pending') { this.notice = 'pay.notice.stillPending'; return; }
-        this.phase = this.payment ? 'ready' : 'error';
+        if (status.paymentStatus === 'PAID' || status.paymentStatus === 'PARTIALLY_REFUNDED' || status.paymentStatus === 'REFUNDED') { this.uncertain = false; this.phase = 'paid'; return; }
+        if (status.paymentStatus === 'EXPIRED' || status.paymentStatus === 'CANCELLED') {
+          this.uncertain = false;
+          this.phase = status.payments.some(payment => payment.status === 'CAPTURED') ? 'late' : 'closed';
+          return;
+        }
+        if (this.uncertain) {
+          if (status.paymentStatus === 'UNPAID' && this.attemptId && status.payments.some(payment => payment.providerRef === this.attemptId && payment.status === 'FAILED')) {
+            this.uncertain = false; this.phase = 'failed'; this.error = 'pay.failed.declined'; return;
+          }
+          this.phase = 'pending'; this.notice = 'pay.notice.stillPending'; return;
+        }
+        this.phase = status.paymentStatus === 'UNPAID' && this.payment ? 'ready' : 'error';
         if (!this.payment) this.error = 'pay.error.start';
       });
     } catch {
-      if (!this.disposed) runInAction(() => { this.phase = 'error'; this.error = 'pay.error.start'; });
+      if (!this.disposed) runInAction(() => { this.phase = this.uncertain ? 'pending' : 'error'; this.error = this.uncertain ? 'pay.error.status' : 'pay.error.start'; });
+    } finally {
+      if (!this.disposed) runInAction(() => { this.checkingStatus = false; });
     }
   }
 
   /** After a decline: back to choosing, same provider order. */
   tryAgain(): void {
+    if (this.disposed || this.busy) return;
+    if (this.uncertain) { void this.checkStatus(); return; }
+    if (this.phase !== 'failed' && this.phase !== 'error') return;
     this.phase = this.payment ? 'ready' : 'starting';
     this.error = '';
     this.notice = '';
@@ -221,5 +254,8 @@ export class PayStepViewModel implements ViewModel {
     this.testCard = 'success';
     this.error = '';
     this.notice = '';
+    this.uncertain = false;
+    this.attemptId = '';
+    this.checkingStatus = false;
   }
 }

@@ -28,6 +28,7 @@ import logging
 import re
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from sqlalchemy import delete, select, update
@@ -222,7 +223,8 @@ def _file(db: DBSession, row: M.Document, text: str, engine: str) -> classifier.
     return suggestion
 
 
-def read_and_file(db: DBSession, row: M.Document, *, timeout_seconds: int | None = None) -> Filed:
+def read_and_file(db: DBSession, row: M.Document, *, timeout_seconds: int | None = None,
+                  before_store: Callable[[], None] | None = None) -> Filed:
     """Read a stored document, log the attempts, and file it. Never raises.
 
     Commits the session before the reader runs (the caller must have nothing half-done
@@ -242,10 +244,14 @@ def read_and_file(db: DBSession, row: M.Document, *, timeout_seconds: int | None
                    "allow_service": _service_allowed(db, row.account_id)}
         db.commit()   # hand the connection back while the reader runs
         filed.text, filed.read, attempts = _read(content, mime_type, **options)
+        if before_store is not None:
+            before_store()
         with db.begin_nested():
             _record_attempts(db, row, attempts)
             filed.suggestion = _file(db, row, filed.text, filed.read.get("reader", ""))
     except Exception as exc:  # noqa: BLE001 - filing is best-effort; the upload must survive it
+        if before_store is not None:
+            before_store()  # stale failure cleanup must be fenced too
         logger.warning("document filing failed: %s", type(exc).__name__)
         filed = Filed(read={"reader": "", "state": READ_FAILED})
         row.ocr_engine, row.ocr_text_len = "", 0

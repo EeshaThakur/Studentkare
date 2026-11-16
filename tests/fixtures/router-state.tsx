@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HashRouter } from '../../src/core/navigation';
+import { BrowserRouter } from '../../src/core/navigation';
 import { AppRouter } from '../../src/app/Router';
 import { registerModule } from '../../src/core/routing/registry';
 import { AuthProvider } from '../../src/data/contexts/AuthContext';
@@ -24,4 +24,8 @@ function Harness() {
   return <><button onClick={() => setVersion(value => value + 1)}>Rerender shell {version}</button><AppRouter /></>;
 }
 
-createRoot(document.getElementById('root')!).render(<AuthProvider><HashRouter><Harness /></HashRouter></AuthProvider>);
+// Load this HTML entry first, then exercise the same pathname router as the app.
+window.history.replaceState(null, '', '/draft');
+const root = document.getElementById('root');
+if (!root) throw new Error('Router fixture root is missing');
+createRoot(root).render(<AuthProvider><BrowserRouter><Harness /></BrowserRouter></AuthProvider>);

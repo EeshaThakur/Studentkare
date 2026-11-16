@@ -105,7 +105,9 @@ export const labbookEn = {
   'labbook.result.pendingTitle': 'Waiting for your bank',
   'labbook.result.pendingBody': 'Your slot is held while the payment is confirmed. Don\'t pay again.',
   'labbook.result.failedTitle': 'This booking is no longer active',
-  'labbook.result.failedBody': 'It wasn\'t paid in time or was cancelled, so its slot was released. Nothing was charged.',
+  'labbook.result.failedBody': 'This booking is no longer active. Open your bookings to check payment and refund details.',
+  'labbook.result.cancelledTitle': 'Lab booking cancelled',
+  'labbook.result.cancelledBody': 'Your collection is cancelled and its slot is no longer active. Open the booking to check payment and refund details.',
   'labbook.result.check': 'Check again',
   'labbook.result.again': 'Book a test',
 } as const;
@@ -210,7 +212,9 @@ export const labbookTe: Record<keyof typeof labbookEn, string> = {
   'labbook.result.pendingTitle': 'మీ బ్యాంక్ కోసం వేచి ఉన్నాం',
   'labbook.result.pendingBody': 'చెల్లింపు నిర్ధారించే వరకు మీ సమయం ఉంచబడుతుంది. మళ్ళీ చెల్లించవద్దు.',
   'labbook.result.failedTitle': 'ఈ బుకింగ్ ఇక చెల్లదు',
-  'labbook.result.failedBody': 'సమయానికి చెల్లించలేదు లేదా రద్దు చేశారు, కాబట్టి దాని సమయం విడుదలైంది. ఏమీ వసూలు కాలేదు.',
+  'labbook.result.failedBody': 'ఈ బుకింగ్ ఇక చెల్లదు. చెల్లింపు మరియు వాపసు వివరాల కోసం మీ బుకింగ్‌లను తెరవండి.',
+  'labbook.result.cancelledTitle': 'ల్యాబ్ బుకింగ్ రద్దయింది',
+  'labbook.result.cancelledBody': 'మీ నమూనా సేకరణ రద్దయింది, ఆ సమయం ఇక చెల్లదు. చెల్లింపు మరియు వాపసు వివరాల కోసం బుకింగ్‌ను తెరవండి.',
   'labbook.result.check': 'మళ్ళీ చూడండి',
   'labbook.result.again': 'పరీక్ష బుక్ చేయండి',
 };
@@ -315,7 +319,9 @@ export const labbookHi: Record<keyof typeof labbookEn, string> = {
   'labbook.result.pendingTitle': 'आपके बैंक का इंतज़ार है',
   'labbook.result.pendingBody': 'भुगतान की पुष्टि होने तक आपका समय रुका रहेगा। दोबारा भुगतान न करें।',
   'labbook.result.failedTitle': 'यह बुकिंग अब मान्य नहीं है',
-  'labbook.result.failedBody': 'समय पर भुगतान नहीं हुआ या बुकिंग रद्द हुई, इसलिए उसका समय छोड़ दिया गया। कुछ नहीं कटा।',
+  'labbook.result.failedBody': 'यह बुकिंग अब सक्रिय नहीं है। भुगतान और रिफ़ंड के विवरण के लिए अपनी बुकिंग खोलें।',
+  'labbook.result.cancelledTitle': 'लैब बुकिंग रद्द हुई',
+  'labbook.result.cancelledBody': 'आपका नमूना संग्रह रद्द हो गया है और उसका समय अब सक्रिय नहीं है। भुगतान और रिफ़ंड के विवरण देखने के लिए बुकिंग खोलें।',
   'labbook.result.check': 'फिर देखें',
   'labbook.result.again': 'टेस्ट बुक करें',
 };

@@ -1,6 +1,8 @@
 """Appointment capacity, state transitions, and notification-preference tests."""
 import time
+from datetime import datetime, timedelta, timezone
 
+import pytest
 from sqlalchemy import select
 from test_workflow_api import (  # noqa: F401  (shared isolated-database fixture)
     harness,
@@ -8,7 +10,50 @@ from test_workflow_api import (  # noqa: F401  (shared isolated-database fixture
     register,
 )
 
+from core import settings_registry as R
 from core import workflow_models as M
+from services import livekit_media
+
+
+@pytest.fixture(autouse=True)
+def _fresh_appointment_settings():
+    R.reset_cache()
+    yield
+    R.reset_cache()
+
+
+@pytest.mark.parametrize("start,end", [
+    ("2099-01-05T10:00:00+05:30", "2099-01-05T10:30:00+05:30"),
+    ("2099-01-05T04:30:00Z", "2099-01-05T05:00:00Z"),
+    ("2099-01-05T10:00:00", "2099-01-05T10:30:00"),
+])
+@pytest.mark.parametrize("grace_minutes", [0, 5, 30, 120])
+def test_confirmed_appointment_returns_server_join_deadline(harness, start, end, grace_minutes):
+    client, factory, codes = harness
+    _, headers = register(client, codes, "deadline@example.test")
+    _seed_catalog(factory)
+    with factory() as db:
+        db.add(M.AvailabilitySlot(id="deadline-slot", provider_id="prov", catalog_item_id="consult",
+                                  slot_start=start, slot_end=end, capacity=1, booked=0, active=True))
+        db.commit()
+    booked = client.post("/api/appointments", json={"slotId": "deadline-slot"}, headers=headers)
+    assert booked.status_code == 201
+    appointment_id = booked.json()["id"]
+    with factory() as db:
+        db.merge(M.SettingOverride(key=livekit_media.JOIN_AFTER_KEY, value=grace_minutes, updated_by="test", updated_at=time.time()))
+        db.get(M.Appointment, appointment_id).status = "CONFIRMED"
+        db.commit()
+    R.reset_cache()
+    listing = client.get("/api/appointments", headers=headers)
+    assert listing.status_code == 200
+    appointment = listing.json()["items"][0]
+    expected = (datetime(2099, 1, 5, 5, 0, tzinfo=timezone.utc) + timedelta(minutes=grace_minutes)).timestamp()
+    assert appointment["joinClosesAt"] == expected
+    # Status, not payment or a client clock, controls whether a join deadline exists.
+    with factory() as db:
+        db.get(M.Appointment, appointment_id).status = "CANCELLED"
+        db.commit()
+    assert client.get("/api/appointments", headers=headers).json()["items"][0]["joinClosesAt"] is None
 
 
 def _seed_catalog(factory):

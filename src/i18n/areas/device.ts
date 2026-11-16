@@ -41,6 +41,8 @@ export const deviceEn = {
   'capture.tooLarge': 'This photo is too large to save. Retake it a little further from the document.',
   'capture.failed': 'The photo wasn’t saved. It is still here — try again.',
   'capture.galleryNote': 'The photo goes to your records, not to your phone’s gallery.',
+  'capture.cleanupFailed': 'A temporary camera photo could not be removed from this phone. Try removing it again.',
+  'capture.cleanupRetry': 'Remove temporary photo',
 
   // Notifications: medicine reminders
   'reminders.title': 'Medicine reminders',
@@ -101,6 +103,8 @@ export const deviceTe: Record<keyof typeof deviceEn, string> = {
   'capture.tooLarge': 'ఈ ఫోటో సేవ్ చేయడానికి చాలా పెద్దది. పత్రానికి కొంచెం దూరం నుండి మళ్ళీ తీయండి.',
   'capture.failed': 'ఫోటో సేవ్ కాలేదు. అది ఇంకా ఇక్కడే ఉంది — మళ్ళీ ప్రయత్నించండి.',
   'capture.galleryNote': 'ఫోటో మీ రికార్డులకు వెళ్తుంది, మీ ఫోన్ గ్యాలరీకి కాదు.',
+  'capture.cleanupFailed': 'ఈ ఫోన్‌లోని తాత్కాలిక కెమెరా ఫోటోను తొలగించలేకపోయాం. మళ్ళీ తొలగించడానికి ప్రయత్నించండి.',
+  'capture.cleanupRetry': 'తాత్కాలిక ఫోటోను తొలగించండి',
 
   'reminders.title': 'మందుల రిమైండర్లు',
   'reminders.intro': 'ఒక సమయం ఎంచుకోండి, ఈ ఫోన్ ప్రతిరోజూ మీకు గుర్తు చేస్తుంది. రిమైండర్లు ఈ ఫోన్‌లోనే ఉంటాయి; Studentkare వాటిని పంపదు.',
@@ -160,6 +164,8 @@ export const deviceHi: Record<keyof typeof deviceEn, string> = {
   'capture.tooLarge': 'यह फ़ोटो सेव करने के लिए बहुत बड़ी है। दस्तावेज़ से थोड़ा दूर से फिर से लें।',
   'capture.failed': 'फ़ोटो सेव नहीं हुई। यह अभी भी यहीं है — फिर से कोशिश करें।',
   'capture.galleryNote': 'फ़ोटो आपके रिकॉर्ड में जाती है, आपके फ़ोन की गैलरी में नहीं।',
+  'capture.cleanupFailed': 'इस फ़ोन से अस्थायी कैमरा फ़ोटो हटाई नहीं जा सकी। इसे फिर से हटाने की कोशिश करें।',
+  'capture.cleanupRetry': 'अस्थायी फ़ोटो हटाएँ',
 
   'reminders.title': 'दवा रिमाइंडर',
   'reminders.intro': 'एक समय चुनें और यह फ़ोन आपको हर दिन याद दिलाएगा। रिमाइंडर इसी फ़ोन पर रहते हैं; Studentkare इन्हें नहीं भेजता।',

@@ -23,7 +23,15 @@ const KIND_LABEL: Record<string, MessageKey> = {
 const STATUS: Record<string, { label: MessageKey; tone: SkTone }> = {
   DRAFT: { label: 'admin.intake.status.DRAFT', tone: 'neutral' },
   QUEUED: { label: 'admin.intake.status.QUEUED', tone: 'neutral' },
+  READING: { label: 'admin.intake.status.READING', tone: 'neutral' },
   FAILED: { label: 'admin.intake.status.FAILED', tone: 'attention' },
+};
+
+const ACTIVITY: Record<string, MessageKey> = {
+  READING: 'admin.intake.time.started',
+  DRAFT: 'admin.intake.time.read',
+  QUEUED: 'admin.intake.time.attempt',
+  FAILED: 'admin.intake.time.attempt',
 };
 
 /**
@@ -43,6 +51,7 @@ export const IntakeView = observer(function IntakeView() {
 
   const rows: DataTableRow[] = items.map(item => {
     const status = STATUS[item.status];
+    const activity = ACTIVITY[item.status];
     return {
       id: item.id,
       cells: [
@@ -50,7 +59,7 @@ export const IntakeView = observer(function IntakeView() {
         { text: KIND_LABEL[item.kind] ? t(KIND_LABEL[item.kind]) : readable(item.kind) },
         { pill: { label: status ? t(status.label) : readable(item.status), tone: status?.tone ?? 'neutral' } },
         { text: item.createdAt ? when(item.createdAt) : '—', weight: 'muted' },
-        { text: item.processedAt ? when(item.processedAt) : '—', weight: 'muted' },
+        { text: item.processedAt === null ? '—' : activity ? t(activity, { time: when(item.processedAt) }) : when(item.processedAt), weight: 'muted' },
       ],
     };
   });

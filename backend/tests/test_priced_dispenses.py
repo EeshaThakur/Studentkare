@@ -479,7 +479,7 @@ def test_a_substitution_voids_an_unpaid_quote_and_is_refused_once_payment_starts
     client, factory, codes = harness
     ctx = verified_dispense(client, factory, codes)
     item = ctx["prescription"]["items"][0]["id"]
-    proposal = {"prescriptionItemId": item, "proposedGeneric": "Azithromycin (generic)", "reason": "Pack out of stock"}
+    proposal = {"prescriptionItemId": item, "proposedGeneric": "Azithromycin", "proposedBrand": "Alternative brand", "reason": "Pack out of stock"}
     first = quoted(client, ctx)
     assert client.post(f"/api/dispenses/{ctx['dispense']['id']}/substitutions", headers=ctx["pharm_headers"],
                        json=proposal).status_code == 201

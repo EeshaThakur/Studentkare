@@ -741,6 +741,9 @@ declare("documents.intake_max_attempts", INT, 3, area="documents", unit="attempt
         description="How many times the worker tries to read one queued document before marking it failed.")
 declare("documents.intake_claim_seconds", INT, 600, area="documents", unit="seconds", minimum=60, maximum=3600,
         description="How long a worker's claim on a queued document holds before another worker may retry it.")
+declare("documents.intake_processing_margin_seconds", INT, 60, area="documents", unit="seconds", minimum=30, maximum=300,
+        description="Time reserved after a queued OCR request for filing, indexing and committing its result. "
+                    "Effective claims last at least the read timeout plus this margin.")
 
 # Per-account and per-sender limits on the costly or abusable endpoints (audit L6).
 # The global per-session limiter (core/rate_limiter.py) is too coarse for these.

@@ -73,7 +73,7 @@ describe('PayStepViewModel', () => {
     expect(vm.payment?.providerOrderId).toBe('mock_order_1');
   });
 
-  it('treats a rejected signature as a failure, never as paid', async () => {
+  it('keeps a rejected signature uncertain until payment status is established', async () => {
     const { vm } = viewModel({
       [`POST ${base}`]: MOCK_START,
       [`POST ${base}/mock-checkout`]: { providerOrderId: 'mock_order_1', providerPaymentId: 'p', signature: 'bad', outcome: 'captured', errorCode: '', testMode: true },
@@ -81,7 +81,7 @@ describe('PayStepViewModel', () => {
     });
     await vm.start();
     await vm.pay();
-    expect(vm.phase).toBe('failed');
+    expect(vm.phase).toBe('pending');
     expect(vm.error).toBe('pay.failed.verify');
   });
 
@@ -120,6 +120,59 @@ describe('PayStepViewModel', () => {
     expect(vm.phase).toBe('pending');
     await vm.checkStatus();
     expect(vm.phase).toBe('paid');
+  });
+
+  it('keeps repeated unreadable status checks uncertain and guards every checkout entry', async () => {
+    const { vm, request } = viewModel({
+      [`POST ${base}`]: MOCK_START,
+      [`POST ${base}/mock-checkout`]: { providerOrderId: 'mock_order_1', providerPaymentId: 'attempt-1', signature: 's', outcome: 'captured', errorCode: '', testMode: true },
+      [`POST ${base}/verify`]: new TypeError('Synthetic lost acknowledgement'),
+      [`GET ${base}`]: new TypeError('Synthetic status unavailable'),
+    });
+    await vm.start(); await vm.pay();
+    for (let check = 0; check < 3; check += 1) {
+      await vm.checkStatus();
+      expect(vm.phase).toBe('pending');
+      expect(vm.error).toBe('pay.error.status');
+      vm.tryAgain(); await vm.checkStatus(); await vm.pay();
+    }
+    await vm.start();
+    expect(vm.phase).toBe('pending');
+    expect(request.mock.calls.filter(([path, init]) => path === `${base}/mock-checkout` && init?.method === 'POST')).toHaveLength(1);
+    expect(request.mock.calls.filter(([path, init]) => path === base && init?.method === 'POST')).toHaveLength(1);
+  });
+
+  it.each([false, true])('requires a decline for the uncertain attempt itself (matching=%s)', async matching => {
+    const { vm } = viewModel({
+      [`POST ${base}`]: MOCK_START,
+      [`POST ${base}/mock-checkout`]: { providerOrderId: 'mock_order_1', providerPaymentId: 'attempt-new', signature: 's', outcome: 'captured', errorCode: '', testMode: true },
+      [`POST ${base}/verify`]: new TypeError('Synthetic lost acknowledgement'),
+      [`GET ${base}`]: { ...statusOf('UNPAID'), payments: [{ status: 'FAILED', providerRef: matching ? 'attempt-new' : 'attempt-old', amountPaise: 45000, refundedPaise: 0, failureCode: 'declined', settledAt: null }] },
+    });
+    await vm.start(); await vm.pay(); await vm.checkStatus();
+    expect(vm.phase).toBe(matching ? 'failed' : 'pending');
+    vm.tryAgain();
+    expect(vm.phase).toBe(matching ? 'ready' : 'pending');
+  });
+
+  it.each(['PAID', 'CANCELLED', 'EXPIRED'])('resolves uncertainty only from authoritative %s status', async status => {
+    const { vm } = viewModel({
+      [`POST ${base}`]: MOCK_START,
+      [`POST ${base}/mock-checkout`]: { providerOrderId: 'mock_order_1', providerPaymentId: 'attempt-new', signature: 's', outcome: 'captured', errorCode: '', testMode: true },
+      [`POST ${base}/verify`]: new TypeError('Synthetic lost acknowledgement'),
+      [`GET ${base}`]: statusOf(status),
+    });
+    await vm.start(); await vm.pay(); await vm.checkStatus();
+    expect(vm.phase).toBe(status === 'PAID' ? 'paid' : 'closed');
+  });
+
+  it('retains late-capture guidance when a cancelled order has recorded money', async () => {
+    const { vm } = viewModel({
+      [`POST ${base}`]: new ApiError('Synthetic cancelled order', 409),
+      [`GET ${base}`]: { ...statusOf('CANCELLED'), payments: [{ status: 'CAPTURED', providerRef: 'late-payment', amountPaise: 45000, refundedPaise: 0, failureCode: null, settledAt: 1 }] },
+    });
+    await vm.start();
+    expect(vm.phase).toBe('late');
   });
 
   it('reports a late capture, an expired order and a server failure honestly', async () => {

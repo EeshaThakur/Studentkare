@@ -154,7 +154,7 @@ export const PayStepView = observer(function PayStepView({ viewModel: vm, onBack
           sub: vm.error ? t(vm.error) : t('pay.failed.declined'),
           parties: [to],
           more: more([{ k: t('pay.result.ifMoneyLeft'), v: t('pay.result.ifMoneyLeftValue') }]),
-          // Same provider order, so a retry cannot charge twice.
+          // A deliberate retry is offered only after a definitive decline.
           primary: { label: t('pay.result.retry', { amount }), onPress: () => { vm.tryAgain(); void vm.pay(); }, testID: 'pay-retry' },
           secondary: { label: t('pay.result.another'), onPress: vm.tryAgain, testID: 'pay-another' },
         };
@@ -162,10 +162,10 @@ export const PayStepView = observer(function PayStepView({ viewModel: vm, onBack
       case 'pending':
         card = {
           testID: 'pay-pending', moment: { kind: 'pending' }, title: t('pay.pending.title'),
-          sub: vm.notice ? `${t('pay.pending.body')} ${t(vm.notice)}` : t('pay.pending.body'),
+          sub: vm.error ? t(vm.error) : vm.notice ? `${t('pay.pending.body')} ${t(vm.notice)}` : t('pay.pending.body'),
           parties: [to],
           primary: orders,
-          secondary: { label: t('pay.pending.check'), onPress: () => void vm.checkStatus(), testID: 'pay-check' },
+          secondary: { label: t('pay.pending.check'), onPress: () => void vm.checkStatus(), disabled: vm.checkingStatus, testID: 'pay-check' },
         };
         break;
       case 'late':

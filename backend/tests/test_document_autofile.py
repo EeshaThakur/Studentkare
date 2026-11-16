@@ -11,7 +11,13 @@ from test_workflow_api import harness, login, register  # noqa: F401 - harness i
 from core import workflow_models as M
 from core.settings_registry import setting
 from services import document_classifier as classifier
-from services import document_filing, document_intake, document_ocr, workflow_api
+from services import (
+    document_filing,
+    document_intake,
+    document_ocr,
+    integration_config,
+    workflow_api,
+)
 from services.integration_config import INTEGRATIONS_DB
 
 PDF = "application/pdf"
@@ -110,6 +116,7 @@ def test_every_rule_points_at_a_declared_kind():
 # --- the reader --------------------------------------------------------------------
 
 def _reader_on(monkeypatch, key="sk-only-key"):
+    monkeypatch.setattr(integration_config, "_persisted_document_ocr_enabled", lambda: True)
     monkeypatch.setenv("DOCUMENT_OCR_ENABLED", "true")
     monkeypatch.setenv("DOCUMENT_OCR_URL", "http://ocr.test/ocr")
     monkeypatch.setenv("DOCUMENT_OCR_KEY", key)
@@ -140,6 +147,8 @@ def test_an_admin_form_can_switch_the_reader_off_but_never_on_or_elsewhere(monke
     monkeypatch.delenv("DOCUMENT_OCR_ENABLED", raising=False)
     monkeypatch.setenv("DOCUMENT_OCR_URL", "http://ocr.test/ocr")
     monkeypatch.setenv("DOCUMENT_OCR_KEY", "k")
+    monkeypatch.setattr(integration_config, "_persisted_document_ocr_enabled",
+                        lambda: INTEGRATIONS_DB["document_ocr"].get("enabled") is True)
     # A row saved through Admin > Integrations (or left from the Tesseract reader).
     monkeypatch.setitem(INTEGRATIONS_DB, "document_ocr", {"enabled": True, "engine": "tesseract", "binary": "x",
                                                           "url": "https://elsewhere.example/ocr",

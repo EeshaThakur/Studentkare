@@ -17,12 +17,13 @@ import { HealthVaultView } from './HealthVaultView';
 import type { VaultTab } from './HealthVaultView';
 import type { LabOrder } from './PrescriptionsTab';
 import { recordsArt } from './recordsArt';
+import type { RecordsExport } from '@/data/repositories/RecordsExportRepository';
 
 const TABS: readonly VaultTab[] = ['documents', 'prescriptions', 'who', 'family'];
 const tabOf = (value: string | null): VaultTab => (TABS.includes(value as VaultTab) ? (value as VaultTab) : 'documents');
 
 /** Saves the export as a file on this device. Nothing is kept anywhere else. */
-function saveExport(data: unknown): void {
+function saveExport(data: RecordsExport): void {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

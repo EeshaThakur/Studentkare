@@ -12,6 +12,8 @@ module is the only place that talks to it, and it is honest about what it is:
   photos of a page are routinely sideways;
 * a document is sent only when the caller says the student has consented to their
   documents being analysed (``allow_service``); without it, nothing leaves this process;
+* the persisted admin off switch is read afresh for every request, including rotations.
+  An unreadable control denies the request; startup configuration is not used as a cache;
 * the file's own name is never sent (the service gets ``document.<ext>``), and neither
   the bytes nor the text are written to disk or logged here. Every attempt is reported
   back as an ``Attempt`` carrying an engine, a duration and an error *code* — never the
@@ -189,8 +191,12 @@ def docx_text(content: bytes) -> tuple[str, Attempt]:
 
 
 def _call_service(content: bytes, mime: str, timeout: float, rotation: int = 0) -> tuple[str, Attempt]:
-    """One request to the OCR service. Never raises; a failure is an Attempt with a code."""
+    """Refresh controls before each transport, including a rotated retry."""
     cfg = _config()
+    if not cfg.get("enabled"):
+        raise ReaderUnavailable(NOT_CONFIGURED)
+    if not cfg.get("url") or not cfg.get("api_key"):
+        raise ReaderUnavailable(UNAVAILABLE)
     started = time.monotonic()
 
     def failed(code: str) -> tuple[str, Attempt]:

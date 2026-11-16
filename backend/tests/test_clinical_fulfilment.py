@@ -11,6 +11,7 @@ import pytest
 from test_workflow_api import harness, login, register  # noqa: F401 — pytest fixtures
 
 from core import workflow_models as M
+from core.medicine_composition import composition_key, salt_key
 from services import clinical_fulfilment as F
 
 # The medicine master the prescribing tests read schedules from (audit M1: the
@@ -23,13 +24,21 @@ SCHEDULE_MEDICINE_IDS = {"OTC": "med-otc", "H": "med-h", "H1": "med-h1", "X": "m
 def seed_medicine_master(factory):
     rows = [(f"med-{name.lower()}", name, schedule) for name, schedule in TEST_MASTER.items()]
     rows += [(medicine_id, f"Test {schedule} medicine", schedule) for schedule, medicine_id in SCHEDULE_MEDICINE_IDS.items()]
+    rows += [("med-alternative-brand", "Alternative brand", "H1")]
     with factory() as db:
         for medicine_id, name, schedule in rows:
             if db.get(M.Medicine, medicine_id) is None:
-                db.add(M.Medicine(id=medicine_id, name=name, composition_key=name.lower(), dosage_form="TABLET",
+                salt = "Azithromycin" if name == "Alternative brand" else name
+                strength = 650 if salt == "Paracetamol" else 500
+                db.add(M.Medicine(id=medicine_id, name=name,
+                                  composition_key=composition_key([(salt, strength, "mg")]), dosage_form="TABLET",
                                   pack="10 tablets", manufacturer="Test Pharma", schedule=schedule,
                                   requires_prescription=schedule != "OTC", active=True, source="ADMIN",
                                   created_at=time.time(), updated_at=time.time()))
+                db.flush()
+                db.add(M.MedicineIngredient(id=f"ingredient-{medicine_id}", medicine_id=medicine_id,
+                                            salt=salt, salt_key=salt_key(salt), strength_value=strength,
+                                            strength_unit="mg", position=0))
         db.commit()
 
 
@@ -466,7 +475,7 @@ def issue_and_send(client, factory, codes, patient_identifier="disp@example.test
     put_in_care(factory, "doc", patient["id"])
     prescription = client.post("/api/prescriptions", json={
         "patientId": patient["id"],
-        "items": [{"genericName": "Azithromycin", "dose": "500mg", "quantity": 3,
+        "items": [{"genericName": f"Test {schedule} medicine", "dose": "500mg", "quantity": 3,
                    "medicineId": SCHEDULE_MEDICINE_IDS[schedule]}],
     }, headers=doc_headers).json()
     patient_headers = login(client, codes, patient_identifier)
@@ -857,6 +866,28 @@ def test_a_self_booked_test_waits_for_a_super_admin_to_assign_a_doctor(harness):
                        headers=doc).status_code == 200
 
 
+def test_repeated_critical_acknowledgement_preserves_first_provenance_through_release(harness):
+    client, factory, codes = harness
+    order, patient, _lab = _filed_for_review(client, factory, codes, critical_note="Synthetic critical result")
+    make_staff(factory, "carer", "NMC_DOCTOR", "carer@example.test")
+    put_in_care(factory, "carer", patient["id"])
+    doctor = login(client, codes, "carer@example.test")
+    endpoint = f"/api/lab-orders/{order['id']}/acknowledge-critical"
+    first = client.post(endpoint, json={"note": "Synthetic first review"}, headers=doctor)
+    assert first.status_code == 200, first.text
+    with factory() as db:
+        row = db.get(M.LabOrder, order["id"])
+        original = (row.critical_acknowledged_at, row.critical_acknowledged_by, row.critical_note)
+    assert client.post(endpoint, json={"note": "Repeated request"}, headers=doctor).status_code == 200
+    assert client.post(f"/api/work/lab-reviews/{order['id']}/release",
+                       json={"note": "Synthetic release review"}, headers=doctor).status_code == 200
+    with factory() as db:
+        row = db.get(M.LabOrder, order["id"])
+        assert (row.critical_acknowledged_at, row.critical_acknowledged_by, row.critical_note) == original
+        assert db.query(M.WorkflowAudit).filter(M.WorkflowAudit.action == "LAB_CRITICAL_ACKNOWLEDGED",
+                                                 M.WorkflowAudit.resource_id == order["id"]).count() == 1
+
+
 @pytest.mark.parametrize("current,target,allowed", [
     ("RX_ISSUED", "RX_VERIFIED", True),
     ("RX_ISSUED", "DELIVERED", False),
@@ -904,7 +935,7 @@ def test_rx_review_queue_is_the_pharmacys_own_unreviewed_dispenses(harness):
     assert queue["total"] == 1
     review = queue["reviews"][0]
     assert review["dispenseId"] == dispense["id"]
-    assert review["items"][0]["genericName"] == "Azithromycin"
+    assert review["items"][0]["genericName"] == "Test H1 medicine"
     assert review["items"][0]["scheduleClass"] == "H1"
     assert review["expired"] is False
 

@@ -6,6 +6,7 @@ import { ApiError } from '@/data/services/http';
 import { PaymentRepository } from '../../data/PaymentRepository';
 import { PayStepViewModel } from '../../viewmodel/PayStepViewModel';
 import { PayStepView } from '../PayStepView';
+import { LanguageProvider, translate, type Lang } from '@/i18n';
 
 type Requester = typeof import('@/data/services/http').apiRequest;
 
@@ -19,7 +20,7 @@ const MOCK_START = {
 const RZP_START = { ...MOCK_START, provider: 'razorpay', testMode: false, providerOrderId: 'order_RZP1', checkout: { keyId: 'rzp_test_key' } };
 const PAID = { outcome: 'PAID', paymentStatus: 'PAID', provider: 'mock', testMode: true, amountPaise: 45000, paymentDueAt: null, payments: [] };
 
-function renderWith(routes: Record<string, unknown>) {
+function renderWith(routes: Record<string, unknown>, lang: Lang = 'en') {
   const request = vi.fn(async (path: string, init?: RequestInit) => {
     const answer = routes[`${init?.method ?? 'GET'} ${path}`];
     if (answer instanceof Error) throw answer;
@@ -27,7 +28,7 @@ function renderWith(routes: Record<string, unknown>) {
   }) as unknown as Requester;
   const vm = new PayStepViewModel(ORDER, 45000, new PaymentRepository(request));
   const handlers = { onBack: vi.fn(), onTrack: vi.fn(), onOrders: vi.fn() };
-  render(<PayStepView viewModel={vm} {...handlers} />);
+  render(<LanguageProvider initial={lang}><PayStepView viewModel={vm} {...handlers} /></LanguageProvider>);
   return { vm, ...handlers };
 }
 
