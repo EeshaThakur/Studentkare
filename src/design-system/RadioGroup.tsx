@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { color, focusRing, font, fontWeight, radius, size, space } from './theme';
+import { useRadioKeyboard } from './controlKeyboard';
 
 interface RadioOption<T extends string> {
   value: T;
@@ -18,6 +19,7 @@ export interface RadioGroupProps<T extends string> {
 
 /** Radio (DESIGN.md §4: off, on, disabled, focus). Each option is a full-width 50 px row. */
 export function RadioGroup<T extends string>({ label, options, value, onChange, disabled = false }: RadioGroupProps<T>) {
+  const keyboard = useRadioKeyboard(options.map(option => option.value), value, onChange, disabled);
   return (
     <View role="radiogroup" accessibilityLabel={label} style={styles.group}>
       {options.map((option) => {
@@ -32,6 +34,7 @@ export function RadioGroup<T extends string>({ label, options, value, onChange, 
             accessibilityState={{ checked: on, disabled }}
             disabled={disabled}
             onPress={() => { if (!disabled) onChange(option.value); }}
+            {...keyboard(option.value)}
             style={({ focused }: { pressed: boolean; focused?: boolean }) => [
               styles.option,
               on ? styles.optionOn : null,

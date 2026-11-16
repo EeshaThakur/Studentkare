@@ -6,7 +6,9 @@ import { pickReturnPhoto } from '@/features/requests/views/pickReturnPhoto.web';
 
 // keep-sorted start
 const CareDirectoryRoute = lazy(() => import('@/features/careDirectory/views/CareDirectoryRoute').then((m) => ({ default: m.CareDirectoryRoute })));
+const ConsentInboxBoard = lazy(() => import('@/features/vault/views/ConsentInboxBoard').then((m) => ({ default: m.ConsentInboxBoard })));
 const DigitalIdPage = lazy(() => import('@/features/digital_id/views/DigitalIdPage').then((m) => ({ default: m.DigitalIdPage })));
+const FamilyCircleBoard = lazy(() => import('@/features/vault/views/FamilyCircleBoard').then((m) => ({ default: m.FamilyCircleBoard })));
 const HealthVaultRoute = lazy(() => import('@/features/vault/views/HealthVaultRoute').then((m) => ({ default: m.HealthVaultRoute })));
 const IdentityVerifyView = lazy(() => import('@/features/auth/views/IdentityVerifyView').then((m) => ({ default: m.IdentityVerifyView })));
 const M2AskAyushRoute = lazy(() => import('@/features/chat/views/M2AskAyushRoute').then((m) => ({ default: m.M2AskAyushRoute })));
@@ -84,6 +86,8 @@ export function studentPhoneBoard(route: RoutePath): PhoneBoard | null {
     case 'verify': return { node: <IdentityVerifyView />, title: 'verify.title', ownBack: true };
     // Tier 1 records boards (parity plan 2026-10-24 §3, §6–8, §12, §22): one view at both widths, each drawing its own header.
     case 'records': return { node: <HealthVaultRoute />, title: 'swt.vault.title', ownBack: true };
+    case 'consent': return { node: <ConsentInboxBoard links={{ back: () => navigate('records'), records: () => navigate('records') }} />, title: 'sf.consent.header', ownBack: true };
+    case 'care-circle': return { node: <FamilyCircleBoard links={{ back: () => navigate('records'), emergencyCard: () => navigate('emergency-card'), consent: () => navigate('consent') }} />, title: 'sf.fam.header', ownBack: true };
     case 'report-insights': return { node: <ReportInsightsRoute />, title: 'swt.insights.title', ownBack: true };
     case 'visit-summaries': return { node: <VisitSummaryRoute links={{ openPrescriptions: () => navigate('prescriptions'), openAppointments: () => navigate('appointments'), back: () => navigate('records') }} />, title: 'care.visit.listTitle', ownBack: true };
     case 'digital-id': return { node: <DigitalIdPage />, title: 'pb.id.title', ownBack: true };

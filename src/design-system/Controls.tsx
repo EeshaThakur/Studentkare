@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { color, focusRing, font, fontWeight, radius, size, space } from './theme';
+import { spaceSelection } from './controlKeyboard';
 
 export interface CheckboxProps {
   label: string;
@@ -26,7 +27,8 @@ export function Checkbox({ label, detail, checked, onChange, disabled = false, t
       accessibilityLabel={label}
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
-      onPress={() => onChange(!checked)}
+      onPress={() => { if (!disabled) onChange(!checked); }}
+      {...spaceSelection(() => onChange(!checked), disabled)}
       style={({ focused }: { pressed: boolean; focused?: boolean }) => [styles.row, focused ? focusRing : null, disabled ? styles.disabled : null]}
     >
       <View

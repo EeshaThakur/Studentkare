@@ -11,6 +11,8 @@ import { copyText } from '@/data/services/clipboard';
 import { color, focusRing, font, fontWeight, radius, size, space } from '@/design-system/theme';
 import { money } from '@/data/types/workflowTypes';
 import type { PayMethod, PayStepViewModel, TestCard } from '../viewmodel/PayStepViewModel';
+import { useRadioKeyboard } from '@/design-system/controlKeyboard';
+import type { RadioKeyboardProps } from '@/design-system/controlKeyboard';
 
 const METHODS: { value: PayMethod; icon: SkIconName; label: MessageKey; meta: MessageKey }[] = [
   { value: 'upi', icon: 'diamond', label: 'pay.method.upi', meta: 'pay.method.upiMeta' },
@@ -30,8 +32,9 @@ const TEST_CARDS: { value: TestCard; label: MessageKey; number: string }[] = [
   { value: 'declined', label: 'pay.test.declined', number: '4000 0000 0000 0002' },
 ];
 
-function OptionRow({ icon, label, meta, selected, disabled = false, onPress, testID }: {
+function OptionRow({ icon, label, meta, selected, disabled = false, onPress, testID, keyboard }: {
   icon?: SkIconName; label: string; meta: string; selected: boolean; disabled?: boolean; onPress?: () => void; testID?: string;
+  keyboard?: RadioKeyboardProps;
 }) {
   return (
     <Pressable
@@ -44,6 +47,7 @@ function OptionRow({ icon, label, meta, selected, disabled = false, onPress, tes
       disabled={disabled}
       onPress={onPress}
       testID={testID}
+      {...keyboard}
       style={({ focused }: { pressed: boolean; focused?: boolean }) => [
         styles.option, selected ? styles.optionOn : null, disabled ? styles.optionOff : null, focused ? focusRing : null,
       ]}
@@ -109,6 +113,8 @@ export const PayStepView = observer(function PayStepView({ viewModel: vm, onBack
 }) {
   const t = useT();
   const [toast, setToast] = useState<MessageKey | ''>('');
+  const methodKeyboard = useRadioKeyboard(METHODS.map(method => method.value), vm.method, vm.setMethod, vm.busy);
+  const testKeyboard = useRadioKeyboard(TEST_CARDS.map(card => card.value), vm.testCard, vm.setTestCard, vm.busy);
   const amount = money(vm.payment?.amountPaise ?? vm.amountPaise);
   const ref = vm.reference;
 
@@ -221,7 +227,7 @@ export const PayStepView = observer(function PayStepView({ viewModel: vm, onBack
                   {TEST_CARDS.map(card => (
                     <OptionRow key={card.value} label={t(card.label)} meta={t('pay.test.cardMeta', { number: card.number })}
                       selected={vm.testCard === card.value} disabled={vm.busy} onPress={() => vm.setTestCard(card.value)}
-                      testID={`pay-test-${card.value}`} />
+                      testID={`pay-test-${card.value}`} keyboard={testKeyboard(card.value)} />
                   ))}
                 </View>
               </>
@@ -231,7 +237,7 @@ export const PayStepView = observer(function PayStepView({ viewModel: vm, onBack
                 <View role="radiogroup" accessibilityLabel={t('pay.payWith')} style={styles.group}>
                   {METHODS.map(m => (
                     <OptionRow key={m.value} icon={m.icon} label={t(m.label)} meta={t(m.meta)} selected={vm.method === m.value}
-                      disabled={vm.busy} onPress={() => vm.setMethod(m.value)} testID={`pay-method-${m.value}`} />
+                      disabled={vm.busy} onPress={() => vm.setMethod(m.value)} testID={`pay-method-${m.value}`} keyboard={methodKeyboard(m.value)} />
                   ))}
                   {NOT_YET.map(m => (
                     <OptionRow key={m.label} icon={m.icon} label={t(m.label)} meta={t('pay.method.notYet')} selected={false} disabled />
