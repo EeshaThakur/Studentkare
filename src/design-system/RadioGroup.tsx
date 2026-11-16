@@ -13,10 +13,11 @@ export interface RadioGroupProps<T extends string> {
   options: ReadonlyArray<RadioOption<T>>;
   value: T | null;
   onChange: (value: T) => void;
+  disabled?: boolean;
 }
 
 /** Radio (DESIGN.md §4: off, on, disabled, focus). Each option is a full-width 50 px row. */
-export function RadioGroup<T extends string>({ label, options, value, onChange }: RadioGroupProps<T>) {
+export function RadioGroup<T extends string>({ label, options, value, onChange, disabled = false }: RadioGroupProps<T>) {
   return (
     <View role="radiogroup" accessibilityLabel={label} style={styles.group}>
       {options.map((option) => {
@@ -28,16 +29,18 @@ export function RadioGroup<T extends string>({ label, options, value, onChange }
             aria-checked={on}
             accessibilityRole="radio"
             accessibilityLabel={option.label}
-            accessibilityState={{ checked: on }}
-            onPress={() => onChange(option.value)}
+            accessibilityState={{ checked: on, disabled }}
+            disabled={disabled}
+            onPress={() => { if (!disabled) onChange(option.value); }}
             style={({ focused }: { pressed: boolean; focused?: boolean }) => [
               styles.option,
               on ? styles.optionOn : null,
+              disabled ? styles.optionDisabled : null,
               focused ? focusRing : null,
             ]}
           >
             <View style={[styles.dot, on ? styles.dotOn : null]} />
-            <Text style={styles.label}>{option.label}</Text>
+            <Text style={[styles.label, disabled ? styles.labelDisabled : null]}>{option.label}</Text>
           </Pressable>
         );
       })}
@@ -59,6 +62,8 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface,
   },
   optionOn: { borderColor: color.action, backgroundColor: color.surface3 },
+  optionDisabled: { backgroundColor: color.surface2 },
+  labelDisabled: { color: color.text2 },
   dot: { width: 20, height: 20, borderRadius: radius.full, borderWidth: 2, borderColor: color.ruleStrong },
   dotOn: { borderWidth: 6, borderColor: color.action },
   label: { flex: 1, fontFamily: font.family.sans, fontSize: font.size.body, fontWeight: fontWeight(font.weight.strong), color: color.text },
