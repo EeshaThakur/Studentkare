@@ -474,10 +474,29 @@ kubectl rollout restart deployment/grafana -n studentkare
 ## Security Hardening
 
 ### Network Policies
-- Enabled by default in Helm chart
-- Backend only accessible from frontend namespace
-- Monitoring namespace can scrape metrics
-- No external egress except DNS
+- `networkPolicy.enabled` controls every policy. When enabled, the namespace
+  denies ingress and egress by default; DNS has a separate port-53 rule.
+- The frontend reaches the backend on its service port. Backend ingress admits
+  the same-namespace frontend and Prometheus, plus the configured ingress and
+  monitoring namespaces. Other pods cannot reach the API merely by sharing a namespace.
+- Runtime pods can reach the in-cluster scanner and telemetry collector. Monitoring
+  pods have explicit service ports; frontend egress does not inherit provider access.
+- Before rollout, the deployment owner must supply `networkPolicy.runtimeEgress`
+  for the database, private OCR, mail, payment/Wallet and other enabled providers,
+  `networkPolicy.monitoringEgress` for alert delivery, external probes and Kubernetes
+  API discovery, and `networkPolicy.maintenanceEgress` for virus-signature updates
+  and database/object-store backup connections. Each
+  entry requires explicit `to` destinations and `ports`; the empty defaults deny
+  those connections. Use reviewed IP/CIDR blocks, pod/namespace selectors, or an
+  approved egress proxy. Native Kubernetes policies do not resolve hostname allowlists.
+- Validate actual frontend `/api`, database, OCR, DNS, monitoring and provider paths
+  in a policy-enforcing cluster; test an unrelated pod and an unlisted destination
+  are denied. A rendered chart does not establish CNI enforcement. Node-local DNS,
+  ingress namespace labels and provider address changes need host-specific review.
+- The API and workers keep a read-only root and use a bounded memory-backed `/tmp`
+  (`backend.tempStorage.sizeLimit`). APNs TLS setup removes its private temporary
+  directory; local storage/TLS errors retain queued Wallet updates without reporting
+  that an already-committed profile/privacy action failed.
 
 ### Pod Security Standards
 ```yaml

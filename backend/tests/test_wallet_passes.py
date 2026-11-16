@@ -12,6 +12,7 @@
 """
 import base64
 import datetime
+import errno
 import hashlib
 import io
 import json
@@ -36,6 +37,7 @@ from services import campus_departure, consent_ledger, wallet_apple, wallet_goog
 ALLERGY = "Penicillin-wallet-test"
 CONDITION = "Asthma-wallet-test"
 PASS_TYPE = "pass.test.studentkare.emergency"
+REAL_APNS_PUSH = wallet_apple.push
 
 
 # --- test credentials, made here ----------------------------------------------------------------
@@ -274,6 +276,29 @@ def test_failed_push_stays_queued_and_the_job_retries(harness, wallets):
     assert result["summary"]["sent"] == 1
     assert _passes(factory, user["id"])[0].push_pending is False
     assert wallets["google"][-1]["header"]["defaultValue"]["value"] == "Test Member Two"
+
+
+@pytest.mark.parametrize("error_number", [errno.EROFS, errno.ENOSPC])
+def test_apns_temp_failure_preserves_committed_profile_and_queued_update(harness, wallets, monkeypatch, error_number):
+    client, factory, codes = harness
+    user, headers = _student(client, codes, factory)
+    _add_apple(client, headers)
+    row = _passes(factory, user["id"])[0]
+    auth = {"Authorization": f"ApplePass {wallet_apple.auth_token(wallet_apple.config(), row.serial)}"}
+    assert client.post(f"/api/wallet/apple/v1/devices/d1/registrations/{PASS_TYPE}/{row.serial}",
+                       json={"pushToken": "synthetic-token"}, headers=auth).status_code == 201
+    # Use the real APNs/TLS path rather than the fixture's provider stub.
+    def unavailable_temp(*args, **kwargs):
+        raise OSError(error_number, "synthetic private temp-storage error")
+
+    monkeypatch.setattr(wallet_apple, "push", REAL_APNS_PUSH)
+    monkeypatch.setattr(wallet_apple.tempfile, "TemporaryDirectory", unavailable_temp)
+    with pytest.raises(wallet_apple.AppleWalletError, match="^APNS_TLS_UNAVAILABLE$"):
+        wallet_apple.make_client(wallet_apple.config())
+    assert client.patch("/api/profile", headers=headers, json={"bloodGroup": "A-"}).status_code == 200
+    assert client.get("/api/profile").json()["bloodGroup"] == "A-"
+    after = _passes(factory, user["id"])[0]
+    assert after.push_pending is True and after.push_attempts == 1
 
 
 def test_push_gives_up_with_an_ops_alert(harness, wallets, monkeypatch):

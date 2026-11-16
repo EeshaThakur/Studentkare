@@ -85,6 +85,9 @@ spec:
               drop:
                 - ALL
             readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
         - name: pgbouncer
           image: "{{ .Values.backend.pgbouncer.image.repository }}:{{ .Values.backend.pgbouncer.image.tag }}"
           imagePullPolicy: {{ .Values.backend.pgbouncer.image.pullPolicy }}
@@ -110,6 +113,11 @@ spec:
             capabilities:
               drop:
                 - ALL
+      volumes:
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ .Values.backend.tempStorage.sizeLimit }}
       imagePullSecrets:
         {{- range .Values.global.imagePullSecrets }}
         - name: {{ .name }}
