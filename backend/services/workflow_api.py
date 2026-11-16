@@ -2953,7 +2953,9 @@ class NotificationPrefInput(StrictModel):
 
 @router.put("/notifications/preferences")
 def set_notification_preferences(body: NotificationPrefInput, user=Depends(authenticated_user), db: Session = Depends(workflow_db)):
-    prefs = db.get(M.NotificationPreference, user["id"])
+    if not consent_ledger.lock_history_account(db, user["id"]):
+        raise HTTPException(404, "Account not found.")
+    prefs = db.get(M.NotificationPreference, user["id"], populate_existing=True)
     if not prefs:
         prefs = M.NotificationPreference(account_id=user["id"])
         db.add(prefs)
@@ -2964,7 +2966,6 @@ def set_notification_preferences(body: NotificationPrefInput, user=Depends(authe
     prefs.push_enabled = body.pushEnabled
     prefs.reminders_enabled = body.remindersEnabled
     prefs.pickup_location_enabled = body.pickupLocationEnabled
-    prefs.ayush_history_enabled = body.ayushHistoryEnabled
     if body.timezone is not None:
         prefs.timezone = body.timezone[:40]
     elif prefs.timezone is None:
@@ -2989,9 +2990,7 @@ def set_notification_preferences(body: NotificationPrefInput, user=Depends(authe
         prefs.marketing_opt_in = body.marketingOptIn
         prefs.marketing_opt_in_at = time.time()
         audit(db, user, "MARKETING_PUSH_OPT_IN" if body.marketingOptIn else "MARKETING_PUSH_OPT_OUT", user["id"])
-    if not body.ayushHistoryEnabled:
-        # History off means the words are not kept — including those already kept.
-        consent_ledger.clear_ayush_words(db, user["id"])
+    consent_ledger.OPTIONAL_PURPOSES["AYUSH_HISTORY"].write(db, user["id"], body.ayushHistoryEnabled)
     now_on = {"PICKUP_LOCATION": body.pickupLocationEnabled, "AYUSH_HISTORY": body.ayushHistoryEnabled}
     for purpose, on in now_on.items():
         if on != was[purpose]:
