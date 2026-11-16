@@ -24,7 +24,7 @@ export const SHOP_KINDS: readonly ShopKind[] = ['all', 'product', 'lab', 'consul
 export const asShopKind = (value: string | null): ShopKind => (SHOP_KINDS as readonly string[]).includes(value ?? '') ? value as ShopKind : 'all';
 
 /** Categories the catalogue uses, aligned with store concerns and translations. */
-const CATEGORIES = [
+export const CATEGORIES = [
   'fever',
   'cold',
   'stomach',
@@ -52,6 +52,13 @@ export const QUERY_CATEGORY_MAP: Record<string, string> = {
   stomach: 'stomach',
   diabetes: 'diabetes',
   eye: 'eye',
+  sexual: 'sexual',
+  sports: 'sports',
+};
+
+export const CATEGORY_QUERY_MAP: Record<string, string> = {
+  fever: 'fever',
+  cold: 'cough',
   sexual: 'sexual',
   sports: 'sports',
 };
