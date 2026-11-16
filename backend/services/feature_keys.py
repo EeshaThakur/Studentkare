@@ -13,10 +13,11 @@ acknowledges it. It names keys, never their values.
 from __future__ import annotations
 
 import logging
-import os
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from core.app_env import is_production
 
 logger = logging.getLogger(__name__)
 
@@ -77,10 +78,6 @@ def disabled_features() -> dict[str, str]:
     return out
 
 
-def _is_production() -> bool:
-    return os.getenv("APP_ENV", "").strip().lower() == "production"
-
-
 def report_disabled_features(db: Session) -> dict[str, str]:
     """Log every disabled feature; in production, raise one open CRITICAL alert."""
     from core import workflow_models as M
@@ -89,7 +86,7 @@ def report_disabled_features(db: Session) -> dict[str, str]:
     disabled = disabled_features()
     for name, reason in disabled.items():
         logger.error("[FEATURES] %s disabled: %s", name, reason)
-    if not disabled or not _is_production():
+    if not disabled or not is_production():
         return disabled
     open_alert = db.scalar(select(M.OpsEvent.id).where(M.OpsEvent.kind == FEATURE_KEYS_ALERT_KIND,
                                                        M.OpsEvent.acknowledged_at == 0).limit(1))
