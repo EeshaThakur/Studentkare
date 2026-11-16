@@ -8,7 +8,7 @@ import type { RoutePath } from '@/lib/utils/workflowRouting';
 import '../design-system.css';
 import './student-shell.css';
 
-export interface StudentShellIdentity {
+interface StudentShellIdentity {
   fullName: string;
   /** The campus on the account; omitted when the account has none. */
   campus?: string;

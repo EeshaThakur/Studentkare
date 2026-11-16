@@ -145,9 +145,9 @@ export function useOnline(): boolean {
  * - offline: names what still works.
  * - loading: the skeleton, in the same frame, while the shape is known.
  */
-export type StateKind = 'success' | 'failure' | 'empty' | 'offline';
+type StateKind = 'success' | 'failure' | 'empty' | 'offline';
 
-export interface StateAction {
+interface StateAction {
   label: string;
   onPress: () => void;
   busy?: boolean;

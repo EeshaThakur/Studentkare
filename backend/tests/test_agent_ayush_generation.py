@@ -9,6 +9,7 @@ import pytest
 from test_agent_ayush import seed_knowledge
 from test_workflow_api import harness, login, register  # noqa: F401 — pytest fixtures
 
+from core import settings_registry as R
 from core import workflow_models as M
 from services import agent_ayush, llm_gateway
 
@@ -32,9 +33,12 @@ class FakeModel:
 
 
 @pytest.fixture(autouse=True)
-def _clean_gateway():
+def _clean_gateway(harness, monkeypatch):
+    monkeypatch.setattr("services.db_sql.SessionLocal", harness[1])
+    R.reset_cache()
     llm_gateway.reset_availability()
     yield
+    R.reset_cache()
     llm_gateway.reset_availability()
 
 

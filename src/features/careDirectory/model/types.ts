@@ -54,10 +54,6 @@ export interface DirectoryPage {
   registry: RegistryStatus;
 }
 
-export function isPlaceSegment(value: unknown): value is PlaceSegment {
-  return typeof value === 'string' && (PLACE_SEGMENTS as readonly string[]).includes(value);
-}
-
 export function isDirectorySegment(value: unknown): value is DirectorySegment {
   return typeof value === 'string' && (DIRECTORY_SEGMENTS as readonly string[]).includes(value);
 }

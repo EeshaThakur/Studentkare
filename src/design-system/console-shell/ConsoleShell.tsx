@@ -67,7 +67,7 @@ export function TeamAccountBadge({ label, hint, className }: TeamAccountBadgePro
   );
 }
 
-export interface ConsoleNavItem {
+interface ConsoleNavItem {
   /** Stable id, unique within the nav. */
   id: string;
   /** Visible label, already translated. */
@@ -174,7 +174,7 @@ export function ConsoleSidebarLink({ icon, label, hint, onClick, disabled = fals
   );
 }
 
-export interface ConsoleSearchProps {
+interface ConsoleSearchProps {
   /** Accessible name and placeholder, already translated. */
   label: string;
   value?: string;

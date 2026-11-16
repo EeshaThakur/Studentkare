@@ -31,7 +31,7 @@ export interface GradientProps {
 const PERCENT = 100;
 
 /** The CSS for the gradient layers (exported for tests). */
-export function gradientCss({ colors, angle = 150, radial, gloss = false }: Pick<GradientProps, 'colors' | 'angle' | 'radial' | 'gloss'>): string {
+function gradientCss({ colors, angle = 150, radial, gloss = false }: Pick<GradientProps, 'colors' | 'angle' | 'radial' | 'gloss'>): string {
   const stops = colors.join(', ');
   const body = radial
     ? `radial-gradient(circle at ${radial.x * PERCENT}% ${radial.y * PERCENT}%, ${stops})`

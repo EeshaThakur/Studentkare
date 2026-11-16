@@ -119,7 +119,8 @@ declare module 'react-native' {
     hovered?: boolean;
     focused?: boolean;
   }
-  export const Pressable: React.FC<
+  export interface PressableHandle { focus: () => void }
+  export const Pressable: React.ForwardRefExoticComponent<
     React.AriaAttributes & {
       onPress?: () => void;
       disabled?: boolean;
@@ -131,7 +132,7 @@ declare module 'react-native' {
       accessibilityState?: { disabled?: boolean; busy?: boolean; checked?: boolean; selected?: boolean; expanded?: boolean };
       focusable?: boolean;
       role?: string;
-    }
+    } & React.RefAttributes<PressableHandle>
   >;
 
   export type AppStateStatus = 'active' | 'background' | 'inactive' | 'unknown' | 'extension';

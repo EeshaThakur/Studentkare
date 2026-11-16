@@ -19,7 +19,7 @@ export interface HydrationReport {
   clinicalContext?: string;
 }
 
-export function validateHydrationInputs(input: HydrationInput): { valid: boolean; error?: string } {
+function validateHydrationInputs(input: HydrationInput): { valid: boolean; error?: string } {
   const { weightKg, activityMinutesDaily } = input;
 
   if (!Number.isFinite(weightKg) || weightKg < 20 || weightKg > 300) {

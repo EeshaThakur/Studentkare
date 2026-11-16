@@ -48,7 +48,7 @@ export function AppStoresProvider({ children }: { children: ReactNode }) {
   return <AppStoresContext.Provider value={stores}>{children}</AppStoresContext.Provider>;
 }
 
-export function useStores(): AppStores {
+function useStores(): AppStores {
   const context = useContext(AppStoresContext);
   if (!context) throw new Error('useStores must be used within an AppStoresProvider');
   return context;
@@ -57,24 +57,11 @@ export function useStores(): AppStores {
 export function useStudentStore(): StudentStore {
   return useStores().student;
 }
-export function useRecordsStore(): RecordsStore {
-  return useStores().records;
-}
+
 export function useEmergencyStore(): EmergencyStore {
   return useStores().emergency;
 }
-export function useCampStore(): CampStore {
-  return useStores().camp;
-}
-export function useFabricStore(): FabricStore {
-  return useStores().fabric;
-}
-export function useClaimsStore(): ClaimsStore {
-  return useStores().claims;
-}
-export function useChatStore(): ChatStore {
-  return useStores().chat;
-}
+
 export function useLifeShareStore(): LifeShareStore {
   return useStores().lifeshare;
 }

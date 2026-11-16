@@ -12,11 +12,13 @@ Flow:
 1. POST /records/deletion-request: scheduled for the grace period later
    (settings registry ``privacy.deletion_grace_days``, default 7); cancellable.
 2. The `account_erasure` job processes requests whose grace period has passed:
-   every row reachable from the account through foreign keys (50+ columns
+   for a student account, every row reachable through foreign keys (50+ columns
    across the schema, discovered from the metadata so a new table cannot be
    missed), plus notifications and sign-in challenges keyed by the account's
    id or identifier, is sealed into an archive and then deleted, the account
-   row last. The audit log and ops feed keep pseudonymous ids (never names) as
+   row last. Staff requests and graphs containing another person's owned rows
+   stay pending for review; professional references do not grant erasure rights.
+   The audit log and ops feed keep pseudonymous ids (never names) as
    the record that actions happened.
 3. The same job destroys archives whose retention has ended.
 
@@ -108,6 +110,40 @@ def _encode(value: Any) -> Any:
 # Commerce tables that hold a payer's account id without a foreign key.
 COMMERCE_ACCOUNT_TABLES = ("care_payment_intents", "care_dispense_quotes", "care_lab_order_charges")
 
+# Protocol reasons, shared by the request gate, worker and direct service call.
+STUDENT_ERASURE_ONLY = "STUDENT_ERASURE_ONLY"
+OWNERSHIP_REVIEW_REQUIRED = "ERASURE_OWNERSHIP_REVIEW_REQUIRED"
+# Clinical authorship uses account_id on encounter notes; patient ownership wins.
+OWNERSHIP_COLUMNS = ("patient_id", "student_id", "owner_id", "account_id")
+
+
+def _ownership_blocker(account: M.Account, rows: dict[str, list[dict]]) -> str:
+    if account.role != "STUDENT":
+        return STUDENT_ERASURE_ONLY
+    contacts = {account.identifier} | {r["value"] for r in rows.get("care_account_contacts", [])}
+    grants = {r["token_hash"]: r for r in rows.get("care_signup_grants", [])}
+    for table_name, records in rows.items():
+        table = M.Base.metadata.tables[table_name]
+        owner_column = next((name for name in OWNERSHIP_COLUMNS if name in table.c), None)
+        for row in records:
+            # SIGNUP/LOGIN challenges precede an account binding. VERIFY challenges
+            # do have an owner; a matching identifier never overrides that binding.
+            if table_name == "care_otp_challenges" and row["account_id"] == "" and row["identifier"] in contacts:
+                continue
+            # SIGNUP2 binds to the signup grant, not a care_accounts id. Require
+            # that exact grant and both contacts rather than accepting any binding.
+            if table_name == "care_otp_challenges" and row["intent"] == "SIGNUP2":
+                grant = grants.get(row["account_id"])
+                if grant and grant["identifier"] in contacts and grant["second_identifier"] == row["identifier"] and row["identifier"] in contacts:
+                    continue
+            if owner_column and row.get(owner_column) != account.id:
+                return OWNERSHIP_REVIEW_REQUIRED
+    return ""
+
+
+class ErasureOwnershipError(RuntimeError):
+    """A destructive sweep cannot establish that the student owns its rows."""
+
 
 def _collect(db: Session, account: M.Account) -> dict[str, list[dict]]:
     """Every row tied to the account, by following foreign keys to a fixed point."""
@@ -164,7 +200,18 @@ def erase_account(db: Session, account: M.Account) -> M.ErasureArchive:
     fernet, days = _fernet(), retention_days()
     if fernet is None or days is None:
         raise RuntimeError(erasure_blocker())
+    # Hold the role/identity while collecting and deleting. A concurrent role
+    # change must not turn a checked student into a professional mid-sweep.
+    account = db.scalar(select(M.Account).where(M.Account.id == account.id)
+                        .with_for_update().execution_options(populate_existing=True))
+    if account is None:
+        raise ErasureOwnershipError(OWNERSHIP_REVIEW_REQUIRED)
+    if account.role != "STUDENT":
+        raise ErasureOwnershipError(STUDENT_ERASURE_ONLY)
     rows = _collect(db, account)
+    blocker = _ownership_blocker(account, rows)
+    if blocker:
+        raise ErasureOwnershipError(blocker)
     payload = json.dumps({"accountId": account.id, "erasedAt": time.time(),
                           "tables": {t: [{k: _encode(v) for k, v in r.items()} for r in rs] for t, rs in rows.items()}},
                          default=str).encode()
@@ -217,22 +264,33 @@ def process_due_erasures(db: Session, *, now: float | None = None, limit: int = 
     if blocker:
         _alert_blocked(db, at, blocker)
         return {"summary": {"erased": 0, "archivesDestroyed": destroyed, "blocked": blocker}}
+    # Bound successful erasures, rather than letting a prefix of blocked legacy
+    # requests consume every run's batch and starve eligible students forever.
     due = db.scalars(select(M.DeletionRequest).where(M.DeletionRequest.status == "PENDING",
-                                                     M.DeletionRequest.requested_at <= at - grace_seconds(db)).limit(limit)).all()
+                                                     M.DeletionRequest.requested_at <= at - grace_seconds(db))
+                     .order_by(M.DeletionRequest.requested_at, M.DeletionRequest.account_id)).yield_per(limit)
     erased = 0
+    ownership_blocker = ""
     for request in due:
+        if erased >= limit:
+            break
         account = db.get(M.Account, request.account_id)
         if account is None:
             continue
         former_id = account.id
-        archive = erase_account(db, account)  # also deletes the request row (FK to the account)
+        try:
+            archive = erase_account(db, account)  # also deletes the request row (FK to the account)
+        except ErasureOwnershipError as exc:
+            ownership_blocker = str(exc)
+            _alert_blocked(db, at, ownership_blocker)
+            continue
         _audit(db, "system", "ACCOUNT_ERASED", former_id)
         ops_feed.publish(db, "ACCOUNT_ERASED", "ACCOUNT", severity="ATTENTION",
                          summary=f"Account erased; {archive.row_count} rows sealed for {retention_days()} days",
                          resource_type="erasure_archive", resource_id=archive.id)
         erased += 1
     db.flush()
-    return {"summary": {"erased": erased, "archivesDestroyed": destroyed, "blocked": ""}}
+    return {"summary": {"erased": erased, "archivesDestroyed": destroyed, "blocked": ownership_blocker}}
 
 
 # --- student ----------------------------------------------------------------------------
@@ -256,6 +314,8 @@ def deletion_status(user=Depends(authenticated_user), db: Session = Depends(work
 
 @router.post("/records/deletion-request")
 def request_deletion(user=Depends(authenticated_user), db: Session = Depends(workflow_db)):
+    if user.get("role") != "STUDENT":
+        raise HTTPException(403, STUDENT_ERASURE_ONLY)
     existing = db.get(M.DeletionRequest, user["id"])
     if existing and existing.status == "PENDING":
         return _request_payload(existing, db)

@@ -13,7 +13,7 @@ export interface CampusScopeOption {
   meta?: string;
 }
 
-export interface CampusIdentity {
+interface CampusIdentity {
   fullName: string;
   initials: string;
   /** "Campus admin" / "Super admin", already translated. */

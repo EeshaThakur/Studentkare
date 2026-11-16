@@ -136,18 +136,30 @@ export interface M2ProductCardProps {
   label: string;
   /** The one action under the card (Add, Book a slot). Omitted: no action is drawn. */
   action?: { label: string; spoken: string; onPress: () => void; disabled?: boolean; tone?: 'outline' | 'positive' };
+  /** Stepper controls (- qty +) when an item is in the cart. */
+  stepper?: {
+    quantity: number;
+    onIncrease: () => void;
+    onDecrease: () => void;
+    decreaseLabel: string;
+    increaseLabel: string;
+    countLabel?: string;
+    disabled?: boolean;
+    max?: number;
+  };
   /** A last small line (what kind of listing it is). */
   footnote?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-export function M2ProductCard({ art, off, eyebrow, name, pack, notes = [], price, mrp, artNote, onOpen, label, action, footnote, style, testID }: M2ProductCardProps) {
+export function M2ProductCard({ art, off, eyebrow, name, pack, notes = [], price, mrp, artNote, onOpen, label, action, stepper, footnote, style, testID }: M2ProductCardProps) {
   const hue = SERVICE_HUES[art.hue];
   const tone = (t: 'attention' | 'positive' | 'meta') => (t === 'attention' ? styles.noteAttention : t === 'positive' ? styles.notePositive : m2Text.meta);
+  const hasBottomAction = Boolean(action || (stepper && stepper.quantity > 0));
   return (
     <View style={[styles.product, style]} testID={testID}>
-      <LiftCard label={label} onPress={onOpen} fill testID={testID ? `${testID}-open` : undefined} style={[styles.productOpen, action ? styles.productOpenAction : null]}>
+      <LiftCard label={label} onPress={onOpen} fill testID={testID ? `${testID}-open` : undefined} style={[styles.productOpen, hasBottomAction ? styles.productOpenAction : null]}>
         <View style={[styles.productArt, { backgroundColor: hue.soft }]}>
           {off ? <View style={styles.off}><Text style={styles.offText}>{off}</Text></View> : null}
           <Icon name={art.icon} size={34} color={hue.ink} strokeWidth={1.8} />
@@ -163,7 +175,50 @@ export function M2ProductCard({ art, off, eyebrow, name, pack, notes = [], price
         </View>
         {footnote ? <Text style={styles.footnote}>{footnote}</Text> : null}
       </LiftCard>
-      {action ? (
+      {stepper && stepper.quantity > 0 ? (
+        <View style={styles.productStepper} testID={testID ? `${testID}-stepper` : undefined} role="group" aria-label={stepper.countLabel}>
+          <Pressable
+            role="button"
+            accessibilityRole="button"
+            accessibilityLabel={stepper.decreaseLabel}
+            aria-label={stepper.decreaseLabel}
+            onPress={stepper.onDecrease}
+            testID={testID ? `${testID}-decrease` : undefined}
+            style={({ focused, pressed }: PressState) => [
+              styles.productStepperBtn,
+              pressed ? styles.productStepperBtnPressed : null,
+              focused ? focusRing : null,
+            ]}
+          >
+            <Icon name="minus" size={16} color={color.onHero} strokeWidth={2.6} />
+          </Pressable>
+          <Text
+            style={styles.productStepperCount}
+            accessibilityLabel={stepper.countLabel}
+            aria-live="polite"
+          >
+            {stepper.quantity}
+          </Text>
+          <Pressable
+            role="button"
+            accessibilityRole="button"
+            accessibilityLabel={stepper.increaseLabel}
+            aria-label={stepper.increaseLabel}
+            disabled={stepper.disabled || (stepper.max != null && stepper.quantity >= stepper.max)}
+            accessibilityState={{ disabled: stepper.disabled || (stepper.max != null && stepper.quantity >= stepper.max) }}
+            onPress={stepper.onIncrease}
+            testID={testID ? `${testID}-increase` : undefined}
+            style={({ focused, pressed }: PressState) => [
+              styles.productStepperBtn,
+              (stepper.disabled || (stepper.max != null && stepper.quantity >= stepper.max)) ? styles.productActionOff : null,
+              pressed ? styles.productStepperBtnPressed : null,
+              focused ? focusRing : null,
+            ]}
+          >
+            <Icon name="plus" size={16} color={color.onHero} strokeWidth={2.6} />
+          </Pressable>
+        </View>
+      ) : action ? (
         <Pressable role="button" accessibilityRole="button" accessibilityLabel={action.spoken} aria-label={action.spoken} onPress={action.onPress}
           disabled={action.disabled} accessibilityState={action.disabled ? { disabled: true } : undefined} testID={testID ? `${testID}-action` : undefined}
           style={({ focused }: PressState) => [styles.productAction, action.tone === 'positive' ? styles.productActionPositive : null,
@@ -197,6 +252,20 @@ const styles = StyleSheet.create({
   productActionOff: { opacity: 0.5 },
   productActionText: { fontFamily: font.family.sans, fontSize: font.size.bodySm, fontWeight: fontWeight(font.weight.heavy), color: color.action },
   productActionTextPositive: { color: color.positive },
+  productStepper: {
+    position: 'absolute', left: space.s12, right: space.s12, bottom: space.s10, minHeight: size.touchTarget, borderRadius: radius.full,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: color.action,
+    paddingHorizontal: space.s4, ...shadowStyle(shadow.hairline),
+  },
+  productStepperBtn: {
+    width: size.touchTarget, height: size.touchTarget, borderRadius: radius.full,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  productStepperBtnPressed: { opacity: 0.8, backgroundColor: color.actionHover },
+  productStepperCount: {
+    fontFamily: font.family.sans, fontSize: font.size.body, fontWeight: fontWeight(font.weight.heavy),
+    color: color.onHero, minWidth: 28, textAlign: 'center',
+  },
   row: { minHeight: size.touchTarget + space.s20, paddingHorizontal: space.s14, paddingVertical: space.s12, justifyContent: 'center' },
   card: { borderRadius: 22, backgroundColor: color.surface, ...shadowStyle(shadow.card) },
   rowWide: { paddingHorizontal: space.s16, paddingVertical: space.s14 },

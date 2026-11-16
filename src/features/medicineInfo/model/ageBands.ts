@@ -2,14 +2,6 @@ import { getSetting } from '@/data/services/config';
 import type { MessageKey } from '@/i18n';
 import type { AgeBand, AgeEntry, MedicineDetail, RelatedMedicine } from '../data/MedicineInfoRepository';
 
-/**
- * "Who is it for?" (plan tier1-medicine-info-2026-10-22, D-MI-6, D-MI-7, D-MI-8).
- * The band boundaries come from the settings registry (medicine_info.*). The band
- * picked stays on this device: the answer is filtered here from the reviewed label
- * entries the server already returned. Never a dose, frequency or mg/kg.
- */
-export const AGE_BANDS: readonly AgeBand[] = ['UNDER_2', 'CHILD', 'TEEN', 'ADULT', 'OLDER_ADULT', 'PREGNANT_BREASTFEEDING'];
-
 export interface BandOption {
   band: AgeBand;
   label: MessageKey;

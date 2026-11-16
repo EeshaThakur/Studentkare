@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 import type { SkIconName } from '../icons';
@@ -50,16 +50,21 @@ export function M2Tabs<K extends string>({ label, tabs, current, onChange, segme
   testID?: string;
 }) {
   const layout = useM2Layout();
+  const tabRefs = useRef(new Map<K, React.ElementRef<typeof Pressable>>());
   const index = tabs.findIndex((tab) => tab.key === current);
   const move = (delta: number) => {
     const next = tabs[(index + delta + tabs.length) % tabs.length];
-    if (next) onChange(next.key);
+    if (next) {
+      onChange(next.key);
+      tabRefs.current.get(next.key)?.focus();
+    }
   };
   const items = tabs.map((tab) => {
     const selected = tab.key === current;
     return (
       <Pressable
         key={tab.key}
+        ref={(node) => { if (node) tabRefs.current.set(tab.key, node); else tabRefs.current.delete(tab.key); }}
         role="tab"
         accessibilityRole="tab"
         accessibilityLabel={tab.label}
@@ -194,13 +199,13 @@ const styles = StyleSheet.create({
   tabScroll: { marginHorizontal: -space.gutterPhone },
   tabRow: { flexDirection: 'row', gap: space.s8 },
   tabWrap: { flexWrap: 'wrap' },
-  tab: { minHeight: 40, paddingHorizontal: space.s16, borderRadius: radius.full, justifyContent: 'center', backgroundColor: color.surface, borderWidth: 1, borderColor: color.rule, overflow: 'hidden' },
+  tab: { minHeight: size.touchTarget, minWidth: size.touchTarget, paddingHorizontal: space.s16, borderRadius: radius.full, justifyContent: 'center', backgroundColor: color.surface, borderWidth: 1, borderColor: color.rule, overflow: 'hidden' },
   tabOn: { borderColor: color.brandNavy, ...shadowStyle(shadow.hairline) },
   tabText: { fontFamily: font.family.sans, fontSize: font.size.bodySm, fontWeight: fontWeight(font.weight.strong), color: color.text2 },
   tabTextOn: { color: color.onHero, fontWeight: fontWeight(font.weight.heavy) },
   segmentTrack: { flexDirection: 'row', padding: space.s4, borderRadius: radius.full, backgroundColor: color.surface, borderWidth: 1, borderColor: color.ruleSoft },
   segmentTrackWide: { maxWidth: 420 },
-  segment: { flex: 1, minHeight: 40, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  segment: { flex: 1, minHeight: size.touchTarget, minWidth: size.touchTarget, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   timeline: { gap: 0 },
   tlItem: { flexDirection: 'row', alignItems: 'flex-start', gap: space.s14 },
   tlItemGap: { paddingBottom: space.s16 },

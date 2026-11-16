@@ -1,16 +1,3 @@
-/**
- * DLT Notification & Anti-PHI Scrubber Engine — P50 Notifications
- * 
- * Validates TRAI DLT template registration IDs for SMS delivery and enforces
- * anti-PHI payload scrubbing before sending notifications.
- */
-
-export interface SmsPayload {
-  recipientPhone: string;
-  dltTemplateId: string;
-  variables: Record<string, string>;
-}
-
 export interface ScrubbedNotificationResult {
   validDlt: boolean;
   scrubbed: boolean;

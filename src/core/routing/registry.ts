@@ -45,10 +45,6 @@ export function getModules(): FeatureModule[] {
   return registry;
 }
 
-export function getModuleById(id: string): FeatureModule | undefined {
-  return registry.find((module) => module.id === id);
-}
-
 /** Resolve access for a path from all registered modules. */
 export function resolveAccess(path: string, role: AccountRole | null): boolean {
   const flat = registry.flatMap((module) =>

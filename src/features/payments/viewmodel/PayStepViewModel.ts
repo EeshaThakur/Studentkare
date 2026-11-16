@@ -168,7 +168,11 @@ export class PayStepViewModel implements ViewModel {
 
   private applyVerify(result: VerifyResult): void {
     runInAction(() => {
-      if (result.paymentStatus === 'PAID' || result.outcome === 'PAID' || result.outcome === 'DUPLICATE') {
+      if (result.paymentStatus === 'EXPIRED' || result.paymentStatus === 'CANCELLED') {
+        this.phase = result.outcome === 'LATE' || result.outcome === 'DUPLICATE' ? 'late' : 'closed';
+        return;
+      }
+      if (result.paymentStatus === 'PAID' || result.paymentStatus === 'PARTIALLY_REFUNDED' || result.paymentStatus === 'REFUNDED') {
         this.phase = 'paid';
         // The kind of method only (a reorder starts from it); nothing about the order.
         void rememberPayMethod(this.method);

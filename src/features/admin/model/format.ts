@@ -1,6 +1,6 @@
 // Display formatting and display rules shared by the Super Admin screens. Pure functions, no React.
 
-import type { IntegrationCheck, IntegrationHealth, OpsFeedEvent, OpsSeverity } from '@/data/types/workflowTypes';
+import type { IntegrationCheck, IntegrationHealth, OpsFeedEvent } from '@/data/types/workflowTypes';
 import type { BillingPlan } from '@/data/datasets/billing';
 import { planPriceLabel } from '@/data/datasets/billingPrices';
 import type { MessageKey, Vars } from '@/i18n';
@@ -41,9 +41,6 @@ export const safetyEventState = (event: OpsFeedEvent): { label: 'Open' | 'Acknow
 // ── Overview ─────────────────────────────────────────────────────────────────
 /** Hour and minute, 24-hour, for the Overview's recent-activity rows. */
 export const clockTime = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
-
-/** Dot tone for a feed event's severity. */
-export const SEVERITY_TONE: Record<OpsSeverity, 'danger' | 'attention' | 'info'> = { CRITICAL: 'danger', ATTENTION: 'attention', INFO: 'info' };
 
 /** One line on service health, worked out from the probes — never asserted. */
 export function describeServices(checks: IntegrationCheck[]): string {

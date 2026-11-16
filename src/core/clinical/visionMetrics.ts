@@ -26,7 +26,7 @@ export interface VisionErgonomicsReport {
   clinicalContext?: string;
 }
 
-export function validateVisionInputs(input: VisionErgonomicsInput): { valid: boolean; error?: string } {
+function validateVisionInputs(input: VisionErgonomicsInput): { valid: boolean; error?: string } {
   const { dailyScreenHours, breakIntervalMinutes } = input;
 
   if (!Number.isFinite(dailyScreenHours) || dailyScreenHours < 0 || dailyScreenHours > 24) {

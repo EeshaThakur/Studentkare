@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { color, font, fontWeight, size, space } from './theme';
 import { EmptyState, ErrorState, Skeleton } from './States';
 
-export interface TableColumn<Row> {
+interface TableColumn<Row> {
   key: string;
   header: string;
   render: (row: Row) => React.ReactNode;

@@ -1,29 +1,3 @@
-/**
- * LifeShare — types and the blood compatibility rules.
- *
- * This file used to ship five named real hospitals (Yashoda Somajiguda, Apollo
- * Jubilee Hills, Kamineni L.B. Nagar, NIMS, the IIT Hyderabad health centre)
- * with invented ICU bed counts, ventilator counts, oxygen reserve hours, blood
- * unit stock, `isVerifiedNABH: true` and a star rating, plus two in-flight
- * transfer requests. No service anywhere in this repo reports hospital
- * availability, so none of it could ever have been true.
- *
- * Presenting it on a public route is the most dangerous thing this codebase
- * did: someone deciding where to take a bleeding friend could read "O+: 22" and
- * "ICU Beds: 8 / 45" against a real hospital's name and act on it.
- *
- * What remains is the part that is genuinely true. The compatibility map is
- * settled transfusion medicine for red cells, not data about anybody, so it
- * needs no backend to be correct.
- */
-
-export interface BloodUnitStock {
-  bloodType: 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-';
-  unitsAvailable: number;
-  lastUpdated: string;
-  status: 'OPTIMAL' | 'LOW' | 'CRITICAL_SHORTAGE';
-}
-
 export interface HospitalResourceNode {
   id: string;
   name: string;

@@ -151,6 +151,3 @@ export const BLOCK_ICON: Readonly<Record<BlockType, SkIconName>> = {
   callout: 'info', image: 'camera', facts: 'clipboard', cta: 'arrow-up-right',
   mythfact: 'help-circle', stat: 'bar-chart',
 };
-
-/** Every service-palette hue a category or a series cover may take (the server keeps the same list). */
-export const HUES: readonly ServiceHue[] = ['indigo', 'violet', 'blue', 'sky', 'teal', 'green', 'amber', 'orange', 'rose'];

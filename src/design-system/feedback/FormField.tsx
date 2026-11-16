@@ -3,7 +3,7 @@ import { useT } from '@/i18n';
 import { Icon } from '../icons';
 import './feedback.css';
 
-export type FieldStatus = 'idle' | 'invalid' | 'valid';
+type FieldStatus = 'idle' | 'invalid' | 'valid';
 
 type ControlProps = { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean };
 

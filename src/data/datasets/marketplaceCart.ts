@@ -1,6 +1,6 @@
 import { itemById } from './marketplaceCatalog';
 
-export type DemoCity = 'Hyderabad' | 'Bengaluru' | 'New Delhi';
+type DemoCity = 'Hyderabad' | 'Bengaluru' | 'New Delhi';
 export interface CartState {
   items: { id: string; quantity: number }[];
   coupon: '' | 'CARE10';

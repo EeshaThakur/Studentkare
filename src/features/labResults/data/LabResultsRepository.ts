@@ -13,7 +13,6 @@ import { apiRequest } from '@/data/services/http';
  */
 
 export type RangeState = 'IN_RANGE' | 'ABOVE' | 'BELOW' | 'NO_RANGE';
-export const RANGE_STATES: readonly RangeState[] = ['IN_RANGE', 'ABOVE', 'BELOW', 'NO_RANGE'];
 /** LAB_REPORT: printed by a StudentKare lab with the released report. TYPED_FROM_REPORT: copied by the student. */
 type RangeSource = 'LAB_REPORT' | 'TYPED_FROM_REPORT';
 type ValueSource = 'LAB_RELEASED' | 'STUDENT_CONFIRMED';
@@ -126,6 +125,8 @@ export interface ValueInput {
 }
 
 export interface DraftInput {
+  /** Stable for an immutable draft batch; only held in memory. */
+  requestId?: string;
   collectedOn: string;
   labName: string;
   rows: ValueInput[];

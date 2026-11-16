@@ -3,7 +3,7 @@ import { Calendar, Info, Save } from 'lucide-react';
 import { useT } from '@/i18n';
 import type { MessageKey } from '@/i18n';
 
-export interface DaySlot {
+interface DaySlot {
   day: string;
   enabled: boolean;
   startTime: string;
