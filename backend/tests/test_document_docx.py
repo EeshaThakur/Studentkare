@@ -3,7 +3,7 @@ import io
 import zipfile
 
 import pytest
-from test_document_autofile import _document, _reader_on  # noqa: F401
+from test_document_autofile import _document, _drain, _reader_on  # noqa: F401
 from test_workflow_api import harness, login, register  # noqa: F401 - harness is a fixture
 
 from services import document_ocr, upload_files
@@ -114,8 +114,10 @@ def test_upload_stores_a_word_document_and_files_it_from_its_text(harness, monke
     res = _upload(client, headers, _docx("Complete blood count", "Haemoglobin 13.2 g/dL " * 4), "notes.docx",
                   declared="application/octet-stream")
     assert res.status_code == 201
-    assert (res.json()["kind"], res.json()["matchedVia"]) == ("blood", "ocr")
+    # The worker reads the document after the upload and files it from its text.
+    _drain(factory)
     row = _document(factory, res.json()["id"])
+    assert (row.doc_kind, row.classification_source) == ("blood", "ocr")
     assert (row.mime_type, row.ocr_engine) == (DOCX, "docx-text")
     download = client.get(f"/api/health/documents/{row.id}/file", headers=headers)
     assert download.status_code == 200

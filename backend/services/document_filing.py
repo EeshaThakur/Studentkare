@@ -180,10 +180,26 @@ def file_by_name(db: DBSession, row: M.Document) -> classifier.Classification:
     nothing stays ``unfiled`` until the worker reads it (``read_and_file``); the student
     sees that as "sorting", not as an error.
     """
-    suggestion = classifier.classify(row.filename, "", category=row.category,
-                                     learned=_learned(db, row.account_id, row.filename, row.category))
+    suggestion = _classify(db, row, "")
     _apply_filing(row, suggestion)
     return suggestion
+
+
+def _classify(db: DBSession, row: M.Document, text: str) -> classifier.Classification:
+    """Classify a record, and choose its folder too when the student asked us to.
+
+    "Choose for me" (``category_source == CATEGORY_AUTO``, not yet confirmed): the file
+    name, then the text, across every folder, and the student's latest move of a file
+    with this name wins. Nothing matched means Other. Any other record is classified
+    inside the folder the student picked, which is never changed here.
+    """
+    if row.category_source == CATEGORY_AUTO and not row.kind_verified:
+        suggestion = classifier.classify(row.filename, text,
+                                         learned=_learned_anywhere(db, row.account_id, row.filename))
+        row.category = suggestion.category if suggestion.matched else classifier.FALLBACK_CATEGORY
+        return suggestion
+    return classifier.classify(row.filename, text, category=row.category,
+                               learned=_learned(db, row.account_id, row.filename, row.category))
 
 
 def _apply_filing(row: M.Document, suggestion: classifier.Classification) -> None:
@@ -201,8 +217,7 @@ def _file(db: DBSession, row: M.Document, text: str, engine: str) -> classifier.
     """Set ``doc_kind`` and its provenance. Leaves a subfolder the student chose alone."""
     row.ocr_engine = engine
     row.ocr_text_len = len(text)
-    suggestion = classifier.classify(row.filename, text, category=row.category,
-                                     learned=_learned(db, row.account_id, row.filename, row.category))
+    suggestion = _classify(db, row, text)
     _apply_filing(row, suggestion)
     return suggestion
 
