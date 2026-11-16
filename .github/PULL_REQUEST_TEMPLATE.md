@@ -3,6 +3,10 @@
 ### Summary of Changes
 - 
 
+### Base branch and labels
+- [ ] Base is `development` (only a release or a `hotfix/*` PR targets `main`).
+- [ ] One `type:` label and at least one `area:` label; `tier-1` if it touches safety, consent, identity or clinical values.
+
 ---
 
 ### Mandatory P0 House Constitution Checklist
