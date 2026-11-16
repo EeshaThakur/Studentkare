@@ -1,9 +1,19 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { invalidateSessionScope, setSessionAccount } from '@/core/session/sessionScope';
 import { MedicineRemindersViewModel } from '../MedicineRemindersViewModel';
 import type { MedicinePlan, NotificationPermission, ReminderScheduler, ReminderSlot } from '../MedicineRemindersViewModel';
 
 type Requester = typeof import('@/data/services/http').apiRequest;
 const plan: MedicinePlan = { id: 'med_1', name: 'Iron', dosage: '1 tablet', frequency: 'daily' };
+
+beforeEach(() => { invalidateSessionScope(); setSessionAccount('synthetic-student'); });
+afterEach(() => invalidateSessionScope());
+
+function deferred<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
 
 /** A fake phone: an in-memory schedule and a permission answer. */
 function phone(permission: NotificationPermission, allowOnAsk = true, initial: Record<string, ReminderSlot> = {}) {
@@ -21,6 +31,37 @@ function phone(permission: NotificationPermission, allowOnAsk = true, initial: R
 const api = (plans: MedicinePlan[] = [plan]) => vi.fn(async () => ({ plans })) as unknown as Requester;
 
 describe('MedicineRemindersViewModel', () => {
+  it('does not read or clear B reminders when a disposed A load completes', async () => {
+    const loading = deferred<{ plans: MedicinePlan[] }>();
+    const { scheduler, store } = phone('granted', true, { planB: 'night' });
+    const request = vi.fn(() => loading.promise) as unknown as Requester;
+    const vm = new MedicineRemindersViewModel(scheduler, request);
+    const old = vm.load();
+    vm.dispose(); invalidateSessionScope(); setSessionAccount('synthetic-B');
+    loading.resolve({ plans: [plan] });
+    await old;
+    expect(scheduler.scheduled).not.toHaveBeenCalled();
+    expect(scheduler.clear).not.toHaveBeenCalled();
+    expect(store).toEqual({ planB: 'night' });
+    expect(vm.plans).toBeNull();
+  });
+
+  it('does not schedule after delayed permission or resume an old VM in another login', async () => {
+    const permission = deferred<NotificationPermission>();
+    const { scheduler } = phone('granted');
+    scheduler.permission.mockImplementationOnce(() => permission.promise);
+    const vm = new MedicineRemindersViewModel(scheduler, api());
+    const old = vm.setReminder('med_1', 'morning');
+    vm.dispose(); invalidateSessionScope(); setSessionAccount('synthetic-B');
+    permission.resolve('granted');
+    await old;
+    await vm.load();
+    await vm.setReminder('med_1', 'morning');
+    expect(scheduler.set).not.toHaveBeenCalled();
+    expect(scheduler.scheduled).not.toHaveBeenCalled();
+    expect(vm.plans).toBeNull();
+  });
+
   it('asks for notification permission only when a reminder is turned on', async () => {
     const { scheduler, store } = phone('undetermined');
     const vm = new MedicineRemindersViewModel(scheduler, api());

@@ -29,7 +29,8 @@ NEWS_ON = {"autopilot.news_enabled": True, "autopilot.news_auto_publish": True}
 
 
 @pytest.fixture(autouse=True)
-def _fresh_settings_and_transport(monkeypatch):
+def _fresh_settings_and_transport(harness, monkeypatch):
+    monkeypatch.setattr("services.db_sql.SessionLocal", harness[1])
     R.reset_cache()
     monkeypatch.setattr(A, "_fetch", lambda url, **kw: pytest.fail("a feed was fetched"))
     yield

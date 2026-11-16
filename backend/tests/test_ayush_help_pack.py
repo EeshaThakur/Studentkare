@@ -26,7 +26,8 @@ from services.workflow_scheduler import knowledge_freshness_check
 
 
 @pytest.fixture(autouse=True)
-def _clean_state(monkeypatch):
+def _clean_state(harness, monkeypatch):
+    monkeypatch.setattr("services.db_sql.SessionLocal", harness[1])
     for name in ("EMBEDDING_PROVIDER", "EMBEDDING_MODEL", "EMBEDDING_OLLAMA_URL", "OLLAMA_URL"):
         monkeypatch.delenv(name, raising=False)
     R.reset_cache()

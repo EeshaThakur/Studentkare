@@ -766,6 +766,56 @@ def dispense_payload(row: M.Dispense, quote_status: str = "") -> dict:
     }
 
 
+def _locked_dispense(db: Session, dispense_id: str) -> M.Dispense | None:
+    """Serialize fulfilment edits, pricing and clinical decisions on one parent."""
+    return db.scalar(select(M.Dispense).where(M.Dispense.id == dispense_id)
+                     .with_for_update().execution_options(populate_existing=True))
+
+
+def _has_pending_substitution(db: Session, dispense_id: str) -> bool:
+    return db.scalar(select(M.SubstitutionRequest.id).where(
+        M.SubstitutionRequest.dispense_id == dispense_id, M.SubstitutionRequest.status == "PENDING",
+    ).limit(1)) is not None
+
+
+def _effective_medicines(db: Session, row: M.Dispense) -> dict[str, dict]:
+    """Latest resolved decision per line; the issued prescription stays immutable.
+
+    Repricing is blocked while a proposal is pending, and new proposals are
+    blocked once payment starts. This also describes the supplied medicine
+    after delivery, without copying PHI into commerce tables.
+    """
+    decisions = db.scalars(select(M.SubstitutionRequest).where(
+        M.SubstitutionRequest.dispense_id == row.id,
+        M.SubstitutionRequest.status.in_(("APPROVED", "REFUSED")),
+    ).order_by(M.SubstitutionRequest.created_at, M.SubstitutionRequest.id)).all()
+    latest = {decision.prescription_item_id: decision for decision in decisions}
+    result = {}
+    for item_id, decision in latest.items():
+        if decision.status != "APPROVED":
+            continue
+        prescription = db.get(M.Prescription, row.prescription_id)
+        if (not prescription or decision.decided_by != prescription.prescriber_id
+                or not decision.decided_at or not decision.proposed_generic.strip()):
+            raise HTTPException(409, "SUBSTITUTION_APPROVAL_INVALID")
+        result[item_id] = {
+            "genericName": decision.proposed_generic, "brandName": decision.proposed_brand,
+            "substitution": {"id": decision.id, "status": decision.status,
+                             "decidedBy": decision.decided_by, "decidedAt": decision.decided_at},
+        }
+    return result
+
+
+def _fulfilment_payload(db: Session, row: M.Dispense, prescription: M.Prescription,
+                       items: list[M.PrescriptionItem]) -> dict:
+    payload = fulfilment_prescription_payload(prescription, items)
+    effective = _effective_medicines(db, row)
+    for item in payload["items"]:
+        item.update(originalGenericName=item["genericName"], originalBrandName=item["brandName"], substitution=None)
+        item.update(effective.get(item["id"], {}))
+    return payload
+
+
 def _latest_quotes(db: Session, dispense_ids: list[str]) -> dict[str, M.DispenseQuote]:
     """The newest quote per dispense (a cancelled one stays on record)."""
     if not dispense_ids:
@@ -879,7 +929,7 @@ def pharmacy_queue(
     return {
         "items": [{
             **dispense_payload(row, quotes[row.id].status if row.id in quotes else ""),
-            "prescription": fulfilment_prescription_payload(prescriptions[row.prescription_id],
+            "prescription": _fulfilment_payload(db, row, prescriptions[row.prescription_id],
                                                             grouped.get(row.prescription_id, []))
             if row.prescription_id in prescriptions else None,
         } for row in rows],
@@ -900,7 +950,7 @@ class DispenseTransition(StrictModel):
 @router.patch("/dispenses/{dispense_id}")
 def advance_dispense(dispense_id: str, body: DispenseTransition, user=Depends(authenticated_user), db: Session = Depends(workflow_db)):
     """Move a dispense along its lifecycle. Verification needs a named pharmacist."""
-    row = db.get(M.Dispense, dispense_id)
+    row = _locked_dispense(db, dispense_id)
     if not row:
         raise HTTPException(404, "Dispense not found.")
 
@@ -912,11 +962,13 @@ def advance_dispense(dispense_id: str, body: DispenseTransition, user=Depends(au
         raise HTTPException(403, "You can cancel this request; the pharmacy handles the rest.")
     if body.status in F.DISPENSE_PAYMENT_TRANSITIONS:
         raise HTTPException(409, "A dispense is accepted when the student pays the pharmacy's quote, not by hand.")
+    if _has_pending_substitution(db, row.id) and body.status not in ("REJECTED", "CANCELLED"):
+        raise HTTPException(409, "SUBSTITUTION_DECISION_REQUIRED")
 
     # A payment that settled while its clinical follow-up did not run (a crash
     # between the two sessions) is applied before anything else is decided.
     if row.status == "RX_VERIFIED" and settle_paid_dispense(db, row.id):
-        db.refresh(row)
+        row = _locked_dispense(db, dispense_id)
 
     try:
         F.assert_transition(F.DISPENSE_TRANSITIONS, row.status, body.status, "dispense")
@@ -953,6 +1005,10 @@ def advance_dispense(dispense_id: str, body: DispenseTransition, user=Depends(au
 
     row.status = body.status
     row.updated_at = time.time()
+    if body.status in ("REJECTED", "CANCELLED"):
+        db.execute(update(M.SubstitutionRequest).where(
+            M.SubstitutionRequest.dispense_id == row.id, M.SubstitutionRequest.status == "PENDING",
+        ).values(status="CANCELLED"))
     if body.status in ("REJECTED", "CANCELLED") and quote is not None:
         paid = _close_quote(db, quote, row, user)
     # Only the milestones a student would act on; they do not need "packed".
@@ -1036,13 +1092,17 @@ def dispense_register(
     grouped = _load_items(db, [r.prescription_id for r in rows])
     entries = []
     for row in rows:
+        effective = _effective_medicines(db, row)
         register_items = [i for i in grouped.get(row.prescription_id, []) if i.schedule_class in REGISTER_CLASSES]
         if not register_items:
             continue
         entries.append({
             "dispenseId": row.id, "prescriptionId": row.prescription_id, "pharmacyId": row.pharmacy_id,
             "verifiedBy": row.verified_by, "verifiedAt": row.verified_at, "dispensedAt": row.updated_at,
-            "items": [{"genericName": i.generic_name, "strength": i.strength, "quantity": i.quantity,
+            "items": [{"genericName": i.generic_name, "brandName": i.brand_name,
+                       "originalGenericName": i.generic_name, "originalBrandName": i.brand_name,
+                       "substitution": None, **effective.get(i.id, {}),
+                       "strength": i.strength, "quantity": i.quantity,
                        "scheduleClass": i.schedule_class} for i in register_items],
         })
     return {"items": entries, "total": len(entries)}
@@ -1225,6 +1285,7 @@ def quote_payload(db: Session, row: M.Dispense, quote: M.DispenseQuote | None) -
     the clinical session. The commerce endpoints never return this view.
     """
     lines = _dispense_lines(db, row)
+    effective = _effective_medicines(db, row)
     priced = quote is not None
     return {
         "dispenseId": row.id,
@@ -1235,6 +1296,8 @@ def quote_payload(db: Session, row: M.Dispense, quote: M.DispenseQuote | None) -
             "items": [{
                 "prescriptionItemId": item.prescription_item_id,
                 "genericName": rx.generic_name if rx else "", "brandName": rx.brand_name if rx else "",
+                "originalGenericName": rx.generic_name if rx else "", "originalBrandName": rx.brand_name if rx else "",
+                "substitution": None, **effective.get(item.prescription_item_id, {}),
                 "strength": rx.strength if rx else "", "form": rx.form if rx else "",
                 "quantityRequested": item.quantity_requested, "quantityQuoted": item.quantity_quoted,
                 "available": item.quantity_quoted > 0,
@@ -1256,7 +1319,7 @@ def quote_payload(db: Session, row: M.Dispense, quote: M.DispenseQuote | None) -
 
 def _owned_dispense_for_pharmacy(db: Session, user: dict, dispense_id: str) -> M.Dispense:
     """Another pharmacy's dispense, or a lab's view of one, is indistinguishable from absent."""
-    row = db.get(M.Dispense, dispense_id)
+    row = _locked_dispense(db, dispense_id)
     if not row or not _owns_pharmacy(db, user, row.pharmacy_id):
         raise HTTPException(404, "Dispense not found.")
     return row
@@ -1273,6 +1336,9 @@ def quote_dispense(dispense_id: str, body: QuoteInput, user=Depends(require_phar
     row = _owned_dispense_for_pharmacy(db, user, dispense_id)
     if row.status != "RX_VERIFIED":
         raise HTTPException(409, "A prescription can be priced only after a pharmacist verifies it, and before it is paid.")
+    if _has_pending_substitution(db, row.id):
+        raise HTTPException(409, "SUBSTITUTION_DECISION_REQUIRED")
+    _effective_medicines(db, row)  # Validate approval provenance before committing a price.
     quote = _live_quote(db, row.id)
     if quote is not None and quote.status != payments.QUOTED:
         raise HTTPException(409, "The student has started paying this quote; it can no longer change.")
@@ -1379,8 +1445,10 @@ def settle_paid_dispense(db: Session, dispense_id: str) -> bool:
     two sessions heals rather than stranding a paid order. Idempotent: the move
     is conditional on RX_VERIFIED, and returns False when there is nothing to do.
     """
-    row = db.get(M.Dispense, dispense_id)
+    row = _locked_dispense(db, dispense_id)
     if row is None or row.status != "RX_VERIFIED":
+        return False
+    if _has_pending_substitution(db, row.id):
         return False
     quote = db.scalar(select(M.DispenseQuote).where(M.DispenseQuote.dispense_id == dispense_id,
                                                     M.DispenseQuote.status == payments.QUOTE_PAID))
@@ -2338,7 +2406,7 @@ def substitution_payload(row: M.SubstitutionRequest) -> dict:
 def propose_substitution(dispense_id: str, body: SubstitutionProposal,
                          user=Depends(require_staff), db: Session = Depends(workflow_db)):
     """A pharmacy proposes a swap. It does not get to accept its own proposal."""
-    row = db.get(M.Dispense, dispense_id)
+    row = _locked_dispense(db, dispense_id)
     if not row:
         raise HTTPException(404, "Dispense not found.")
     if not _owns_pharmacy(db, user, row.pharmacy_id):
@@ -2352,6 +2420,8 @@ def propose_substitution(dispense_id: str, body: SubstitutionProposal,
         raise HTTPException(409, "The prescriber marked this item as no-substitution.")
     if row.status != "RX_VERIFIED":
         raise HTTPException(409, "A substitution can be proposed only on a verified prescription that is not yet paid.")
+    if _has_pending_substitution(db, row.id):
+        raise HTTPException(409, "SUBSTITUTION_DECISION_REQUIRED")
     quote = _live_quote(db, row.id)
     if quote is not None:
         # A swap changes what is supplied, so an unpaid quote no longer stands;
@@ -2420,10 +2490,16 @@ def decide_substitution(proposal_id: str, body: SubstitutionDecision,
     if proposal.status != "PENDING":
         raise HTTPException(409, "This proposal has already been decided.")
 
-    dispense = db.get(M.Dispense, proposal.dispense_id)
+    dispense = _locked_dispense(db, proposal.dispense_id)
+    # Parent first, then proposal, matching cancellation. Reload after waiting
+    # for a concurrent decision/cancellation before checking its current state.
+    proposal = db.scalar(select(M.SubstitutionRequest).where(M.SubstitutionRequest.id == proposal_id)
+                         .with_for_update().execution_options(populate_existing=True))
     prescription = db.get(M.Prescription, dispense.prescription_id) if dispense else None
-    if not prescription or prescription.prescriber_id != user["id"]:
+    if user["role"] != "NMC_DOCTOR" or not prescription or prescription.prescriber_id != user["id"]:
         raise HTTPException(403, "Only the prescribing clinician may decide this.")
+    if proposal.status != "PENDING" or dispense.status != "SUBSTITUTION_PROPOSED":
+        raise HTTPException(409, "SUBSTITUTION_DECISION_STALE")
 
     proposal.status = "APPROVED" if body.approve else "REFUSED"
     proposal.decided_by = user["id"]

@@ -33,4 +33,15 @@ describe('privacy ledger response boundary', () => {
     await expect(privacyRepository.consents()).rejects.toThrow('INVALID_CONSENT_RESPONSE');
     await expect(privacyRepository.change('AYUSH_HISTORY', false, 'en')).rejects.toThrow('INVALID_CONSENT_RESPONSE');
   });
+  it.each(['en', 'te', 'hi'] as const)('sends explicit document consent and the displayed %s language', async (language) => {
+    vi.mocked(apiRequest).mockResolvedValue(overview());
+    await privacyRepository.change('DOCUMENT_AI_ANALYSIS', true, language);
+    expect(apiRequest).toHaveBeenLastCalledWith('/privacy/consents/DOCUMENT_AI_ANALYSIS', {
+      method: 'POST', body: JSON.stringify({ granted: true, language }),
+    });
+    await privacyRepository.change('DOCUMENT_AI_ANALYSIS', false, language);
+    expect(apiRequest).toHaveBeenLastCalledWith('/privacy/consents/DOCUMENT_AI_ANALYSIS', {
+      method: 'POST', body: JSON.stringify({ granted: false, language }),
+    });
+  });
 });

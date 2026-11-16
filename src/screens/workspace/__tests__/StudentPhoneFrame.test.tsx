@@ -164,7 +164,7 @@ describe('phone boards in the frame (WP-04)', () => {
     render(<WorkspaceScreen route="health" />);
     const board = await screen.findByTestId('m2-home');
     const sos = within(board).getByRole('button', { name: 'SOS, get help now' });
-    const search = within(board).getByRole('search', { name: 'Open search' });
+    const search = within(board).getByRole('button', { name: 'Open search' });
     expect(sos.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
