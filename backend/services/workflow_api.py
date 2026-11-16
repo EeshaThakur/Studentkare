@@ -866,15 +866,33 @@ def submit_claim(claim_id: str, user=Depends(authenticated_user), db: Session = 
 
 
 @router.get("/catalog")
-def catalog(kind: Literal["product", "lab", "consultation", "vaccine", "wellness"] | None = None, query: str = Query("", max_length=160), category: str = Query("", max_length=30), offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100), db: Session = Depends(commerce_db)):
+def catalog(kind: str | None = None, query: str = Query("", max_length=160), category: str = Query("", max_length=200), offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100), db: Session = Depends(commerce_db)):
     statement = select(M.CatalogEntry).join(M.Account, M.Account.id == M.CatalogEntry.provider_id).where(M.CatalogEntry.active.is_(True), M.Account.active.is_(True))
     if kind:
-        statement = statement.where(M.CatalogEntry.kind == kind)
+        kinds = [k.strip() for k in kind.split(",") if k.strip() and k.strip() != "all"]
+        if kinds:
+            statement = statement.where(M.CatalogEntry.kind.in_(kinds))
     if query:
         # Brand, name or category, or a salt in the linked medicine ("paracetamol" finds every brand of it).
         statement = statement.where(or_(M.CatalogEntry.name.icontains(query, autoescape=True), M.CatalogEntry.brand.icontains(query, autoescape=True), M.CatalogEntry.category.icontains(query, autoescape=True), medicine_master.salt_match(query)))
     if category:
-        statement = statement.where(M.CatalogEntry.category == category)
+        cats = [c.strip() for c in category.split(",") if c.strip() and c.strip() != "all"]
+        if cats:
+            cat_clauses = []
+            for c in cats:
+                if c == "fever":
+                    cat_clauses.append(or_(M.CatalogEntry.category == "fever", M.CatalogEntry.name.icontains("fever", autoescape=True)))
+                elif c == "cold":
+                    cat_clauses.append(or_(M.CatalogEntry.category == "cold", M.CatalogEntry.name.icontains("cough", autoescape=True), M.CatalogEntry.name.icontains("cold", autoescape=True)))
+                elif c == "diabetes":
+                    cat_clauses.append(or_(M.CatalogEntry.category == "diabetes", M.CatalogEntry.name.icontains("diabetes", autoescape=True)))
+                elif c == "sexual":
+                    cat_clauses.append(or_(M.CatalogEntry.category == "sexual", M.CatalogEntry.category == "sexual-wellness", M.CatalogEntry.name.icontains("sexual", autoescape=True)))
+                elif c == "sports":
+                    cat_clauses.append(or_(M.CatalogEntry.category == "sports", M.CatalogEntry.category == "wellness-fitness", M.CatalogEntry.name.icontains("sport", autoescape=True)))
+                else:
+                    cat_clauses.append(M.CatalogEntry.category == c)
+            statement = statement.where(or_(*cat_clauses))
     total = db.scalar(select(func.count()).select_from(statement.subquery()))
     rows = db.scalars(statement.order_by(M.CatalogEntry.name, M.CatalogEntry.id).offset(offset).limit(limit)).all()
     compositions = medicine_master.compositions_for(db, rows)
