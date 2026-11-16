@@ -6,6 +6,7 @@ CRITICAL ops-feed alert in production only.
 """
 import time
 
+import pytest
 from cryptography.fernet import Fernet
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
@@ -77,9 +78,13 @@ def test_report_names_keys_never_values(monkeypatch):
     assert "DPDP_ARCHIVE_KEY" in reasons and secret not in reasons
 
 
-def test_production_alert_is_raised_once_until_acknowledged(monkeypatch):
+@pytest.mark.parametrize("environment", [None, "", "production", " Production ", "prod", "staging", "typo"])
+def test_production_alert_is_raised_once_until_acknowledged(monkeypatch, environment):
     _clear(monkeypatch)
-    monkeypatch.setenv("APP_ENV", "production")
+    if environment is None:
+        monkeypatch.delenv("APP_ENV", raising=False)
+    else:
+        monkeypatch.setenv("APP_ENV", environment)
     db = _session()
     report_disabled_features(db)
     report_disabled_features(db)
