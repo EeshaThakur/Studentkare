@@ -1,6 +1,13 @@
 """'Choose for me': the rules pick a record's folder (plan tier1-record-import-2026-11-16, B)."""
 from sqlalchemy import select
-from test_document_autofile import PDF, _consent, _document, _stub_reader, _upload  # noqa: F401
+from test_document_autofile import (  # noqa: F401
+    PDF,
+    _consent,
+    _document,
+    _drain,
+    _stub_reader,
+    _upload,
+)
 from test_workflow_api import harness, login, register  # noqa: F401 - harness is a fixture
 
 from core import workflow_models as M
@@ -37,6 +44,8 @@ def test_the_file_name_picks_the_folder_and_subfolder(harness, monkeypatch):  # 
         "PRESCRIPTION", "prescription", "filename", True)
     row = _document(factory, body["id"])
     assert (row.category, row.category_source) == ("PRESCRIPTION", "auto")
+    # The worker reads the record after the upload; the item to confirm appears then.
+    _drain(factory)
     assert _review_fields(factory, row.id)["auto_category"] == "PRESCRIPTION"
     listed = client.get("/api/health/documents", headers=headers).json()["items"][0]
     assert listed["filedForYou"] is True
@@ -49,7 +58,12 @@ def test_the_text_picks_the_folder_when_the_name_says_nothing(harness, monkeypat
     user, headers = register(client, codes, "auto2@example.test")
     _consent(factory, user["id"])
     res = _upload(client, headers, name="IMG_0042.pdf", category=AUTO)
-    assert (res.json()["category"], res.json()["kind"], res.json()["matchedVia"]) == ("LAB", "blood", "ocr")
+    # At upload only the name is known, so it waits in Other; the worker's read moves it.
+    assert (res.json()["category"], res.json()["kind"]) == ("OTHER", "unfiled")
+    _drain(factory)
+    row = _document(factory, res.json()["id"])
+    assert (row.category, row.doc_kind, row.classification_source, row.category_source) == (
+        "LAB", "blood", "ocr", "auto")
 
 
 def test_nothing_matched_goes_to_other_unfiled_with_a_review_item(harness, monkeypatch):  # noqa: F811
@@ -58,6 +72,7 @@ def test_nothing_matched_goes_to_other_unfiled_with_a_review_item(harness, monke
     _user, headers = register(client, codes, "auto3@example.test")
     res = _upload(client, headers, name="IMG_4411.pdf", category=AUTO)
     assert (res.json()["category"], res.json()["kind"], res.json()["filedForYou"]) == ("OTHER", "unfiled", True)
+    _drain(factory)
     fields = _review_fields(factory, res.json()["id"])
     assert "unrecognised_record" in fields and "auto_category" not in fields
 
