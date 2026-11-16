@@ -124,6 +124,30 @@
     * {
       box-sizing: border-box;
     }
+    /* The first-paint mark. Same look as the in-app loader (design-system/feedback/BrandLoading.tsx).
+       If the app never starts, it steps aside after 12 s so the page is not covered for good. */
+    #sk-boot {
+      position: fixed; inset: 0; z-index: 2147483000;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      background: #FAF8FF;
+      animation: sk-boot-give-up 0.3s linear 12s forwards;
+    }
+    #sk-boot.sk-boot--done { opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+    .sk-boot__mark { position: relative; width: 102px; height: 102px; display: flex; align-items: center; justify-content: center; }
+    .sk-boot__halo { position: absolute; width: 96px; height: 96px; border-radius: 9999px; background: #6D5BFF; opacity: 0.25; animation: sk-boot-breathe 2.4s ease-in-out infinite; }
+    .sk-boot__orb { position: relative; width: 64px; height: 64px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 35% 30%, #A5F3FC 0%, #6D5BFF 45%, #2B20C9 100%); animation: sk-boot-breathe 2.4s ease-in-out infinite; }
+    .sk-boot__spark { animation: sk-boot-turn 12s linear infinite; }
+    .sk-boot__name { margin: 0; font-size: 13px; font-weight: 700; color: #464555; }
+    @keyframes sk-boot-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+    @keyframes sk-boot-turn { to { transform: rotate(360deg); } }
+    @keyframes sk-boot-give-up { to { opacity: 0; visibility: hidden; } }
+    @media (prefers-color-scheme: dark) {
+      #sk-boot { background: #0E1428; }
+      .sk-boot__name { color: #BCC7E2; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sk-boot__halo, .sk-boot__orb, .sk-boot__spark { animation: none; }
+    }
 
     /* Elegant themed custom scrollbars across the entire platform */
     html {
@@ -161,6 +185,17 @@
 </head>
 <body>
   <div id="root"></div>
+  <!-- First paint: the Ayush mark, shown until the app has started (src/App.tsx removes it).
+       Before this, the plain fallback text for crawlers was what people saw on every load. -->
+  <div id="sk-boot" role="status" aria-label="Loading StudentKare">
+    <div class="sk-boot__mark" aria-hidden="true">
+      <span class="sk-boot__halo"></span>
+      <span class="sk-boot__orb">
+        <svg class="sk-boot__spark" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M 12 3 v 4 M 12 17 v 4 M 3 12 h 4 M 17 12 h 4 M 5.6 5.6 l 2.8 2.8 M 15.6 15.6 l 2.8 2.8 M 5.6 18.4 l 2.8 -2.8 M 15.6 8.4 l 2.8 -2.8"></path></svg>
+      </span>
+    </div>
+    <p class="sk-boot__name" aria-hidden="true">StudentKare</p>
+  </div>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

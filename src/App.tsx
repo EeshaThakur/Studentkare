@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect, useRef } from 'react';
+import { dismissBootSplash } from '@/lib/bootSplash';
 import { LanguageProvider, useT } from './i18n';
 import { BrowserRouter, useLocation, useNavigate } from '@/core/navigation';
 import { ThemeProvider } from './theme/tokens/theme';
@@ -37,6 +38,11 @@ import './theme/indigo.css';
 
 function RouterShell() {
   const auth = useAuth();
+  // The first-paint mark (index.html) stays until the session check has answered, then the app takes over.
+  const sessionChecked = auth.status !== 'loading';
+  useEffect(() => {
+    if (sessionChecked) dismissBootSplash();
+  }, [sessionChecked]);
   const t = useT();
   const location = useLocation();
   const routerNav = useNavigate();
