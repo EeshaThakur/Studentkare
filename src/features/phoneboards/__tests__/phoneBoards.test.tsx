@@ -2,6 +2,8 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as http from '@/data/services/http';
+import { invalidateSessionScope, setSessionAccount } from '@/core/session/sessionScope';
+import { recordsExportFixture } from '@/data/repositories/__tests__/recordsExportFixture';
 import { translate } from '@/i18n';
 import type { MessageKey } from '@/i18n';
 
@@ -52,7 +54,7 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOS
 const secondsAgo = (days: number) => Math.floor(Date.now() / 1000) - days * 86_400;
 
 beforeEach(() => { api.mockReset(); Object.defineProperty(navigator, 'onLine', { configurable: true, value: true }); });
-afterEach(cleanup);
+afterEach(() => { cleanup(); invalidateSessionScope(); });
 
 describe('Your Care', () => {
   const links = { appointments: vi.fn(), records: vi.fn(), devices: vi.fn(), movement: vi.fn(), refill: vi.fn(), labTests: vi.fn(), emergencyCard: vi.fn(), pass: vi.fn(), crisis: vi.fn(), more: vi.fn() };
@@ -240,7 +242,8 @@ describe('Profile and account details', () => {
   });
 
   it('export: prepares the real export and hands it over; fails calmly', async () => {
-    const data = { user: {}, documents: [], readings: [], policies: [] };
+    const data = recordsExportFixture();
+    setSessionAccount(data.user.id);
     serve({ '/health/documents': { items: [], total: 9 }, '/records/export': data });
     const save = vi.fn();
     const { unmount } = render(<DataExportBoard links={{ save }} />);

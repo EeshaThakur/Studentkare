@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { observer } from 'mobx-react-lite';
 import { useT } from '@/i18n';
+import { useAsyncOwner } from '@/core/session/useAsyncOwner';
+import type { RecordsExport } from '@/data/repositories/RecordsExportRepository';
 import type { MessageKey } from '@/i18n';
 import { Button, Chip, ErrorState, OfflineBanner, Sheet, Skeleton, TextField } from '@/design-system';
 import { Icon, Icon3d } from '@/design-system/icons';
@@ -26,7 +28,7 @@ export interface HealthVaultLinks {
   /** Add a document: the report upload (web) or the camera capture (app). Omitted: no Add. */
   addDocument?: () => void;
   /** Save the export the server returned as a file (web). Omitted: no Export. */
-  saveExport?: (data: unknown) => void;
+  saveExport?: (data: RecordsExport) => void;
   /** Open a document's file by its id. Omitted: no Download. */
   download?: (documentId: string) => void;
   visitSummaries?: () => void;
@@ -164,10 +166,14 @@ const VaultBody = observer(function VaultBody({ viewModel: vm, online, links, ta
   const canWrite = online;
   const reason = t('m2v.up.needsConnection');
   const revokeOutcome = vm.revokeOutcome;
+  const captureOwner = useAsyncOwner();
 
   const exportAll = async () => {
+    const current = captureOwner();
+    if (!current()) return;
     setExportFailed(false);
     const data = await vm.exportAll();
+    if (!current()) return;
     if (data === null) { setExportFailed(true); return; }
     links.saveExport?.(data);
   };

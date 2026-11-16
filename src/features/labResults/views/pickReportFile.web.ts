@@ -20,6 +20,7 @@ export function pickReportFile(kind: keyof typeof REPORT_ACCEPT): Promise<Picked
       if (!file) { resolve(null); return; }
       resolve({ name: file.name, append: (form) => form.append('file', file) });
     };
+    input.oncancel = () => resolve(null);
     input.click();
   });
 }
