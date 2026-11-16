@@ -25,6 +25,7 @@ export const publicRoutes: RoutePath[] = [
   'news',
   'partnerships',
   'partnerships/apply',
+  'plans',
   'pricing',
   'privacy',
   'series',

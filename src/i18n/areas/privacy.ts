@@ -3,7 +3,9 @@
  * Legal documents (audit H2; plans tier1-canvas-wp03 D3-4/D3-5 and wp06 D6-10,
  * amended 2026-10-23). English is the source; Telugu and Hindi are unreviewed
  * first drafts. The optional-purpose wording ("privacy.purpose.*") is versioned:
- * change it → change OPTIONAL_CONSENT_VERSION in backend/services/consent_ledger.py.
+ * change it → change its purpose's version in backend/services/consent_ledger.py.
+ * Document-analysis wording: Krishna Tejas approval confirmed by the owner
+ * 2026-11-15; this does not change the review status of existing translations.
  * None of this is legal text: the notice, terms and grievance officer come only
  * from the documents a super admin publishes.
  */
@@ -39,11 +41,14 @@ export const privacyEn = {
   'privacy.optional.never': 'Never turned on',
   'privacy.optional.saving': 'Saving…',
   'privacy.optional.failed': 'That didn’t save, so nothing changed. Try again.',
+  'privacy.optional.unconfirmed': 'We couldn’t confirm that change. Refresh your consents before trying again.',
   'privacy.optional.donorFirst': 'Register as a donor first',
   'privacy.optional.walletFromCard': 'Add from your emergency card',
 
   'privacy.purpose.AYUSH_HISTORY.title': 'Keep my Ayush chats',
   'privacy.purpose.AYUSH_HISTORY.body': 'Keeps the words of your Ayush chats so it can follow up. Turning it off stops keeping them and erases the ones already kept.',
+  'privacy.purpose.DOCUMENT_AI_ANALYSIS.title': 'Search my documents with AI',
+  'privacy.purpose.DOCUMENT_AI_ANALYSIS.body': 'Lets Ask Ayush use AI to search text from your uploaded records. Studentkare stores searchable text passages, which the configured AI service may process. When enabled, scanned records may also be sent to AXISS’s document-reading service. Turning this off stops creating and searching these passages and deletes those already stored. Your uploaded records and existing results stay.',
   'privacy.purpose.BLOOD_DONOR_CONTACT.title': 'Blood donor contact',
   'privacy.purpose.BLOOD_DONOR_CONTACT.body': 'Lists you as a donor to your campus health team and lets a blood SOS message you. Turning it off takes you out of every match at once.',
   'privacy.purpose.PICKUP_LOCATION.title': 'Dorm pickup location',
@@ -63,6 +68,7 @@ export const privacyEn = {
 
   'privacy.history.title': 'Full record',
   'privacy.history.caption': 'Every consent on record for your account, newest first',
+  'privacy.history.otherPurpose': 'Other recorded consent',
   'privacy.history.what': 'What',
   'privacy.history.wording': 'Wording',
   'privacy.history.given': 'Given',
@@ -171,10 +177,13 @@ export const privacyTe: Record<keyof typeof privacyEn, string> = {
   'privacy.optional.never': 'ఎప్పుడూ ఆన్ చేయలేదు',
   'privacy.optional.saving': 'సేవ్ అవుతోంది…',
   'privacy.optional.failed': 'సేవ్ కాలేదు, కాబట్టి ఏదీ మారలేదు. మళ్లీ ప్రయత్నించండి.',
+  'privacy.optional.unconfirmed': 'ఈ మార్పు జరిగిందో నిర్ధారించలేకపోయాం. మళ్లీ ప్రయత్నించే ముందు మీ సమ్మతుల జాబితాను రీఫ్రెష్ చేయండి.',
   'privacy.optional.donorFirst': 'ముందు దాతగా నమోదు చేసుకోండి',
   'privacy.optional.walletFromCard': 'మీ ఎమర్జెన్సీ కార్డు నుండి జోడించండి',
 
   'privacy.purpose.AYUSH_HISTORY.title': 'నా Ayush చాట్‌లను ఉంచు',
+  'privacy.purpose.DOCUMENT_AI_ANALYSIS.title': 'AIతో నా పత్రాల్లో వెతకండి',
+  'privacy.purpose.DOCUMENT_AI_ANALYSIS.body': 'మీరు అప్‌లోడ్ చేసిన రికార్డుల పాఠ్యంలో AIతో వెతకడానికి Ask Ayushకు అనుమతిస్తుంది. వెతకగల పాఠ్య భాగాలను Studentkare నిల్వ చేస్తుంది; కాన్ఫిగర్ చేసిన AI సేవ వాటిని ప్రాసెస్ చేయవచ్చు. సేవ ప్రారంభించబడినప్పుడు, స్కాన్ చేసిన రికార్డులను AXISS పత్రాలను చదివే సేవకు కూడా పంపవచ్చు. దీన్ని ఆఫ్ చేస్తే ఈ పాఠ్య భాగాలను కొత్తగా తయారు చేయడం, వెతకడం ఆగుతాయి; ఇప్పటికే నిల్వ చేసిన భాగాలు తొలగిపోతాయి. మీ అప్‌లోడ్ చేసిన రికార్డులు, ఇప్పటికే ఉన్న ఫలితాలు అలాగే ఉంటాయి.',
   'privacy.purpose.AYUSH_HISTORY.body': 'Ayush ఫాలో అప్ చేయడానికి మీ చాట్‌లలోని మాటలను ఉంచుతుంది. ఆఫ్ చేస్తే ఉంచడం ఆగిపోతుంది, ఇప్పటికే ఉంచినవి చెరిపేస్తాం.',
   'privacy.purpose.BLOOD_DONOR_CONTACT.title': 'రక్తదాత సంప్రదింపు',
   'privacy.purpose.BLOOD_DONOR_CONTACT.body': 'మీ క్యాంపస్ హెల్త్ టీమ్‌కు మిమ్మల్ని దాతగా చూపిస్తుంది, బ్లడ్ SOS మీకు సందేశం పంపగలదు. ఆఫ్ చేస్తే ప్రతి మ్యాచ్ నుంచి వెంటనే తొలగిస్తాం.',
@@ -195,6 +204,7 @@ export const privacyTe: Record<keyof typeof privacyEn, string> = {
 
   'privacy.history.title': 'పూర్తి నమోదు',
   'privacy.history.caption': 'మీ ఖాతాకు నమోదైన ప్రతి సమ్మతి, కొత్తవి ముందు',
+  'privacy.history.otherPurpose': 'ఇతర నమోదైన సమ్మతి',
   'privacy.history.what': 'ఏమిటి',
   'privacy.history.wording': 'పదాలు',
   'privacy.history.given': 'ఇచ్చినది',
@@ -303,10 +313,13 @@ export const privacyHi: Record<keyof typeof privacyEn, string> = {
   'privacy.optional.never': 'कभी चालू नहीं की',
   'privacy.optional.saving': 'सहेज रहे हैं…',
   'privacy.optional.failed': 'सहेजा नहीं जा सका, इसलिए कुछ नहीं बदला। फिर कोशिश करें।',
+  'privacy.optional.unconfirmed': 'इस बदलाव की पुष्टि नहीं हो सकी। दोबारा कोशिश करने से पहले अपनी सहमति की सूची रीफ़्रेश करें।',
   'privacy.optional.donorFirst': 'पहले दाता के रूप में पंजीकरण करें',
   'privacy.optional.walletFromCard': 'अपने इमरजेंसी कार्ड से जोड़ें',
 
   'privacy.purpose.AYUSH_HISTORY.title': 'मेरी Ayush चैट रखें',
+  'privacy.purpose.DOCUMENT_AI_ANALYSIS.title': 'मेरे दस्तावेज़ों में AI से खोज',
+  'privacy.purpose.DOCUMENT_AI_ANALYSIS.body': 'Ask Ayush को आपके अपलोड किए गए रिकॉर्ड के टेक्स्ट में AI से खोज करने की अनुमति देता है। Studentkare खोजने योग्य टेक्स्ट के हिस्से रखता है, जिन्हें कॉन्फ़िगर की गई AI सेवा प्रोसेस कर सकती है। सेवा चालू होने पर स्कैन किए गए रिकॉर्ड AXISS की दस्तावेज़ पढ़ने वाली सेवा को भी भेजे जा सकते हैं। इसे बंद करने पर ये हिस्से बनाना और खोजना रुकता है और पहले से रखे हिस्से मिट जाते हैं। आपके अपलोड किए गए रिकॉर्ड और मौजूदा परिणाम बने रहते हैं।',
   'privacy.purpose.AYUSH_HISTORY.body': 'Ayush फ़ॉलो-अप कर सके, इसलिए आपकी चैट के शब्द रखता है। बंद करने पर रखना बंद होता है और पहले से रखे शब्द मिटा दिए जाते हैं।',
   'privacy.purpose.BLOOD_DONOR_CONTACT.title': 'रक्तदाता संपर्क',
   'privacy.purpose.BLOOD_DONOR_CONTACT.body': 'आपको अपनी कैंपस हेल्थ टीम के लिए दाता के रूप में दिखाता है और ब्लड SOS आपको संदेश भेज सकता है। बंद करने पर आप तुरंत हर मिलान से हट जाते हैं।',
@@ -327,6 +340,7 @@ export const privacyHi: Record<keyof typeof privacyEn, string> = {
 
   'privacy.history.title': 'पूरा रिकॉर्ड',
   'privacy.history.caption': 'आपके खाते पर दर्ज हर सहमति, नई पहले',
+  'privacy.history.otherPurpose': 'अन्य दर्ज सहमति',
   'privacy.history.what': 'क्या',
   'privacy.history.wording': 'शब्दावली',
   'privacy.history.given': 'दी',

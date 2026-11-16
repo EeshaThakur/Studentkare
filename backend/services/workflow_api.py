@@ -204,7 +204,7 @@ def documents(
 ):
     stmt = select(M.Document.id, M.Document.title, M.Document.category, M.Document.filename, M.Document.mime_type,
                   M.Document.created_at, M.Document.doc_kind, M.Document.classification_source,
-                  M.Document.kind_verified).where(M.Document.account_id == user["id"])
+                  M.Document.kind_verified, M.Document.category_source).where(M.Document.account_id == user["id"])
     total = db.scalar(select(func.count()).select_from(M.Document).where(M.Document.account_id == user["id"]))
     rows = db.execute(stmt.order_by(M.Document.created_at.desc()).offset(offset).limit(limit)).all()
     # How many of the owner's documents are in each category (M2Profile's document cards).
@@ -215,7 +215,9 @@ def documents(
                    "mimeType": row.mime_type, "createdAt": row.created_at,
                    # The subfolder inside the category, how it was decided, and whether the owner set it.
                    "kind": row.doc_kind or None, "matchedVia": row.classification_source or None,
-                   "kindVerified": row.kind_verified} for row in rows],
+                   "kindVerified": row.kind_verified,
+                   # True while the folder is one we chose and the owner has not confirmed or moved it.
+                   "filedForYou": row.category_source == document_filing.CATEGORY_AUTO} for row in rows],
         "total": total,
         "categoryCounts": {str(category): int(count) for category, count in counts},
         # The subfolders each category may be filed into (services/document_classifier.KINDS),
@@ -232,13 +234,19 @@ def upload_document(response: Response, title: str = Form(..., min_length=1, max
                     user=Depends(authenticated_user), db: Session = Depends(workflow_db)):
     if not title.strip():
         raise HTTPException(422, "Enter a record title.")
-    if category not in {"LAB", "PRESCRIPTION", "VACCINE", "CAMP_REPORT", "DISCHARGE_SUMMARY", "OTHER"}:
+    classifier = document_filing.classifier
+    # "Choose for me" (AUTO): the rules pick the folder; the six folders are the student's own pick.
+    choose_for_me = category == classifier.AUTO
+    if not choose_for_me and category not in classifier.CATEGORIES:
         raise HTTPException(422, "Choose a supported record category.")
     content = upload_files.read_capped(file.file, 10 * 1024 * 1024, "Files must be 10 MB or smaller.")
-    if not upload_files.declared_type_matches(content, file.content_type, upload_files.DOCUMENT_TYPES):
-        raise HTTPException(422, "Upload a valid PDF, PNG, or JPEG file.")
+    # The stored type is the one the bytes are, never the one the sender declared.
+    mime_type = upload_files.vault_document_type(content, file.content_type)
+    if not mime_type:
+        raise HTTPException(422, "Upload a valid PDF, PNG, JPEG, or Word (.docx) file.")
     # A prescription is never stored unscanned: no offline bypass for that category, in any environment.
-    scan_file_for_viruses(content, allow_offline_bypass=category != "PRESCRIPTION")
+    # A "Choose for me" upload may be filed as a prescription, so it gets the same strict scan.
+    scan_file_for_viruses(content, allow_offline_bypass=category != "PRESCRIPTION" and not choose_for_me)
     # The same bytes again in the same category are the same record: return it, store
     # nothing (checked after the scan, so a duplicate is never a way round it).
     digest = document_filing.checksum(content)
@@ -246,14 +254,18 @@ def upload_document(response: Response, title: str = Form(..., min_length=1, max
     if duplicate_of:
         intake_id = db.scalar(select(M.DocumentIntake.id).where(M.DocumentIntake.document_id == duplicate_of)
                               .order_by(M.DocumentIntake.created_at).limit(1))
-        existing = db.execute(select(M.Document.doc_kind, M.Document.classification_source)
-                              .where(M.Document.id == duplicate_of)).one()
+        existing = db.execute(select(M.Document.doc_kind, M.Document.classification_source, M.Document.category,
+                                     M.Document.category_source).where(M.Document.id == duplicate_of)).one()
         response.status_code = 200
         return {"id": duplicate_of, "intakeId": intake_id, "duplicate": True, "kind": existing.doc_kind,
-                "matchedVia": existing.classification_source or None}
+                "matchedVia": existing.classification_source or None, "category": existing.category,
+                "filedForYou": existing.category_source == document_filing.CATEGORY_AUTO}
     filename = upload_files.safe_filename(file.filename, "record")
+    if choose_for_me:
+        category = document_filing.starting_category(filename)
     row = M.Document(id=new_id(), account_id=user["id"], title=title.strip(), category=category, filename=filename,
-                     mime_type=file.content_type, content=content, created_at=time.time(), checksum_sha256=digest)
+                     category_source=document_filing.CATEGORY_AUTO if choose_for_me else "",
+                     mime_type=mime_type, content=content, created_at=time.time(), checksum_sha256=digest)
     db.add(row)
     audit(db, user, "DOCUMENT_UPLOADED", row.id)
     # The record is the student's from here on: committed before anything is read, filed
@@ -267,10 +279,11 @@ def upload_document(response: Response, title: str = Form(..., min_length=1, max
         db.rollback()
         logger.warning("document intake failed after upload: %s", type(exc).__name__)
         intake_id = None
-    filed = db.execute(select(M.Document.doc_kind, M.Document.classification_source)
-                       .where(M.Document.id == document_id)).one()
+    filed = db.execute(select(M.Document.doc_kind, M.Document.classification_source, M.Document.category,
+                              M.Document.category_source).where(M.Document.id == document_id)).one()
     return {"id": document_id, "intakeId": intake_id, "duplicate": False, "kind": filed.doc_kind or "unfiled",
-            "matchedVia": filed.classification_source or None}
+            "matchedVia": filed.classification_source or None, "category": filed.category,
+            "filedForYou": filed.category_source == document_filing.CATEGORY_AUTO}
 
 
 def _queue_intake(db, user, row) -> str:
@@ -295,6 +308,33 @@ def _queue_intake(db, user, row) -> str:
         from services import personal_document_rag
         personal_document_rag.index_document(db, row.id, user["id"], result["text"])
     return intake_id
+
+
+class DocumentCategoryInput(StrictModel):
+    category: str = Field(min_length=1, max_length=30)
+
+
+@router.patch("/health/documents/{document_id}/category")
+def set_document_category(document_id: str, data: DocumentCategoryInput, user=Depends(authenticated_user),
+                          db: Session = Depends(workflow_db)):
+    """The owner puts a record in a folder themselves, or confirms the folder we chose.
+
+    Their choice is final: filing never changes it afterwards. A record moved into
+    Prescriptions is virus-scanned again with no offline bypass first, because it may have
+    been stored under a folder that allows one and a prescription is never kept unscanned.
+    """
+    row = db.scalar(select(M.Document).where(M.Document.id == document_id, M.Document.account_id == user["id"]))
+    if not row:
+        raise HTTPException(404, "Record not found.")
+    if data.category not in document_filing.classifier.CATEGORIES:
+        raise HTTPException(422, "Choose a supported record category.")
+    if data.category == "PRESCRIPTION" and row.category != "PRESCRIPTION":
+        scan_file_for_viruses(row.content, allow_offline_bypass=False)
+    document_filing.set_category(db, row, data.category)
+    audit(db, user, "DOCUMENT_CATEGORY_SET", row.id)
+    db.commit()
+    return {"id": row.id, "category": row.category, "kind": row.doc_kind or "unfiled",
+            "matchedVia": row.classification_source or None, "filedForYou": False}
 
 
 class DocumentKindInput(StrictModel):
@@ -826,15 +866,33 @@ def submit_claim(claim_id: str, user=Depends(authenticated_user), db: Session = 
 
 
 @router.get("/catalog")
-def catalog(kind: Literal["product", "lab", "consultation", "vaccine", "wellness"] | None = None, query: str = Query("", max_length=160), category: str = Query("", max_length=30), offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100), db: Session = Depends(commerce_db)):
+def catalog(kind: str | None = None, query: str = Query("", max_length=160), category: str = Query("", max_length=200), offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100), db: Session = Depends(commerce_db)):
     statement = select(M.CatalogEntry).join(M.Account, M.Account.id == M.CatalogEntry.provider_id).where(M.CatalogEntry.active.is_(True), M.Account.active.is_(True))
     if kind:
-        statement = statement.where(M.CatalogEntry.kind == kind)
+        kinds = [k.strip() for k in kind.split(",") if k.strip() and k.strip() != "all"]
+        if kinds:
+            statement = statement.where(M.CatalogEntry.kind.in_(kinds))
     if query:
         # Brand, name or category, or a salt in the linked medicine ("paracetamol" finds every brand of it).
         statement = statement.where(or_(M.CatalogEntry.name.icontains(query, autoescape=True), M.CatalogEntry.brand.icontains(query, autoescape=True), M.CatalogEntry.category.icontains(query, autoescape=True), medicine_master.salt_match(query)))
     if category:
-        statement = statement.where(M.CatalogEntry.category == category)
+        cats = [c.strip() for c in category.split(",") if c.strip() and c.strip() != "all"]
+        if cats:
+            cat_clauses = []
+            for c in cats:
+                if c == "fever":
+                    cat_clauses.append(or_(M.CatalogEntry.category == "fever", M.CatalogEntry.name.icontains("fever", autoescape=True)))
+                elif c == "cold":
+                    cat_clauses.append(or_(M.CatalogEntry.category == "cold", M.CatalogEntry.name.icontains("cough", autoescape=True), M.CatalogEntry.name.icontains("cold", autoescape=True)))
+                elif c == "diabetes":
+                    cat_clauses.append(or_(M.CatalogEntry.category == "diabetes", M.CatalogEntry.name.icontains("diabetes", autoescape=True)))
+                elif c == "sexual":
+                    cat_clauses.append(or_(M.CatalogEntry.category == "sexual", M.CatalogEntry.category == "sexual-wellness", M.CatalogEntry.name.icontains("sexual", autoescape=True)))
+                elif c == "sports":
+                    cat_clauses.append(or_(M.CatalogEntry.category == "sports", M.CatalogEntry.category == "wellness-fitness", M.CatalogEntry.name.icontains("sport", autoescape=True)))
+                else:
+                    cat_clauses.append(M.CatalogEntry.category == c)
+            statement = statement.where(or_(*cat_clauses))
     total = db.scalar(select(func.count()).select_from(statement.subquery()))
     rows = db.scalars(statement.order_by(M.CatalogEntry.name, M.CatalogEntry.id).offset(offset).limit(limit)).all()
     compositions = medicine_master.compositions_for(db, rows)

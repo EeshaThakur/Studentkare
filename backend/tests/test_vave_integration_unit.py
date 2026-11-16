@@ -5,8 +5,20 @@ and JSONL Audit Logging.
 """
 import os
 
+import pytest
+from test_workflow_api import harness
+
+from core import settings_registry as R
 from services.agents.hitl_approval_agent import hitl_approval_agent
 from services.agents.medical_guard import ActionRiskLevel, PermissionScope, medical_guard
+
+
+@pytest.fixture(autouse=True)
+def _readable_safety_state(harness, monkeypatch):
+    monkeypatch.setattr("services.db_sql.SessionLocal", harness[1])
+    R.reset_cache()
+    yield
+    R.reset_cache()
 
 
 def test_medical_guard_action_classification():

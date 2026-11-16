@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLanguage, useT } from '@/i18n';
 import type { MessageKey } from '@/i18n';
@@ -38,17 +38,21 @@ const REQUIRED_TITLES: Record<string, MessageKey> = {
   ADULT_18_PLUS: 'member.consent.adult.title',
 };
 
-const purposeTitle = (purpose: string): MessageKey =>
-  REQUIRED_TITLES[purpose] ?? (`privacy.purpose.${purpose}.title` as MessageKey);
-
 /** The 3D tile each optional purpose carries on the board (T1Privacy). */
-const PURPOSE_ART: Record<OptionalPurpose, { icon: SkIconName; hue: ServiceHue }> = {
-  AYUSH_HISTORY: { icon: 'sparkle', hue: 'indigo' },
-  BLOOD_DONOR_CONTACT: { icon: 'droplet', hue: 'rose' },
-  PICKUP_LOCATION: { icon: 'home-2', hue: 'sky' },
-  SEASONAL_EDUCATION: { icon: 'sun', hue: 'amber' },
-  PREVENTIVE_OFFERS: { icon: 'heart-plus', hue: 'teal' },
-  WALLET_GOOGLE: { icon: 'devices', hue: 'blue' },
+const PURPOSE_DETAILS: Record<OptionalPurpose, { icon: SkIconName; hue: ServiceHue; title: MessageKey; body: MessageKey }> = {
+  AYUSH_HISTORY: { icon: 'sparkle', hue: 'indigo', title: 'privacy.purpose.AYUSH_HISTORY.title', body: 'privacy.purpose.AYUSH_HISTORY.body' },
+  BLOOD_DONOR_CONTACT: { icon: 'droplet', hue: 'rose', title: 'privacy.purpose.BLOOD_DONOR_CONTACT.title', body: 'privacy.purpose.BLOOD_DONOR_CONTACT.body' },
+  DOCUMENT_AI_ANALYSIS: { icon: 'sparkle', hue: 'indigo', title: 'privacy.purpose.DOCUMENT_AI_ANALYSIS.title', body: 'privacy.purpose.DOCUMENT_AI_ANALYSIS.body' },
+  PICKUP_LOCATION: { icon: 'home-2', hue: 'sky', title: 'privacy.purpose.PICKUP_LOCATION.title', body: 'privacy.purpose.PICKUP_LOCATION.body' },
+  SEASONAL_EDUCATION: { icon: 'sun', hue: 'amber', title: 'privacy.purpose.SEASONAL_EDUCATION.title', body: 'privacy.purpose.SEASONAL_EDUCATION.body' },
+  PREVENTIVE_OFFERS: { icon: 'heart-plus', hue: 'teal', title: 'privacy.purpose.PREVENTIVE_OFFERS.title', body: 'privacy.purpose.PREVENTIVE_OFFERS.body' },
+  WALLET_GOOGLE: { icon: 'devices', hue: 'blue', title: 'privacy.purpose.WALLET_GOOGLE.title', body: 'privacy.purpose.WALLET_GOOGLE.body' },
+};
+
+const purposeTitle = (purpose: string): MessageKey => {
+  const required = Object.entries(REQUIRED_TITLES).find(([key]) => key === purpose);
+  const optional = Object.entries(PURPOSE_DETAILS).find(([key]) => key === purpose);
+  return required?.[1] ?? optional?.[1].title ?? 'privacy.history.otherPurpose';
 };
 
 /**
@@ -68,7 +72,16 @@ function ConsentSwitch({ title, on, working, onFlip, disabled, testID }: { title
       accessibilityLabel={`${title} ${state}`}
       aria-label={`${title} ${state}`}
       accessibilityState={{ checked: on, disabled: disabled || working, busy: working }}
-      {...(Platform.OS === 'web' ? { 'aria-busy': working } : {})}
+      {...(Platform.OS === 'web' ? {
+        'aria-busy': working,
+        // react-native-web's Pressable handles Enter, but Space only for button roles.
+        onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+          if (event.key === ' ') event.preventDefault();
+        },
+        onKeyUp: (event: React.KeyboardEvent<HTMLElement>) => {
+          if (event.key === ' ' && !disabled && !working) onFlip();
+        },
+      } : {})}
       disabled={disabled || working}
       onPress={onFlip}
       style={({ focused }: PressState) => [styles.switch, focused ? focusRing : null, disabled ? styles.switchOff : null]}
@@ -94,7 +107,8 @@ function ConsentSwitch({ title, on, working, onFlip, disabled, testID }: { title
  * the board's timeline (M2Timeline), newest first as the server sends it.
  *
  * React Native, so Expo can register it (phase 4). Every title, wording and
- * notice line is the same i18n value as before; no switch is pre-ticked and
+ * notice line comes from i18n; document-purpose wording reviewed by Krishna
+ * Tejas (approval confirmed by the owner 2026-11-15). No switch is pre-ticked and
  * a row draws only the state the server replied with, never optimistically.
  */
 export function PrivacyConsentView({ repository = privacyRepository, wide = false, links = {} }: { repository?: Repository; wide?: boolean; links?: PrivacyConsentLinks }): React.ReactElement {
@@ -113,20 +127,49 @@ export function PrivacyConsentView({ repository = privacyRepository, wide = fals
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState<OptionalPurpose | null>(null);
   const [failed, setFailed] = useState<OptionalPurpose | null>(null);
+  const request = useRef(0);
+  const changing = useRef(false);
 
   const load = useCallback(() => {
+    const current = ++request.current;
+    changing.current = false;
+    setBusy(null);
     setError(false);
     setData(null);
-    repository.consents().then(setData, () => setError(true));
+    repository.consents().then((result) => {
+      if (current !== request.current) return;
+      setData(result);
+      setFailed(null);
+    }, () => {
+      if (current === request.current) setError(true);
+    });
   }, [repository]);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+    return () => { request.current += 1; };
+  }, [load]);
 
   const flip = (purpose: OptionalPurpose, granted: boolean) => {
+    if (!online || !data || error || changing.current || !data.optional.some((item) => item.purpose === purpose && item.canGiveHere)) return;
+    changing.current = true;
+    const current = ++request.current;
     setBusy(purpose);
     setFailed(null);
     repository.change(purpose, granted, lang)
-      .then(setData, () => setFailed(purpose))
-      .finally(() => setBusy(null));
+      .then((result) => {
+        if (current === request.current) setData(result);
+      }, () => {
+        if (current !== request.current) return;
+        // The server may have committed: require a fresh ledger before another change.
+        setData(null);
+        setError(true);
+        setFailed(purpose);
+      })
+      .finally(() => {
+        if (current !== request.current) return;
+        changing.current = false;
+        setBusy(null);
+      });
   };
 
   const required = data ? (
@@ -178,9 +221,10 @@ export function PrivacyConsentView({ repository = privacyRepository, wide = fals
         </View>
       </View>
       {data.optional.map((item, index) => {
-        const title = t(`privacy.purpose.${item.purpose}.title` as MessageKey);
+        const art = PURPOSE_DETAILS[item.purpose];
+        const title = t(art.title);
         const working = busy === item.purpose;
-        const art = PURPOSE_ART[item.purpose];
+        const ownScreen = item.purpose === 'BLOOD_DONOR_CONTACT' || item.purpose === 'WALLET_GOOGLE';
         const whenOn = item.on
           ? (item.givenAt ? t('privacy.optional.given', { date: dateOf(item.givenAt, lang), version: item.version ?? '' }) : t('privacy.optional.givenEarlier'))
           : null;
@@ -190,14 +234,13 @@ export function PrivacyConsentView({ repository = privacyRepository, wide = fals
             <M2Tile3d icon={art.icon} hue={art.hue} size={40} />
             <View style={styles.grow}>
               <Text style={m2Text.cardTitle}>{title}</Text>
-              <Text style={m2Text.body}>{t(`privacy.purpose.${item.purpose}.body` as MessageKey)}</Text>
+              <Text style={m2Text.body}>{t(art.body)}</Text>
               {whenOn ? <Text style={[m2Text.meta, styles.on]}>{whenOn}</Text> : null}
               <Text style={m2Text.meta}>{whenOff}</Text>
-              {failed === item.purpose ? <Text role="alert" accessibilityRole="alert" style={styles.failed}>{t('privacy.optional.failed')}</Text> : null}
               {!online ? <Text style={m2Text.meta}>{t('common.retryConnection')}</Text> : null}
             </View>
-            {item.canGiveHere ? (
-              <ConsentSwitch title={title} on={item.on} working={working} disabled={!online} onFlip={() => flip(item.purpose, !item.on)} testID={`privacy-switch-${item.purpose}`} />
+            {item.canGiveHere || !ownScreen ? (
+              <ConsentSwitch title={title} on={item.on} working={working} disabled={!item.canGiveHere || !online || busy !== null} onFlip={() => flip(item.purpose, !item.on)} testID={`privacy-switch-${item.purpose}`} />
             ) : (
               // Given on its own screen first: the donor page, or the emergency card's wallet field picker. Under the words on a phone, beside them wider.
               <View style={wide ? null : styles.underWords}>
@@ -242,6 +285,7 @@ export function PrivacyConsentView({ repository = privacyRepository, wide = fals
   const states = (
     <>
       {!online ? <OfflineBanner message={t('common.retryConnection')} /> : null}
+      {failed ? <Text role="alert" accessibilityRole="alert" style={styles.failed}>{t('privacy.optional.unconfirmed')}</Text> : null}
       {error ? <M2Card style={styles.card}><ErrorState title={t('privacy.error.title')} body={t('privacy.error.body')} retryLabel={t('common.tryAgain')} onRetry={load} /></M2Card> : null}
       {!error && !data ? <M2Card style={styles.card}><Skeleton label={t('privacy.loading')} lines={['70%', '100%', '90%', '60%']} /></M2Card> : null}
     </>

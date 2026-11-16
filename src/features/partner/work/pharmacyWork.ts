@@ -11,6 +11,13 @@ import { apiRequest } from '@/data/services/http';
  * prescriber decides a substitution; the pharmacy only proposes one.
  */
 
+export interface SubstitutionApproval {
+  id: string;
+  status: 'APPROVED';
+  decidedBy: string;
+  decidedAt: number;
+}
+
 export interface DispenseItem {
   id: string;
   genericName: string;
@@ -23,6 +30,10 @@ export interface DispenseItem {
   scheduleClass: string;
   registerRequired: boolean;
   substitutionAllowed: boolean;
+  /** Present on effective fulfilment lines; the initial RX review remains original. */
+  originalGenericName?: string;
+  originalBrandName?: string;
+  substitution?: SubstitutionApproval | null;
 }
 
 export interface Dispense {
@@ -64,7 +75,8 @@ export interface RegisterEntry {
   verifiedBy: string;
   verifiedAt: number | null;
   dispensedAt: number;
-  items: Array<{ genericName: string; strength: string; quantity: number; scheduleClass: string }>;
+  items: Array<{ genericName: string; strength: string; quantity: number; scheduleClass: string;
+    originalGenericName?: string; originalBrandName?: string; substitution?: SubstitutionApproval | null }>;
 }
 
 export function loadRegister(signal?: AbortSignal): Promise<{ items: RegisterEntry[]; total: number }> {

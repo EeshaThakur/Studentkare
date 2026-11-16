@@ -84,10 +84,66 @@ export interface Icon3dProps extends A11y {
 }
 
 /** Glossy 3D icon tile. Use only where the design shows one. */
-export function Icon3d({ name, size = 72, live = false, ...rest }: Icon3dProps) {
-  const svg = skIcons3d[name];
-  if (!svg) return null;
-  return <Raw svg={live ? svg.replace('class="ski ', 'class="ski is-live ') : svg} size={size} kind="3d" name={name} {...rest} />;
+/**
+ * The colour of each tile family (the `--pN` at the end of a tile's name), as
+ * a light and a deep stop from the service palette.
+ */
+const ORB_PALETTES: Readonly<Record<string, readonly [string, string]>> = {
+  p1: ['var(--sk-color-service-rose)', 'var(--sk-color-service-rose-deep)'],
+  p2: ['var(--sk-color-service-amber)', 'var(--sk-color-service-amber-deep)'],
+  p3: ['var(--sk-color-service-orange)', 'var(--sk-color-service-orange-deep)'],
+  p4: ['var(--sk-color-service-indigo)', 'var(--sk-color-brand-navy-light)'],
+  p5: ['var(--sk-color-service-green)', 'var(--sk-color-service-green-deep)'],
+};
+
+/** "vault-alt--p4" is the line icon "vault-alt" in palette "p4". */
+function orbParts(name: SkIcon3dName): { icon: SkIconName; palette: string } {
+  const [icon, palette = 'p4'] = String(name).split('--');
+  return { icon: icon as SkIconName, palette };
+}
+
+/** How much of its box the orb fills (the old tile left room for its shadow). */
+const ORB_FILL = 0.86;
+const ORB_GLYPH = 0.5;
+const ORB_INK = 'var(--sk-color-on-hero)';
+
+/**
+ * An icon tile, drawn as a round gradient orb with a white line icon: the same
+ * shape as the Ayush mark. Founder decision, 2026-11-15: flat icons on
+ * gradients everywhere, no 3D tiles. The names are unchanged (briefs and
+ * check-icons still refer to them); `live` is kept for callers and no longer
+ * animates anything.
+ */
+export function Icon3d({ name, size = 72, label, style, className, testID }: Icon3dProps) {
+  if (!skIcons3d[name]) return null;
+  const { icon, palette } = orbParts(name);
+  const [light, deep] = ORB_PALETTES[palette] ?? ORB_PALETTES.p4;
+  const orb = Math.round(size * ORB_FILL);
+  const glyph = Math.round(orb * ORB_GLYPH);
+  const def = skIcons[icon];
+  return (
+    <span
+      style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: size, height: size, flexShrink: 0, ...style }}
+      className={className}
+      data-testid={testID}
+      data-icon={`3d:${name}`}
+      {...a11y(label)}
+    >
+      <span style={{
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: orb, height: orb,
+        borderRadius: '50%', backgroundColor: deep, backgroundImage: `radial-gradient(circle at 35% 30%, ${light} 0%, ${deep} 58%, ${deep} 100%)`,
+      }}>
+        {/* Drawn here, without its own data-icon, so the tile counts as one icon and not two. */}
+        {def ? (
+          <svg width={glyph} height={glyph} viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+            fill={def.mode === 'line' ? 'none' : ORB_INK} stroke={def.mode === 'line' ? ORB_INK : 'none'}
+            strokeWidth={def.mode === 'line' ? 2 : undefined} strokeLinecap="round" strokeLinejoin="round">
+            {def.els.map(([tag, attrs], i) => React.createElement(tag, { key: i, ...attrs }))}
+          </svg>
+        ) : null}
+      </span>
+    </span>
+  );
 }
 
 export interface GlyphProps extends A11y { name: SkGlyphName; size?: number }

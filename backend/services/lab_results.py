@@ -31,6 +31,7 @@ Rules this module keeps:
 """
 from __future__ import annotations
 
+import json
 import re
 import time
 import uuid
@@ -70,6 +71,7 @@ NAME_KEY_PREFIX = "name:"
 # superscripts, brackets, hyphen and spaces. Anything else is a typing slip.
 UNIT_PATTERN = re.compile(r"^[A-Za-z0-9µμ%/^.*×·²³⁹\-\[\]() ]*$")
 MAX_IDS = 200
+DRAFT_ID_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "studentkare:labdraft")
 
 Code = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 TestName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -136,6 +138,7 @@ class ValueRow(ValueFields):
 
 
 class DraftInput(StrictModel):
+    requestId: Identifier | None = None
     collectedOn: date
     labName: LabName = ""
     rows: list[ValueFields] = Field(min_length=1, max_length=MAX_IDS)
@@ -387,8 +390,9 @@ def set_pinned(body: PinnedInput, user=Depends(require_student), db: Session = D
 # --- the Check step: drafts from an owned report ---------------------------------------------------------
 
 
-def _owned_report(db: Session, account_id: str, document_id: str) -> M.Document:
-    doc = db.scalar(select(M.Document).where(M.Document.id == document_id, M.Document.account_id == account_id))
+def _owned_report(db: Session, account_id: str, document_id: str, *, lock: bool = False) -> M.Document:
+    query = select(M.Document).where(M.Document.id == document_id, M.Document.account_id == account_id)
+    doc = db.scalar(query.with_for_update() if lock else query)
     if doc is None:
         raise HTTPException(404, "Report not found.")
     if doc.category != REPORT_CATEGORY:
@@ -417,7 +421,27 @@ def report_results(document_id: str, user=Depends(require_student), db: Session 
 
 @router.post("/health/documents/{document_id}/lab-results", status_code=201)
 def add_drafts(document_id: str, body: DraftInput, user=Depends(require_student), db: Session = Depends(workflow_db)):
-    _owned_report(db, user["id"], document_id)
+    _owned_report(db, user["id"], document_id, lock=True)
+    batch_id = uuid.uuid5(DRAFT_ID_NAMESPACE, json.dumps([user["id"], document_id, body.requestId])).hex if body.requestId else None
+    ids = [f"{batch_id}:{index}" if batch_id else _new_id() for index in range(len(body.rows))]
+    replay = {row.id: row for row in db.scalars(select(M.LabResult).where(
+        M.LabResult.id.like(f"{batch_id}:%") if batch_id else M.LabResult.id.in_(ids),
+    )).all()}
+    if replay:
+        # An idempotency key is scoped to one account/report/batch shape and
+        # may never silently reuse another payload or recreate part of a batch.
+        expected = [(fields.testCode, fields.testName, fields.valueNumeric, fields.valueText, fields.unit,
+                     fields.refLow, fields.refHigh, fields.refText, body.collectedOn, body.labName)
+                    for fields in body.rows]
+        actual = [(row.test_code, row.test_name_as_printed, row.value_numeric, row.value_text, row.unit,
+                   row.ref_low, row.ref_high, row.ref_text, row.collected_on, row.lab_name)
+                  for item_id in ids if (row := replay.get(item_id)) is not None]
+        if len(replay) != len(ids) or actual != expected or any(
+                row.account_id != user["id"] or row.document_id != document_id for row in replay.values()):
+            raise HTTPException(409, "LAB_DRAFT_REQUEST_CONFLICT")
+        created = [replay[item_id] for item_id in ids]
+        refs = _references(db, created)
+        return {"documentId": document_id, "items": [result_payload(row, refs) for row in created]}
     existing = len(_report_rows(db, user["id"], document_id))
     maximum = setting("lab_results.max_rows_per_report", db)
     if existing + len(body.rows) > maximum:
@@ -429,11 +453,11 @@ def add_drafts(document_id: str, body: DraftInput, user=Depends(require_student)
     _check_codes(db, rows)
     now = time.time()
     created = [M.LabResult(
-        id=_new_id(), account_id=user["id"], test_code=row.testCode, test_name_as_printed=row.testName,
+        id=item_id, account_id=user["id"], test_code=row.testCode, test_name_as_printed=row.testName,
         value_numeric=row.valueNumeric, value_text=row.valueText, unit=row.unit, ref_low=row.refLow,
         ref_high=row.refHigh, ref_text=row.refText, collected_on=row.collectedOn, lab_name=row.labName,
         source=STUDENT_CONFIRMED, document_id=document_id, lab_order_id=None, status=DRAFT, created_at=now,
-        confirmed_at=None) for row in rows]
+        confirmed_at=None) for item_id, row in zip(ids, rows, strict=True)]
     db.add_all(created)
     _audit(db, user, "LAB_RESULTS_DRAFTED", document_id)
     db.commit()

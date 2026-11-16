@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { QUIET, useSlow } from '@/design-system/feedback/useSlow';
 import { useT } from '@/i18n';
 import type { MessageKey } from '@/i18n';
 import { Icon } from '@/design-system/icons';
@@ -13,13 +14,13 @@ import { LabBookingOverlay } from '@/features/labBooking/views/LabBookingOverlay
 import { rememberListing } from '@/features/phoneKit/listingCache';
 import type { ShopFilter } from '@/features/m2store/data/storeArt';
 import { navigate } from '@/lib/utils/workflowRouting';
-import { sortItems } from '../../data/studentWebData';
+import { maxQuantity, sortItems } from '../../data/studentWebData';
 import type { SortOrder } from '../../data/studentWebData';
 import { EmptyPanel, ErrorPanel, LoadingRows, OfflinePanel } from '../parts';
 import { ShopSearch, cannotAdd, itemArt, kindLabel, useAddToCart } from './shopShared';
 import { CartBar, CartRail, showCartRail } from './ShopCartRail';
 import { GenericsTable, WebShopFront } from './WebShopFront';
-import { SHOP_KINDS, ShopFilterPanel, ShopHelpRail, asShopKind } from './WebSearchResultsView';
+import { QUERY_CATEGORY_MAP, SHOP_KINDS, ShopFilterPanel, ShopHelpRail, asShopKind, getCategoryLabel } from './WebSearchResultsView';
 import type { ShopKind } from './WebSearchResultsView';
 import { WebProductView } from './WebProductView';
 
@@ -36,16 +37,82 @@ const CELL = { flexGrow: 1 } as const;
  * that the art is a drawing, and what kind of listing it is. Its one action is
  * Add (products) or Book a slot (labs, consults, vaccines).
  */
-function ShopCard({ item, inCart, onOpen, onAdd }: { item: LiveCatalogItem; inCart: boolean; onOpen: () => void; onAdd: () => void }) {
+function ShopCard({
+  item,
+  quantity,
+  onOpen,
+  onAdd,
+  onSetQuantity,
+}: {
+  item: LiveCatalogItem;
+  quantity: number;
+  onOpen: () => void;
+  onAdd: () => void;
+  onSetQuantity: (qty: number) => void;
+}) {
   const t = useT();
   const off = discountPercent(item.mrpPaise, item.pricePaise);
   const availability = item.kind === 'product'
     ? (item.stock > 0 ? t('shopweb.card.available', { count: item.stock }) : t('shop.outOfStock'))
     : item.kind === 'vaccine' ? t('shopweb.card.eligibility') : t('shopweb.card.providerBooking');
-  let action: string;
-  if (item.kind === 'product') action = inCart ? t('shopweb.card.inCart') : t('shopweb.card.add');
-  else if (item.kind === 'lab') action = t('shopweb.card.bookSlot');
-  else action = inCart ? t('shopweb.card.inCart') : t('shopweb.card.bookSlot');
+
+  const inCart = quantity > 0;
+  const max = maxQuantity(item);
+
+  let action: React.ComponentProps<typeof M2ProductCard>['action'];
+  let stepper: React.ComponentProps<typeof M2ProductCard>['stepper'];
+
+  if (item.kind === 'product') {
+    if (inCart) {
+      stepper = {
+        quantity,
+        onIncrease: onAdd,
+        onDecrease: () => onSetQuantity(quantity - 1),
+        decreaseLabel: t('cart.decrease', { name: item.name }),
+        increaseLabel: t('cart.increase', { name: item.name }),
+        countLabel: t('cart.inCart', { count: quantity }),
+        max,
+        disabled: quantity >= max,
+      };
+    } else {
+      action = {
+        label: t('shopweb.card.add'),
+        spoken: `${t('shopweb.card.add')}, ${item.name}`,
+        onPress: onAdd,
+        disabled: cannotAdd(item),
+        tone: 'outline',
+      };
+    }
+  } else if (item.kind === 'lab') {
+    action = {
+      label: t('shopweb.card.bookSlot'),
+      spoken: `${t('shopweb.card.bookSlot')}, ${item.name}`,
+      onPress: onAdd,
+      tone: 'positive',
+    };
+  } else {
+    // consultation or vaccine
+    if (inCart) {
+      stepper = {
+        quantity,
+        onIncrease: () => {},
+        onDecrease: () => onSetQuantity(0),
+        decreaseLabel: t('cart.decrease', { name: item.name }),
+        increaseLabel: t('cart.increase', { name: item.name }),
+        countLabel: t('cart.inCart', { count: quantity }),
+        max: 1,
+        disabled: true,
+      };
+    } else {
+      action = {
+        label: t('shopweb.card.bookSlot'),
+        spoken: `${t('shopweb.card.bookSlot')}, ${item.name}`,
+        onPress: onAdd,
+        tone: 'positive',
+      };
+    }
+  }
+
   return (
     <M2ProductCard
       testID={`m2w-card-${item.id}`}
@@ -64,14 +131,27 @@ function ShopCard({ item, inCart, onOpen, onAdd }: { item: LiveCatalogItem; inCa
       footnote={item.requiresPrescription ? t('m2.med.rxNeeded') : t(kindLabel(item.kind))}
       onOpen={onOpen}
       label={`${item.name}, ${item.pack}, ${money(item.pricePaise)}`}
-      // Starts with what it shows (label-in-name, WCAG 2.5.3), then which item.
-      action={{ label: action, spoken: `${action}, ${item.name}`, onPress: onAdd, disabled: cannotAdd(item), tone: item.kind === 'product' ? 'outline' : 'positive' }}
+      action={action}
+      stepper={stepper}
     />
   );
 }
 
-interface Filters { q: string; kind: ShopKind; category: string }
-type FilterPatch = Partial<Filters> & { product?: string | null };
+interface Filters {
+  q: string;
+  kind: ShopKind;
+  kinds: ShopKind[];
+  category: string;
+  categories: string[];
+}
+type FilterPatch = Partial<{
+  q: string;
+  kind: ShopKind | string;
+  kinds: ShopKind[];
+  category: string;
+  categories: string[];
+  product?: string | null;
+}>;
 
 /**
  * /shop above phone width, in the Mobile 2.0 language (canvas 3b WebShop,
@@ -87,7 +167,34 @@ type FilterPatch = Partial<Filters> & { product?: string | null };
  */
 export function WebShopView({ signedIn = true }: { signedIn?: boolean }) {
   const [params, setParams] = useSearchParams();
-  const filters: Filters = { q: params.get('q') ?? '', kind: asShopKind(params.get('kind')), category: params.get('category') ?? 'all' };
+  const rawQ = params.get('q') ?? '';
+  const rawKind = params.get('kind') ?? '';
+  const rawCategory = params.get('category') ?? '';
+
+  const kinds: ShopKind[] = rawKind
+    ? (rawKind.split(',').map((k) => k.trim()).filter((k) => (SHOP_KINDS as readonly string[]).includes(k) && k !== 'all') as ShopKind[])
+    : [];
+  const singleKind: ShopKind = kinds.length === 1 ? kinds[0] : (kinds.length === 0 ? asShopKind(params.get('kind')) : 'all');
+
+  let categories: string[] = rawCategory
+    ? rawCategory.split(',').map((c) => c.trim()).filter((c) => c && c !== 'all')
+    : [];
+
+  const qLower = rawQ.trim().toLowerCase();
+  const mappedCategory = QUERY_CATEGORY_MAP[qLower];
+  if (mappedCategory && !categories.includes(mappedCategory)) {
+    categories = [mappedCategory, ...categories];
+  }
+
+  const category = categories.length > 0 ? categories.join(',') : 'all';
+
+  const filters: Filters = {
+    q: rawQ,
+    kind: singleKind,
+    kinds,
+    category,
+    categories,
+  };
   const productId = params.get('product');
   const [labItem, setLabItem] = useState<LiveCatalogItem | null>(null);
   // A lab test is booked as a lab order (slot, address, pay), never a cart line; signing in comes first.
@@ -99,9 +206,28 @@ export function WebShopView({ signedIn = true }: { signedIn?: boolean }) {
       if (value === undefined) return;
       if (value === null || value === empty) next.delete(key); else next.set(key, value);
     };
+
+    if (patch.kinds !== undefined) {
+      if (patch.kinds.length === 0) {
+        next.delete('kind');
+      } else {
+        next.set('kind', patch.kinds.join(','));
+      }
+    } else if (patch.kind !== undefined) {
+      set('kind', patch.kind, 'all');
+    }
+
+    if (patch.categories !== undefined) {
+      if (patch.categories.length === 0) {
+        next.delete('category');
+      } else {
+        next.set('category', patch.categories.join(','));
+      }
+    } else if (patch.category !== undefined) {
+      set('category', patch.category, 'all');
+    }
+
     set('q', patch.q, '');
-    set('kind', patch.kind, 'all');
-    set('category', patch.category, 'all');
     set('product', patch.product, '');
     if (patch.product === undefined) next.delete('product');
     setParams(next);
@@ -121,8 +247,33 @@ export function WebShopView({ signedIn = true }: { signedIn?: boolean }) {
 }
 
 const countPath = (filters: Filters, kind: ShopKind) => `/catalog?limit=1&offset=0${query(filters, kind)}`;
-function query(filters: Filters, kind: ShopKind): string {
-  return `${filters.q ? `&query=${encodeURIComponent(filters.q)}` : ''}${kind !== 'all' ? `&kind=${kind}` : ''}${filters.category !== 'all' ? `&category=${encodeURIComponent(filters.category)}` : ''}`;
+function query(filters: Filters, targetKind?: ShopKind): string {
+  const parts: string[] = [];
+  const isMappedCategoryQuery = filters.q && Boolean(QUERY_CATEGORY_MAP[filters.q.trim().toLowerCase()]);
+
+  if (filters.q && (!isMappedCategoryQuery || filters.categories.length <= 1)) {
+    parts.push(`query=${encodeURIComponent(filters.q)}`);
+  }
+
+  if (targetKind && targetKind !== 'all') {
+    parts.push(`kind=${targetKind}`);
+  } else if (!targetKind) {
+    if (filters.kinds && filters.kinds.length > 0) {
+      parts.push(`kind=${encodeURIComponent(filters.kinds.join(','))}`);
+    } else if (filters.kind && filters.kind !== 'all') {
+      parts.push(`kind=${encodeURIComponent(filters.kind)}`);
+    }
+  }
+
+  if (filters.categories && filters.categories.length > 0) {
+    if (!filters.q || filters.categories.length > 1 || !isMappedCategoryQuery) {
+      parts.push(`category=${encodeURIComponent(filters.categories.join(','))}`);
+    }
+  } else if (filters.category && filters.category !== 'all') {
+    parts.push(`category=${encodeURIComponent(filters.category)}`);
+  }
+
+  return parts.length > 0 ? `&${parts.join('&')}` : '';
 }
 
 function ShopBrowse({ signedIn, filters, onFilter, onOpen, onBookLab }: {
@@ -132,9 +283,9 @@ function ShopBrowse({ signedIn, filters, onFilter, onOpen, onBookLab }: {
   const online = useOnline();
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState<SortOrder>('name');
-  const filterKey = `${filters.q}|${filters.kind}|${filters.category}`;
+  const filterKey = `${filters.q}|${filters.kinds.join(',')}|${filters.kind}|${filters.categories.join(',')}|${filters.category}`;
   useEffect(() => { setPage(0); }, [filterKey]);
-  const results = useApiResource<{ items: LiveCatalogItem[]; total: number }>(`/catalog?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}${query(filters, filters.kind)}`);
+  const results = useApiResource<{ items: LiveCatalogItem[]; total: number }>(`/catalog?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}${query(filters)}`);
   const all = useApiResource<{ total: number }>(countPath(filters, 'all'));
   const products = useApiResource<{ total: number }>(countPath(filters, 'product'));
   const labs = useApiResource<{ total: number }>(countPath(filters, 'lab'));
@@ -143,14 +294,87 @@ function ShopBrowse({ signedIn, filters, onFilter, onOpen, onBookLab }: {
   const counts = { all: all.data?.total, product: products.data?.total, lab: labs.data?.total, consultation: consults.data?.total, vaccine: vaccines.data?.total };
   const items = useMemo(() => sortItems(results.data?.items ?? [], sort), [results.data, sort]);
   const total = results.data?.total ?? 0;
-  const { add, inCart, toast } = useAddToCart(onBookLab, signedIn ? undefined : showCartRail);
-  const filtered = filters.kind !== 'all' || filters.category !== 'all';
+  const { add, inCart, getQuantity, setQuantity, toast } = useAddToCart(onBookLab, signedIn ? undefined : showCartRail);
+  const filtered = filters.kinds.length > 0 || filters.kind !== 'all' || filters.categories.length > 0 || filters.category !== 'all';
   const front = !filters.q && !filtered && page === 0;
 
+  const handleToggleKind = (k: ShopKind) => {
+    if (k === 'all') {
+      onFilter({ kinds: [], kind: 'all' });
+      return;
+    }
+    const currentKinds = filters.kinds.length > 0 ? filters.kinds : (filters.kind !== 'all' ? [filters.kind] : []);
+    const exists = currentKinds.includes(k);
+    const nextKinds = exists ? currentKinds.filter((item) => item !== k) : [...currentKinds, k];
+    onFilter({
+      kinds: nextKinds,
+      kind: nextKinds.length === 1 ? nextKinds[0] : (nextKinds.length === 0 ? 'all' : undefined),
+    });
+  };
+
+  const handleToggleCategory = (cat: string) => {
+    if (cat === 'all') {
+      const patch: FilterPatch = { categories: [], category: 'all' };
+      if (filters.q && QUERY_CATEGORY_MAP[filters.q.trim().toLowerCase()]) {
+        patch.q = '';
+      }
+      onFilter(patch);
+      return;
+    }
+
+    const currentCats = filters.categories;
+    const exists = currentCats.includes(cat);
+    let nextCats: string[];
+    let nextQ: string | undefined = undefined;
+
+    if (exists) {
+      nextCats = currentCats.filter((item) => item !== cat);
+      if (filters.q && QUERY_CATEGORY_MAP[filters.q.trim().toLowerCase()] === cat) {
+        nextQ = '';
+      }
+    } else {
+      nextCats = [...currentCats, cat];
+      if (filters.q && QUERY_CATEGORY_MAP[filters.q.trim().toLowerCase()]) {
+        nextQ = '';
+      }
+    }
+
+    onFilter({
+      categories: nextCats,
+      category: nextCats.length > 0 ? nextCats.join(',') : 'all',
+      ...(nextQ !== undefined ? { q: nextQ } : {}),
+    });
+  };
+
+  const handleClearAll = () => {
+    onFilter({
+      q: '',
+      kind: 'all',
+      kinds: [],
+      category: 'all',
+      categories: [],
+    });
+  };
+
+  const handleRemoveQuery = () => {
+    const patch: FilterPatch = { q: '' };
+    const mapped = QUERY_CATEGORY_MAP[filters.q.trim().toLowerCase()];
+    if (mapped) {
+      const nextCats = filters.categories.filter((c) => c !== mapped);
+      patch.categories = nextCats;
+      patch.category = nextCats.length > 0 ? nextCats.join(',') : 'all';
+    }
+    onFilter(patch);
+  };
+
   const applyFilter = (filter: ShopFilter | { kind: 'product' | 'lab' }) => {
-    if ('kind' in filter) onFilter({ kind: filter.kind, category: 'all', q: '' });
-    else if ('category' in filter) onFilter({ kind: 'product', category: filter.category, q: '' });
-    else onFilter({ q: filter.query, kind: 'all', category: 'all' });
+    if ('kind' in filter) {
+      onFilter({ kind: filter.kind, kinds: [filter.kind], category: 'all', categories: [], q: '' });
+    } else if ('category' in filter) {
+      onFilter({ kind: 'product', kinds: ['product'], category: filter.category, categories: [filter.category], q: '' });
+    } else {
+      onFilter({ q: filter.query, kind: 'all', kinds: [], category: 'all', categories: [] });
+    }
   };
 
   const rail: ServiceTile[] = [
@@ -159,15 +383,32 @@ function ShopBrowse({ signedIn, filters, onFilter, onOpen, onBookLab }: {
       label: t(({ all: 'm2w.rail.all', product: 'm2.svc.medicines', lab: 'm2.svc.labs', consultation: 'm2.svc.consults', vaccine: 'm2.svc.vaccines' } as const)[id]),
       icon: ({ all: 'star', product: 'pill-3', lab: 'lab', consultation: 'stetho', vaccine: 'syringe' } as const)[id],
       hue: ({ all: 'indigo', product: 'teal', lab: 'violet', consultation: 'blue', vaccine: 'amber' } as const)[id],
-      onPress: () => onFilter({ kind: id, category: 'all' }),
+      onPress: () => onFilter({ kind: id, kinds: id === 'all' ? [] : [id], category: 'all', categories: [] }),
     })),
     { key: 'rx', label: t('m2w.rail.rx'), icon: 'doc-upload', hue: 'green', onPress: () => navigate('prescriptions') },
   ];
 
   let heading: string;
-  if (filters.q) heading = t('sw.search.heading', { query: filters.q });
-  else heading = filters.kind === 'all' ? t('shopweb.catalog.heading.shopAll') : t(`shopweb.catalog.heading.${filters.kind}` as MessageKey);
+  if (filters.q && !filters.categories.includes(QUERY_CATEGORY_MAP[filters.q.trim().toLowerCase()] ?? '')) {
+    heading = t('sw.search.heading', { query: filters.q });
+  } else if (filters.categories.length === 1) {
+    heading = getCategoryLabel(filters.categories[0], t);
+  } else if (filters.categories.length > 1) {
+    heading = t('sw.search.filtersLabel');
+  } else if (filters.kinds.length === 1) {
+    heading = t(`shopweb.catalog.heading.${filters.kinds[0]}` as MessageKey);
+  } else {
+    heading = filters.kind === 'all' ? t('shopweb.catalog.heading.shopAll') : t(`shopweb.catalog.heading.${filters.kind}` as MessageKey);
+  }
   const countLine = results.data ? (filters.q ? t('sw.search.count', { count: total }) : t('shopweb.catalog.countShop', { count: total })) : t('shopweb.catalog.loading');
+
+  const hasActiveFilters = Boolean(
+    filters.q ||
+    filters.kinds.length > 0 ||
+    (filters.kind && filters.kind !== 'all') ||
+    filters.categories.length > 0 ||
+    (filters.category && filters.category !== 'all')
+  );
 
   let body: React.ReactNode = null;
   if (!online && (results.error || results.loading)) body = <OfflinePanel onRetry={results.reload} />;
@@ -189,7 +430,13 @@ function ShopBrowse({ signedIn, filters, onFilter, onOpen, onBookLab }: {
         {items.map((item, index) => (
           <li key={item.id}>
             <Rise index={Math.min(index, RISE_STEPS)} style={CELL}>
-              <ShopCard item={item} inCart={inCart(item)} onOpen={() => onOpen(item)} onAdd={() => add(item)} />
+              <ShopCard
+                item={item}
+                quantity={getQuantity(item)}
+                onOpen={() => onOpen(item)}
+                onAdd={() => add(item)}
+                onSetQuantity={(q) => setQuantity(item, q)}
+              />
             </Rise>
           </li>
         ))}
@@ -219,11 +466,16 @@ function ShopBrowse({ signedIn, filters, onFilter, onOpen, onBookLab }: {
       <div className="sk-m2w-browse">
         <ShopFilterPanel
           kind={filters.kind}
+          kinds={filters.kinds}
           category={filters.category}
+          categories={filters.categories}
           sort={sort}
           counts={counts}
-          onKind={(kind) => onFilter({ kind })}
-          onCategory={(category) => onFilter({ category })}
+          onKind={(kind) => onFilter({ kind, kinds: kind === 'all' ? [] : [kind] })}
+          onToggleKind={handleToggleKind}
+          onCategory={(category) => onFilter({ category, categories: category === 'all' ? [] : [category] })}
+          onToggleCategory={handleToggleCategory}
+          onClearAll={handleClearAll}
           onSort={setSort}
         />
         <section className="sk-m2w-results" aria-labelledby="sk-m2w-results-title">
@@ -232,10 +484,59 @@ function ShopBrowse({ signedIn, filters, onFilter, onOpen, onBookLab }: {
               {front ? <h2 id="sk-m2w-results-title" className="sk-m2w-h2">{heading}</h2> : <h1 id="sk-m2w-results-title" className="sk-m2w-h1">{heading}</h1>}
               <p className="sk-m2w-meta">{countLine}</p>
             </div>
-            {filters.category !== 'all' || filters.q ? (
-              <div className="sk-m2w-active">
-                <span>{t('shopweb.filter.showing', { what: filters.q ? `“${filters.q}”` : t(`shopweb.category.${filters.category}` as MessageKey) })}</span>
-                <button type="button" className="sk-m2w-chip" onClick={() => onFilter({ q: '', kind: 'all', category: 'all' })}>{t('shopweb.filter.clear')}<Icon name="x" size={14} /></button>
+            {hasActiveFilters ? (
+              <div className="sk-m2w-active-filters" role="region" aria-label={t('sw.search.filtersLabel')}>
+                <div className="sk-m2w-active-chips">
+                  {filters.q && !filters.categories.includes(QUERY_CATEGORY_MAP[filters.q.trim().toLowerCase()] ?? '') ? (
+                    <span className="sk-m2w-filter-tag">
+                      <span>{`“${filters.q}”`}</span>
+                      <button
+                        type="button"
+                        className="sk-m2w-filter-tag__remove"
+                        aria-label={`${t('shopweb.filter.clear')} ${filters.q}`}
+                        onClick={handleRemoveQuery}
+                      >
+                        <Icon name="x" size={12} />
+                      </button>
+                    </span>
+                  ) : null}
+
+                  {filters.kinds.map((k) => (
+                    <span key={k} className="sk-m2w-filter-tag">
+                      <span>{t(`shopweb.tabs.${k}` as MessageKey)}</span>
+                      <button
+                        type="button"
+                        className="sk-m2w-filter-tag__remove"
+                        aria-label={`${t('shopweb.filter.clear')} ${t(`shopweb.tabs.${k}` as MessageKey)}`}
+                        onClick={() => handleToggleKind(k)}
+                      >
+                        <Icon name="x" size={12} />
+                      </button>
+                    </span>
+                  ))}
+
+                  {filters.categories.map((c) => (
+                    <span key={c} className="sk-m2w-filter-tag">
+                      <span>{getCategoryLabel(c, t)}</span>
+                      <button
+                        type="button"
+                        className="sk-m2w-filter-tag__remove"
+                        aria-label={`${t('shopweb.filter.clear')} ${getCategoryLabel(c, t)}`}
+                        onClick={() => handleToggleCategory(c)}
+                      >
+                        <Icon name="x" size={12} />
+                      </button>
+                    </span>
+                  ))}
+
+                  <button
+                    type="button"
+                    className="sk-m2w-filter-tag__clear"
+                    onClick={handleClearAll}
+                  >
+                    {t('shopweb.filter.clear')}
+                  </button>
+                </div>
               </div>
             ) : null}
           </div>

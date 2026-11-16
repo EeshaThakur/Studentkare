@@ -12,9 +12,10 @@ Reading a value::
     points = setting("rewards.referral_points", db)
 
 ``setting`` returns the super admin's override when one is stored and valid, and
-the declared default otherwise. A stored value that fails its declaration (wrong
+the declared default otherwise. Safety gates declare a separate failure default
+for unreadable or invalid state. A stored value that fails its declaration (wrong
 type, out of bounds, not an allowed value) is never used: the read falls back to
-the default (fail closed) and one ATTENTION ops-feed event is raised for that key
+its declared fallback and one ATTENTION ops-feed event is raised for that key
 until someone acknowledges it.
 
 Overrides are edited only through ``PATCH /api/ops/settings/{key}``
@@ -76,6 +77,7 @@ class Setting:
     maximum: float | None = None
     allowed: tuple[str, ...] = ()
     public: bool = False
+    failure_default: Any = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -127,7 +129,7 @@ REGISTRY: dict[str, Setting] = {}
 
 def declare(key: str, type: str, default: Any, *, description: str, area: str, unit: str = "",
             minimum: float | None = None, maximum: float | None = None, allowed: tuple[str, ...] = (),
-            public: bool = False) -> Setting:
+            public: bool = False, failure_default: Any = None) -> Setting:
     """Add one declaration. Refuses a duplicate key, a bad key, or a default that fails its own rules."""
     if key in REGISTRY:
         raise ValueError(f"setting {key} is declared twice")
@@ -142,8 +144,11 @@ def declare(key: str, type: str, default: Any, *, description: str, area: str, u
     if not description.strip() or not area.strip():
         raise ValueError(f"setting {key} needs a description and an owning area")
     decl = Setting(key=key, type=type, default=default, description=description, area=area, unit=unit,
-                   minimum=minimum, maximum=maximum, allowed=tuple(allowed), public=public)
+                   minimum=minimum, maximum=maximum, allowed=tuple(allowed), public=public,
+                   failure_default=failure_default)
     validate(decl, default)
+    if failure_default is not None:
+        validate(decl, failure_default)
     REGISTRY[key] = decl
     return decl
 
@@ -289,9 +294,11 @@ declare("newsroom.words_per_minute", INT, 200, area="newsroom", unit="words per 
 # Times are in platform.default_timezone (IST).
 declare("autopilot.kill_switch", BOOL, False, area="autopilot",
         description="Emergency stop for the content autopilot: while true it fetches, drafts and publishes nothing.")
-declare("autopilot.news_enabled", BOOL, False, area="autopilot",
+# Both lanes are on by default (Krishna, 2026-11-16: "go to admin dashboard and on the auto feature").
+# A super admin can still switch either off in Posts, Autopilot; the kill switch stops both.
+declare("autopilot.news_enabled", BOOL, True, area="autopilot",
         description="Autopilot News lane: summarise new items from the allow-listed official feeds.")
-declare("autopilot.blog_enabled", BOOL, False, area="autopilot",
+declare("autopilot.blog_enabled", BOOL, True, area="autopilot",
         description="Autopilot Blog lane: draft the week's blog posts from the topic plan.")
 declare("autopilot.news_auto_publish", BOOL, True, area="autopilot",
         description="Publish autopilot news at once when it passes the precision gate (content.precision_threshold). "
@@ -704,7 +711,7 @@ declare("privacy.deletion_grace_days", INT, 7, area="privacy", unit="days", mini
 # it (within CACHE_TTL_SECONDS) and it survives a restart. services/llm_gateway.py
 # refuses every model call while it is on. Set through POST /api/v1/ops/kill-switch
 # (and /reset), which record a reason and an audit row like any other override.
-declare("ai.kill_switch_active", BOOL, False, area="ai",
+declare("ai.kill_switch_active", BOOL, False, area="ai", failure_default=True,
         description="Emergency stop: while true, no AI model call is made anywhere on the platform.")
 
 # --- Auto-filing of uploaded health records -------------------------------------
@@ -721,6 +728,13 @@ declare("documents.backfill_page_size", INT, 200, area="documents", unit="docume
 
 # Per-account and per-sender limits on the costly or abusable endpoints (audit L6).
 # The global per-session limiter (core/rate_limiter.py) is too coarse for these.
+# Medicine hand-off in Agent Ayush (docs/plans/tier1-ayush-medicine-answers-2026-11-14.md, option A,
+# approved 2026-11-14). Off until the founder switches it on after the clinical lead has tried it (D-AM-5).
+declare("ai.ayush_medicine_handoff_enabled", BOOL, False, area="ai",
+        description="When on, a question that names a published medicine gets a link to its Medicine info page. "
+                    "Ayush quotes nothing about the medicine and no AI model is used.")
+declare("ai.ayush_medicine_handoff_links_max", INT, 3, area="ai", unit="links", minimum=1, maximum=5,
+        description="The most Medicine info links Agent Ayush offers when a question names several medicines.")
 declare("ai.ayush_questions_per_account_per_hour", INT, 30, area="ai", unit="questions per hour", minimum=5,
         maximum=500, description="Questions one account may ask Agent Ayush in an hour.")
 declare("support.inquiries_per_email_per_day", INT, 3, area="support", unit="inquiries per 24 hours", minimum=1,
@@ -949,13 +963,13 @@ def _report_invalid(session, key: str, reason: str) -> None:
     from core import workflow_models as M
     from services import ops_feed
 
-    logger.error("[SETTINGS] stored override for %s is invalid (%s); using the default", key, reason)
+    logger.error("[SETTINGS] stored override for %s is invalid (%s); using the fallback", key, reason)
     open_event = session.scalar(select(M.OpsEvent.id).where(
         M.OpsEvent.kind == INVALID_OVERRIDE_KIND, M.OpsEvent.resource_id == key,
         M.OpsEvent.acknowledged_at == 0).limit(1))
     if open_event is None:
         ops_feed.publish(session, INVALID_OVERRIDE_KIND, "ACCOUNT", severity="ATTENTION",
-                         summary=f"Setting {key} has an invalid stored override; the default is in use.",
+                         summary=f"Setting {key} has an invalid stored override; its declared fallback is in use.",
                          resource_type=OPS_RESOURCE_TYPE, resource_id=key)
 
 
@@ -964,7 +978,9 @@ def _load(db=None) -> dict[str, Any]:
 
     Reads in a session of its own (on the caller's engine when one is given), so
     reporting an invalid row never commits or rolls back the caller's work. If the
-    overrides cannot be read at all, every setting reads as its default.
+    overrides cannot be read, safety gates use their failure defaults; ordinary
+    tunables still use their normal defaults. An unreadable stop instruction
+    must never become permission to call a model.
 
     An engine whose pool hands every session the same connection (in-memory
     SQLite: StaticPool, SingletonThreadPool) has no second session to give:
@@ -999,13 +1015,15 @@ def _load(db=None) -> dict[str, Any]:
                 try:
                     values[key] = validate(decl, raw)
                 except InvalidSettingValue as exc:
+                    if decl.failure_default is not None:
+                        values[key] = decl.failure_default
                     _report_invalid(session, key, str(exc))
                     reported = True
             if reported:
                 session.commit()
-    except Exception as exc:  # noqa: BLE001 — unreadable overrides mean defaults, never a crash
-        logger.error("[SETTINGS] overrides could not be read (%s); using defaults", type(exc).__name__)
-        return {}
+    except Exception as exc:  # noqa: BLE001 — safety gates deny; ordinary tunables use defaults
+        logger.error("[SETTINGS] overrides could not be read (%s); using declared fallbacks", type(exc).__name__)
+        return {key: decl.failure_default for key, decl in REGISTRY.items() if decl.failure_default is not None}
     return values
 
 
@@ -1043,6 +1061,8 @@ def cached_setting(key: str) -> Any:
     """
     decl = get_declaration(key)
     with _lock:
+        if _cache["loaded_at"] is None and decl.failure_default is not None:
+            return decl.failure_default
         values = _cache["values"]
         return values[key] if key in values else decl.default
 

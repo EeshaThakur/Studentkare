@@ -27,7 +27,7 @@ const PUBLIC_ROUTES = [
           <a href="/">Studentkare</a>
           <a href="/shop">Shop Store</a>
           <a href="/care">Care Services</a>
-          <a href="/pricing">Pricing</a>
+          <a href="/plans">Plans</a>
           <a href="/privacy">Privacy Policy</a>
           <a href="/terms">Terms of Service</a>
         </nav>
@@ -177,7 +177,7 @@ const PUBLIC_ROUTES = [
           <a href="/">Home</a>
           <a href="/shop">Shop</a>
           <a href="/care">Care Services</a>
-          <a href="/pricing">Pricing</a>
+          <a href="/plans">Plans</a>
           <a href="/privacy">Privacy</a>
         </nav>
       </header>
@@ -207,7 +207,7 @@ const PUBLIC_ROUTES = [
           <a href="/">Home</a>
           <a href="/shop">Shop</a>
           <a href="/care">Care</a>
-          <a href="/pricing">Pricing</a>
+          <a href="/plans">Plans</a>
         </nav>
       </header>
       <main id="main-content">
@@ -226,17 +226,17 @@ const PUBLIC_ROUTES = [
     `,
   },
   {
-    path: '/pricing',
-    title: 'Studentkare Pricing — Transparent Campus Healthcare Plans',
+    path: '/plans',
+    title: 'Studentkare Plans — Transparent Campus Healthcare Plans',
     description: 'Explore transparent pricing plans for student health records, campus clinic integrations, and provider care subscriptions.',
-    canonical: 'https://studentkare.co/pricing',
+    canonical: 'https://studentkare.co/plans',
     fallbackHtml: `
       <header role="banner">
         <nav aria-label="Main Navigation">
           <a href="/">Home</a>
           <a href="/shop">Shop</a>
           <a href="/care">Care</a>
-          <a href="/pricing">Pricing</a>
+          <a href="/plans">Plans</a>
         </nav>
       </header>
       <main id="main-content">

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { invalidateSessionScope, setSessionAccount } from '@/core/session/sessionScope';
 import { ApiError } from '@/data/services/http';
 import { STEP_SOURCE_PRIORITY, byPriority, preferredProvider, sourceRank } from '../model/stepSources';
 import { connectedProviders, isHealthSourceConnected, readValues, registerHealthSource, syncToday, unregisterHealthSource } from '../sources/healthSources';
@@ -15,7 +16,8 @@ const day = (steps: number, source: SyncedDay['sources']): SyncedDay => ({
 const synced = (provider: string, body: SyncedDay) => vi.fn().mockResolvedValue({ status: 'SYNCED', provider, day: body });
 const sentBody = (request: ReturnType<typeof vi.fn>) => JSON.parse(String(request.mock.calls[0][1].body)) as Record<string, unknown>;
 
-afterEach(() => registerHealthSource(null));
+beforeEach(() => { invalidateSessionScope(); setSessionAccount('synthetic-student'); });
+afterEach(() => { registerHealthSource(null); invalidateSessionScope(); });
 
 describe('source priority', () => {
   it('is the server’s order: health store, then the phone sensor, then typed', () => {

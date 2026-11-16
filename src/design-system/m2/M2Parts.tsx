@@ -201,7 +201,7 @@ export function M2SearchField({ placeholder, label, onPress, value = '', onChang
   );
   if (onPress) {
     return (
-      <Pressable testID={testID} {...webAttrs({ role: 'search' })} accessibilityRole="search" accessibilityLabel={label} aria-label={label} onPress={onPress}
+      <Pressable testID={testID} role="button" accessibilityRole="button" accessibilityLabel={label} aria-label={label} onPress={onPress}
         style={({ focused }: PressState) => [styles.search, wide, focused ? focusRing : null]}>
         {body}
       </Pressable>
@@ -251,17 +251,34 @@ export const SOFT_TILE_COLUMNS: Readonly<Record<M2Layout, number>> = { phone: 4,
 const PERCENT = 100;
 
 /** Soft tiles with their names under them (Shop by concern, Categories): four a row on a phone, more wider. */
-export function SoftTileGrid({ items, columns, testID }: { items: readonly SoftTileItem[]; columns?: number; testID?: string }) {
-  const lift = useLift();
+export function SoftTileGrid({ items, columns, testID }: { items: readonly SoftTileItem[]; columns?: number | Partial<Record<M2Layout, number>>; testID?: string }) {
   const layout = useM2Layout();
-  const width = `${PERCENT / Math.max(1, columns ?? SOFT_TILE_COLUMNS[layout])}%` as const;
+  const reduced = useReducedMotion();
+  const colCount = typeof columns === 'number'
+    ? columns
+    : (columns?.[layout] ?? SOFT_TILE_COLUMNS[layout]);
+  const width = `${PERCENT / Math.max(1, colCount)}%` as const;
+  const isPhone = layout === 'phone';
   return (
     <View style={styles.tileGrid} testID={testID}>
       {items.map((item) => (
-        <Pressable key={item.key} role="link" accessibilityRole="link" accessibilityLabel={item.label} aria-label={item.label} onPress={item.onPress}
-          testID={`${testID ?? 'tile'}-${item.key}`} style={(state: PressState) => [styles.tileCell, { width }, lift(state)]}>
-          <SoftIcon icon={item.icon} hue={item.hue} neutral={item.neutral} />
-          <Text style={m2Text.tileLabel}>{item.label}</Text>
+        <Pressable
+          key={item.key}
+          role="link"
+          accessibilityRole="link"
+          accessibilityLabel={item.label}
+          aria-label={item.label}
+          onPress={item.onPress}
+          testID={`${testID ?? 'tile'}-${item.key}`}
+          style={({ hovered, pressed }: PressState) => [
+            styles.tileCell,
+            { width },
+            !reduced && hovered && !pressed ? styles.tileHovered : null,
+            !reduced && pressed ? styles.tilePressed : null,
+          ]}
+        >
+          <SoftIcon icon={item.icon} hue={item.hue} neutral={item.neutral} tile={isPhone ? 50 : 58} iconSize={isPhone ? 22 : 24} />
+          <Text style={m2Text.tileLabel} numberOfLines={2}>{item.label}</Text>
         </Pressable>
       ))}
     </View>
@@ -330,8 +347,25 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.s12, marginBottom: space.s12 },
   sectionLink: { minHeight: size.touchTarget, justifyContent: 'center' },
   softIcon: { alignItems: 'center', justifyContent: 'center' },
-  tileGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.s14 },
-  tileCell: { alignItems: 'center', gap: space.s6, paddingHorizontal: space.s2, minHeight: size.touchTarget, borderRadius: radius.lg },
+  tileGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.s16 },
+  tileCell: {
+    alignItems: 'center',
+    gap: space.s6,
+    paddingHorizontal: space.s4,
+    minHeight: size.touchTarget,
+    borderRadius: radius.xl,
+    backgroundColor: 'transparent',
+    ...webOnly({
+      transitionProperty: 'transform',
+      transitionDuration: `${motion.duration.fast}ms`,
+      transitionTimingFunction: motion.easing.standard,
+      WebkitTapHighlightColor: 'transparent',
+      outlineStyle: 'none',
+      cursor: 'pointer',
+    }),
+  },
+  tileHovered: { transform: [{ translateY: -3 }, { scale: 1.04 }] },
+  tilePressed: { transform: [{ scale: 0.94 }], opacity: 0.9 },
   card: { borderRadius: 22, backgroundColor: color.surface, ...shadowStyle(shadow.card) },
   notYet: { borderRadius: radius.xl, padding: space.s12, gap: space.s6, backgroundColor: color.neutralBg },
   notYetWide: { padding: space.s16 },

@@ -104,6 +104,7 @@ const transition = webOnly({
 const styles = StyleSheet.create({
   base: {
     minWidth: size.touchTarget,
+    maxWidth: '100%',
     paddingHorizontal: space.s20,
     borderRadius: radius.lg,
     borderWidth: 1,
@@ -112,10 +113,12 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
+    maxWidth: '100%',
     alignItems: 'center',
     gap: space.s8,
   },
   label: {
+    flexShrink: 1,
     fontFamily: font.family.sans,
     fontSize: font.size.body,
     fontWeight: fontWeight(font.weight.strong),

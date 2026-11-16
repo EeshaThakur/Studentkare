@@ -227,10 +227,10 @@ const LabsStep = observer(function LabsStep({ vm }: { vm: ReportUploadViewModel 
   );
 });
 
-function Checkbox({ checked, label, onChange, testID }: { checked: boolean; label: string; onChange: (next: boolean) => void; testID: string }) {
+function Checkbox({ checked, label, onChange, testID, disabled }: { checked: boolean; label: string; onChange: (next: boolean) => void; testID: string; disabled: boolean }) {
   return (
     <Pressable role="checkbox" accessibilityRole="checkbox" accessibilityLabel={label} aria-label={label} aria-checked={checked}
-      accessibilityState={{ checked }} onPress={() => onChange(!checked)} testID={testID}
+      accessibilityState={{ checked, disabled }} disabled={disabled} onPress={() => onChange(!checked)} testID={testID}
       style={({ focused }: PressState) => [styles.checkHit, focused ? focusRing : null]}>
       <View style={[styles.checkBox, checked ? styles.checkBoxOn : null]}>
         {checked ? <Icon name="check" size={16} color={color.onAction} strokeWidth={3} /> : null}
@@ -241,6 +241,7 @@ function Checkbox({ checked, label, onChange, testID }: { checked: boolean; labe
 
 const ValueRowCard = observer(function ValueRowCard({ check, row, index }: { check: ReportCheckViewModel; row: CheckRow; index: number }) {
   const t = useT();
+  const saving = check.step === 'saving';
   const problems = check.problemsOf(row.localId);
   const touched = row.ticked || row.testName !== '' || row.value !== '';
   const name = row.testName.trim() || t('m2v.up.valueN', { n: index + 1 });
@@ -251,21 +252,21 @@ const ValueRowCard = observer(function ValueRowCard({ check, row, index }: { che
   return (
     <M2Card style={[styles.rowCard, row.ticked ? styles.rowCardOn : null]} testID={`m2-upload-row-${index}`}>
       <View style={styles.rowHead}>
-        <Checkbox checked={row.ticked} label={t('m2v.up.tick', { name })} onChange={(v) => check.setTicked(row.localId, v)} testID={`m2-upload-tick-${index}`} />
+        <Checkbox checked={row.ticked} disabled={saving} label={t('m2v.up.tick', { name })} onChange={(v) => check.setTicked(row.localId, v)} testID={`m2-upload-tick-${index}`} />
         <Text style={[m2Text.cardTitle, styles.grow]} numberOfLines={1}>{name}</Text>
         <Pressable role="button" accessibilityRole="button" accessibilityLabel={t('m2v.up.remove', { name })} aria-label={t('m2v.up.remove', { name })}
-          onPress={() => check.removeRow(row.localId)} testID={`m2-upload-remove-${index}`}
+          disabled={saving} accessibilityState={{ disabled: saving }} onPress={() => check.removeRow(row.localId)} testID={`m2-upload-remove-${index}`}
           style={({ focused }: PressState) => [styles.removeHit, focused ? focusRing : null]}>
           <Text style={m2Text.link}>{t('m2v.up.removeShort')}</Text>
         </Pressable>
       </View>
-      <TextField label={t('m2v.up.test')} value={row.testName} maxLength={120} testID={`m2-upload-test-${index}`}
+      <TextField disabled={saving} label={t('m2v.up.test')} value={row.testName} maxLength={120} testID={`m2-upload-test-${index}`}
         onChangeText={(v) => check.updateRow(row.localId, { testName: v, testCode: null })} />
       {suggestions.length > 0 ? (
         <View style={styles.suggestions} {...webAttrs({ role: 'group', 'aria-label': t('m2v.up.fromList') })}>
           {suggestions.map((r) => (
             <Pressable key={r.code} role="button" accessibilityRole="button" accessibilityLabel={t('m2v.up.useTest', { name: r.displayName })}
-              aria-label={t('m2v.up.useTest', { name: r.displayName })} onPress={() => check.chooseTest(row.localId, r.code)}
+              disabled={saving} accessibilityState={{ disabled: saving }} aria-label={t('m2v.up.useTest', { name: r.displayName })} onPress={() => check.chooseTest(row.localId, r.code)}
               style={({ focused }: PressState) => [styles.suggestion, focused ? focusRing : null]}>
               <Text style={styles.suggestionText}>{r.displayName}</Text>
             </Pressable>
@@ -274,25 +275,25 @@ const ValueRowCard = observer(function ValueRowCard({ check, row, index }: { che
       ) : null}
       <View style={styles.pair}>
         <View style={styles.grow}>
-          <TextField label={t('m2v.up.value')} value={row.value} mono maxLength={60} hint={t('m2v.up.valueHint')} testID={`m2-upload-value-${index}`}
+          <TextField disabled={saving} label={t('m2v.up.value')} value={row.value} mono maxLength={60} hint={t('m2v.up.valueHint')} testID={`m2-upload-value-${index}`}
             onChangeText={(v) => check.updateRow(row.localId, { value: v })} />
         </View>
         <View style={styles.unitCol}>
-          <TextField label={t('m2v.up.unit')} value={row.unit} maxLength={40} testID={`m2-upload-unit-${index}`}
+          <TextField disabled={saving} label={t('m2v.up.unit')} value={row.unit} maxLength={40} testID={`m2-upload-unit-${index}`}
             onChangeText={(v) => check.updateRow(row.localId, { unit: v })} />
         </View>
       </View>
       <View style={styles.pair}>
         <View style={styles.grow}>
-          <TextField label={t('m2v.up.low')} value={row.refLow} mono keyboardType="numeric" maxLength={20} testID={`m2-upload-low-${index}`}
+          <TextField disabled={saving} label={t('m2v.up.low')} value={row.refLow} mono keyboardType="numeric" maxLength={20} testID={`m2-upload-low-${index}`}
             onChangeText={(v) => check.updateRow(row.localId, { refLow: v })} />
         </View>
         <View style={styles.grow}>
-          <TextField label={t('m2v.up.high')} value={row.refHigh} mono keyboardType="numeric" maxLength={20} testID={`m2-upload-high-${index}`}
+          <TextField disabled={saving} label={t('m2v.up.high')} value={row.refHigh} mono keyboardType="numeric" maxLength={20} testID={`m2-upload-high-${index}`}
             onChangeText={(v) => check.updateRow(row.localId, { refHigh: v })} />
         </View>
       </View>
-      <TextField label={t('m2v.up.rangePrinted')} value={row.refText} maxLength={80} hint={t('m2v.up.rangePrintedHint')} testID={`m2-upload-printed-${index}`}
+      <TextField disabled={saving} label={t('m2v.up.rangePrinted')} value={row.refText} maxLength={80} hint={t('m2v.up.rangePrintedHint')} testID={`m2-upload-printed-${index}`}
         onChangeText={(v) => check.updateRow(row.localId, { refText: v })} />
       {touched && problems.length > 0 ? (
         <View role="alert" accessibilityLiveRegion="polite" style={styles.problems} testID={`m2-upload-problems-${index}`}>
@@ -324,10 +325,10 @@ const CheckStep = observer(function CheckStep({ check }: { check: ReportCheckVie
         <Text style={m2Text.body}>{t('m2v.up.checkBody')}</Text>
       </Rise>
       <M2Card style={[styles.pad, styles.stackTight]} testID="m2-upload-report">
-        <TextField label={t('m2v.up.date')} value={check.collectedOn} mono maxLength={10} placeholder={t('m2v.up.datePlaceholder')} testID="m2-upload-date"
+        <TextField disabled={saving} label={t('m2v.up.date')} value={check.collectedOn} mono maxLength={10} placeholder={t('m2v.up.datePlaceholder')} testID="m2-upload-date"
           hint={t('m2v.up.dateHint')} error={check.collectedOn !== '' && !check.reportDateValid ? t('m2v.up.dateInvalid') : undefined}
           onChangeText={(v) => check.setReport({ collectedOn: v })} />
-        <TextField label={t('m2v.up.labName')} value={check.labName} maxLength={120} testID="m2-upload-lab-name"
+        <TextField disabled={saving} label={t('m2v.up.labName')} value={check.labName} maxLength={120} testID="m2-upload-lab-name"
           onChangeText={(v) => check.setReport({ labName: v })} />
       </M2Card>
       {check.rows.length === 0 ? (

@@ -23,31 +23,151 @@ export type ShopKind = 'all' | 'product' | 'lab' | 'consultation' | 'vaccine';
 export const SHOP_KINDS: readonly ShopKind[] = ['all', 'product', 'lab', 'consultation', 'vaccine'];
 export const asShopKind = (value: string | null): ShopKind => (SHOP_KINDS as readonly string[]).includes(value ?? '') ? value as ShopKind : 'all';
 
-/** Categories the catalogue uses (`shopweb.category.<id>` labels). */
-const CATEGORIES = ['vitamins', 'skin', 'devices', 'nutrition', 'first-aid', 'ayurveda', 'medicines', 'labs', 'general-care', 'diabetes', 'heart', 'stomach', 'liver', 'bone-joint', 'kidney', 'respiratory', 'eye', 'vaccines'] as const;
+/** Categories the catalogue uses, aligned with store concerns and translations. */
+export const CATEGORIES = [
+  'fever',
+  'cold',
+  'stomach',
+  'skin',
+  'vitamins',
+  'devices',
+  'first-aid',
+  'ayurveda',
+  'diabetes',
+  'eye',
+  'sexual',
+  'sports',
+  'medicines',
+  'labs',
+  'nutrition',
+  'general-care',
+  'heart',
+  'vaccines',
+] as const;
+
+export const QUERY_CATEGORY_MAP: Record<string, string> = {
+  fever: 'fever',
+  cough: 'cold',
+  cold: 'cold',
+  stomach: 'stomach',
+  diabetes: 'diabetes',
+  eye: 'eye',
+  sexual: 'sexual',
+  sports: 'sports',
+};
+
+export const CATEGORY_QUERY_MAP: Record<string, string> = {
+  fever: 'fever',
+  cold: 'cough',
+  sexual: 'sexual',
+  sports: 'sports',
+};
+
+export function getCategoryLabel(
+  value: string,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string
+): string {
+  if (value === 'all') return t('shopweb.catalog.allCategories');
+  if (value === 'fever') return t('m2.med.cat.fever');
+  if (value === 'cold') return t('m2.med.cat.cold');
+  if (value === 'stomach') return t('m2.med.cat.stomach');
+  if (value === 'skin') return t('m2.med.cat.skin');
+  if (value === 'diabetes') return t('m2.med.cat.diabetes');
+  if (value === 'eye') return t('m2.med.cat.eye');
+  if (value === 'sexual') return t('m2.med.cat.sexual');
+  if (value === 'sports') return t('m2.med.cat.sports');
+  if (value === 'devices') return t('shopweb.category.devices');
+  if (value === 'ayurveda') return t('shopweb.category.ayurveda');
+  if (value === 'first-aid') return t('shopweb.category.first-aid');
+  if (value === 'firstAid') return t('m2.med.cat.firstAid');
+  const catKey = `shopweb.category.${value}` as MessageKey;
+  const translated = t(catKey);
+  return translated !== catKey ? translated : value;
+}
 
 const KIND_ICON: Record<ShopKind, SkIconName> = { all: 'search-2', product: 'pill-2', lab: 'flask-2', consultation: 'doctor-2', vaccine: 'pipette' };
 const SORT_LABEL: Record<SortOrder, MessageKey> = { name: 'sw.search.sort.name', priceLow: 'sw.search.sort.priceLow', priceHigh: 'sw.search.sort.priceHigh' };
 
-export function ShopFilterPanel({ kind, category, sort, counts, onKind, onCategory, onSort }: {
+export function ShopFilterPanel({
+  kind,
+  kinds = [],
+  category,
+  categories = [],
+  sort,
+  counts,
+  onKind,
+  onToggleKind,
+  onCategory,
+  onToggleCategory,
+  onClearAll,
+  onSort,
+}: {
   kind: ShopKind;
+  kinds?: ShopKind[];
   category: string;
+  categories?: string[];
   sort: SortOrder;
   /** Server totals per kind for the current search and category; undefined while loading. */
   counts: Partial<Record<ShopKind, number>>;
   onKind: (kind: ShopKind) => void;
+  onToggleKind?: (kind: ShopKind) => void;
   onCategory: (category: string) => void;
+  onToggleCategory?: (category: string) => void;
+  onClearAll?: () => void;
   onSort: (sort: SortOrder) => void;
 }) {
   const t = useT();
-  const categoryLabel = (value: string) => (value === 'all' ? t('shopweb.catalog.allCategories') : t(`shopweb.category.${value}` as MessageKey));
+
+  const isKindActive = (id: ShopKind) => {
+    if (id === 'all') {
+      return kinds.length === 0 || (kinds.length === 1 && kinds[0] === 'all') || kind === 'all';
+    }
+    return kinds.includes(id) || (kinds.length === 0 && kind === id);
+  };
+
+  const handleKindClick = (id: ShopKind) => {
+    if (onToggleKind) {
+      onToggleKind(id);
+    } else {
+      onKind(id);
+    }
+  };
+
+  const isCategoryActive = (value: string) => {
+    if (value === 'all') {
+      return categories.length === 0 || (categories.length === 1 && categories[0] === 'all');
+    }
+    return categories.includes(value) || category === value;
+  };
+
+  const handleCategoryClick = (value: string) => {
+    if (onToggleCategory) {
+      onToggleCategory(value);
+    } else {
+      onCategory(value);
+    }
+  };
+
   return (
     <aside className="sk-m2w-filters" aria-label={t('sw.search.filtersLabel')}>
       <div className="sk-m2w-filters__group">
-        <span className="sk-m2w-eyebrow" id="sk-m2w-kinds">{t('m2w.show')}</span>
+        <div className="sk-m2w-filters__header">
+          <span className="sk-m2w-eyebrow" id="sk-m2w-kinds">{t('m2w.show')}</span>
+          {kinds.length > 0 && onToggleKind ? (
+            <button type="button" className="sk-m2w-clear-link" onClick={() => onToggleKind('all')}>
+              {t('shopweb.filter.clear')}
+            </button>
+          ) : null}
+        </div>
         <div className="sk-m2w-chiprow" role="group" aria-labelledby="sk-m2w-kinds">
           {SHOP_KINDS.map((id) => (
-            <button key={id} type="button" className="sk-m2w-kindbtn" aria-pressed={kind === id} onClick={() => onKind(id)}>
+            <button
+              key={id}
+              type="button"
+              className="sk-m2w-kindbtn"
+              aria-pressed={isKindActive(id)}
+              onClick={() => handleKindClick(id)}
+            >
               <Icon name={KIND_ICON[id]} size={16} />
               <span>{t(`shopweb.tabs.${id}` as MessageKey)}</span>
               <span className="sk-m2w-kindbtn__count">{counts[id] ?? '—'}</span>
@@ -56,10 +176,29 @@ export function ShopFilterPanel({ kind, category, sort, counts, onKind, onCatego
         </div>
       </div>
       <div className="sk-m2w-filters__group">
-        <span className="sk-m2w-eyebrow" id="sk-m2w-cats">{t('sw.search.category')}</span>
+        <div className="sk-m2w-filters__header">
+          <span className="sk-m2w-eyebrow" id="sk-m2w-cats">{t('sw.search.category')}</span>
+          {categories.length > 0 && (onToggleCategory || onClearAll) ? (
+            <button
+              type="button"
+              className="sk-m2w-clear-link"
+              onClick={() => (onToggleCategory ? onToggleCategory('all') : onClearAll?.())}
+            >
+              {t('shopweb.filter.clear')}
+            </button>
+          ) : null}
+        </div>
         <div className="sk-m2w-chiprow" role="group" aria-labelledby="sk-m2w-cats">
           {(['all', ...CATEGORIES] as const).map((value) => (
-            <button key={value} type="button" className="sk-m2w-chip" aria-pressed={category === value} onClick={() => onCategory(value)}>{categoryLabel(value)}</button>
+            <button
+              key={value}
+              type="button"
+              className="sk-m2w-chip"
+              aria-pressed={isCategoryActive(value)}
+              onClick={() => handleCategoryClick(value)}
+            >
+              {getCategoryLabel(value, t)}
+            </button>
           ))}
         </div>
       </div>
