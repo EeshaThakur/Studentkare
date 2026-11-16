@@ -1687,6 +1687,9 @@ class PrescriptionItem(Base):
     substitution_allowed: Mapped[bool] = mapped_column(Boolean, default=True)
     # OTC | H | H1 | X — drives the dispensing rules and the retention register.
     schedule_class: Mapped[str] = mapped_column(String(4), default="OTC")
+    # Verified at issue time. NULL means historical/unverified, never backfilled
+    # from a mutable master when deciding a new substitution.
+    medicine_identity: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
 
 
 class Dispense(Base):
@@ -1947,6 +1950,9 @@ class SubstitutionRequest(Base):
     proposed_by: Mapped[str] = mapped_column(String, default="")
     proposed_generic: Mapped[str] = mapped_column(String(160), default="")
     proposed_brand: Mapped[str] = mapped_column(String(160), default="")
+    proposed_medicine_id: Mapped[str | None] = mapped_column(String, nullable=True, default=None)
+    # Approved metadata and allergy decision evidence; historical approvals stay NULL.
+    approved_identity: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     reason: Mapped[str] = mapped_column(String(300), default="")
     status: Mapped[str] = mapped_column(String(16), default="PENDING", index=True)
     decided_by: Mapped[str] = mapped_column(String, default="")
