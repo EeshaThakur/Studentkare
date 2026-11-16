@@ -14,9 +14,9 @@ Two kinds of purpose:
 
   - ``AYUSH_HISTORY``: services/agent_ayush.history_kept reads the flag before any
     words are kept; withdrawing also clears the words already kept.
-  - ``DOCUMENT_AI_ANALYSIS``: gates whether an uploaded document is ever read, chunked
-    and embedded (docs/plans/tier1-document-rag-2026-11-04.md); withdrawing also
-    deletes every indexed chunk already stored, same shape as ``AYUSH_HISTORY``.
+  - ``DOCUMENT_AI_ANALYSIS``: gates personal-document indexing/search and configured
+    scan reading; withdrawing deletes indexed passages. Uploaded files and
+    previously extracted results remain.
   - ``PICKUP_LOCATION``: stored only; nothing reads it today (a hostel pickup carries
     the block typed into that request). Withdrawing keeps it off for when something does.
   - ``SEASONAL_EDUCATION`` / ``PREVENTIVE_OFFERS``: stored only; no sender reads them
@@ -45,6 +45,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import StrictBool
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session as DBSession
 
@@ -63,6 +64,8 @@ router = APIRouter(prefix="/api/privacy", tags=["Privacy and consent"])
 # src/i18n/areas/privacy.ts). Change that copy → change this, so each record says
 # which wording was agreed to.
 OPTIONAL_CONSENT_VERSION = "optional-2026-10-23"
+# "privacy.purpose.DOCUMENT_AI_ANALYSIS.*" in src/i18n/areas/privacy.ts.
+DOCUMENT_AI_ANALYSIS_CONSENT_VERSION = "document-analysis-2026-11-15"
 # "wlt.google.consent*" in src/i18n/areas/wallet.ts and "privacy.purpose.WALLET_GOOGLE.*"
 # (plan tier1-emergency-card-wallet-2026-10-24; legal review owed).
 WALLET_GOOGLE = "WALLET_GOOGLE"
@@ -234,7 +237,7 @@ OPTIONAL_PURPOSES: dict[str, OptionalPurpose] = {
     p.key: p for p in (
         OptionalPurpose("AYUSH_HISTORY", _read_notif("ayush_history_enabled"), _write_notif("ayush_history_enabled"), _always),
         OptionalPurpose("DOCUMENT_AI_ANALYSIS", _read_notif("document_ai_analysis_enabled"),
-                        _write_notif("document_ai_analysis_enabled"), _always),
+                        _write_notif("document_ai_analysis_enabled"), _always, DOCUMENT_AI_ANALYSIS_CONSENT_VERSION),
         OptionalPurpose("BLOOD_DONOR_CONTACT", _read_donor, _write_donor, lambda db, a: bool(_donors(db, a))),
         OptionalPurpose("PICKUP_LOCATION", _read_notif("pickup_location_enabled"), _write_notif("pickup_location_enabled"), _always),
         OptionalPurpose("PREVENTIVE_OFFERS", _read_prev("promotions_enabled"), _write_prev("promotions_enabled"), _always),
@@ -321,7 +324,7 @@ def my_consents(response: Response, user=Depends(authenticated_user), db: DBSess
 
 
 class ConsentChange(StrictModel):
-    granted: bool
+    granted: StrictBool
     # The language the student read the wording in.
     language: Literal["en", "te", "hi"] = "en"
 
