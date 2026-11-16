@@ -32,20 +32,36 @@
 ## Quick Start (Docker Compose)
 
 ```bash
-# 1. Copy environment
-cp .env.dev.example .env
-# Edit .env with your values
+# 1. Prepare a private production environment file from the skeleton.
+cp .env.prod.example .env.production
+chmod 600 .env.production
+# Replace every placeholder with vault values. Leave unused optional providers empty.
+# This file contains secrets: keep it out of Git and restrict access.
 
-# 2. Start stack
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# 2. Validate interpolation without printing the resolved secrets.
+# Compose v2.24.4+ is required for the overlay's !reset / !override tags.
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml config --quiet
 
-# 3. Verify
-curl -f http://localhost:8000/api/health
+# 3. Start stack (managed production Postgres must already be provisioned).
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+
+# 4. Verify the public web entry and its API proxy.
 curl -f http://localhost:3000
-curl -f http://localhost:9090/-/healthy
+curl -f http://localhost:3000/api/health
+# Grafana is bound to host loopback, not a public interface.
 curl -f http://localhost:3001/api/health
-docker compose ps worker   # should be "healthy" within ~1 minute
+# The API and Prometheus have no host port in the production overlay.
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml exec -T backend curl -f http://localhost:8000/api/health
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml exec -T backend curl -f http://prometheus:9090/-/healthy
+# Check service health/restarts using the same environment and overlay.
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml ps
 ```
+
+This is a Linux deployment-host shell example. A successful health response does
+not verify migrations, clinical role grants, backup restoration or live provider
+delivery; complete the corresponding runbooks before opening the service.
+See [workflow-worker.md](workflow-worker.md) for worker modes, side effects and
+the separate general/document processes.
 
 ---
 
