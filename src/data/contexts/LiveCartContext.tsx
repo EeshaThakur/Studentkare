@@ -68,7 +68,7 @@ export function persistCart(userId: string | null, lines: LiveCartLine[]): void 
   }
 }
 
-export function clearStoredCart(userId: string | null): void {
+function clearStoredCart(userId: string | null): void {
   const storage = getStorage();
   try {
     storage.removeItem(`${CART_STORAGE_PREFIX}_${userId ?? 'guest'}`);

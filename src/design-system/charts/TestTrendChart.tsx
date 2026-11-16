@@ -29,7 +29,7 @@ export interface TestTrendChartProps {
   testID?: string;
 }
 
-export function toneColour(tone: TrendTone): string {
+function toneColour(tone: TrendTone): string {
   if (tone === 'attention') return color.attention;
   if (tone === 'positive') return color.positive;
   return color.text3;

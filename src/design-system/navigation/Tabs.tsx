@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import './tabs.css';
 
-export interface TabOption<T extends string> {
+interface TabOption<T extends string> {
   id: T;
   label: string;
   /** Shown after the label, e.g. inbox filter counts. */

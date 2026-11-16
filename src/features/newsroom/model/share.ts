@@ -1,5 +1,5 @@
 import type { Lang } from '@/i18n';
-import type { PostDetail, PostTeaser } from '../data/NewsroomRepository';
+import type { PostDetail } from '../data/NewsroomRepository';
 import type { PostTemplate } from './templates';
 
 /**
@@ -103,8 +103,4 @@ export function postJsonLd(post: PostDetail, origin: string, publisher: string):
     keywords: post.tags.length ? post.tags.join(', ') : undefined,
     ...(post.reviewed?.by ? { reviewedBy: { '@type': 'Person', name: post.reviewed.by } } : {}),
   };
-}
-
-export function teaserKey(post: PostTeaser): string {
-  return `${post.section}/${post.slug}`;
 }

@@ -24,7 +24,7 @@ import {
   Info,
 } from './calculatorIcons';
 
-export type HealthToolTab = 'BODY_BMI' | 'SLEEP' | 'CARDIO' | 'VISION' | 'HYDRATION';
+type HealthToolTab = 'BODY_BMI' | 'SLEEP' | 'CARDIO' | 'VISION' | 'HYDRATION';
 
 /*
  * Each calculator describes its band in its own plain words. The core library's

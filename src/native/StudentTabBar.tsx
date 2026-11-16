@@ -47,10 +47,6 @@ const HEALTH_ROUTES: ReadonlySet<string> = new Set([
   // keep-sorted end
 ]);
 
-export function isStudentTabRoute(route: string): route is StudentTabRoute {
-  return (Object.values(STUDENT_NAV) as string[]).includes(route);
-}
-
 /** The destination a route shows as current, or null where the nav is not drawn. */
 export function studentNavKeyFor(route: string): PillNavKey | null {
   const key = (Object.keys(STUDENT_NAV) as PillNavKey[]).find((k) => STUDENT_NAV[k] === route);

@@ -8,7 +8,7 @@ import {
 } from './landingNativeKit';
 import type { LandingDestinations } from './landingNativeKit';
 
-export type { LandingDestinations } from './landingNativeKit';
+;
 
 interface LandingNativeViewProps {
   viewModel: LandingViewModel;

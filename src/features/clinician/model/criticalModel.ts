@@ -43,7 +43,7 @@ export interface CriticalResult {
 }
 
 /** One of the four figures above the results; the view draws it as a design-system Stat. */
-export interface CriticalFigure {
+interface CriticalFigure {
   /** `null` = no source reports this figure yet: shown as "—", never as 0. */
   value: string | null;
   label: string;

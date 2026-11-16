@@ -1,8 +1,8 @@
 import type { TrendChartPoint } from '@/design-system/charts';
 import type { GuidanceStep, GuidanceStepKind, ReportReview } from '@/features/preventive/models';
 import type { LabValue, RangeState } from '../data/LabResultsRepository';
-import { toneOf } from './labValueModels';
-import type { TrendPoint, ValueTone } from './labValueModels';
+import './labValueModels';
+import type { TrendPoint } from './labValueModels';
 
 /**
  * Pure helpers for the M2Trends and M2ReportUpload views (web and Expo).
@@ -127,8 +127,6 @@ export function rangeBar(v: Pick<LabValue, 'valueNumeric' | 'refLow' | 'refHigh'
     : clampPct(low > 0 ? (value / low) * 25 : 12, 2, 24);
   return { zones: ['low', 'range'], marker };
 }
-
-export const toneOfState = (state: RangeState): ValueTone => toneOf(state);
 
 // ── The doctor's steps (D-M2-11) ─────────────────────────────────────────────
 

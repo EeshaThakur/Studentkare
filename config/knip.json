@@ -14,5 +14,8 @@
     "build/**",
     "src/types/index.ts",
     "src/theme/tokens/theme.tsx"
+  ],
+  "ignoreDependencies": [
+    "buffer"
   ]
 }

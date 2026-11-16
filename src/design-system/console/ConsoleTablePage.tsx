@@ -23,7 +23,7 @@ import './console-table-page.css';
  */
 export type ConsoleTableStatus = 'loading' | 'ready' | 'empty' | 'unconnected' | 'error';
 
-export type ConsoleBadgeTone = Extract<SkTone, 'danger' | 'action' | 'attention' | 'positive' | 'neutral'>;
+type ConsoleBadgeTone = Extract<SkTone, 'danger' | 'action' | 'attention' | 'positive' | 'neutral'>;
 
 export interface ConsolePageHeaderProps {
   title: string;
@@ -62,7 +62,7 @@ export function ConsolePageHeader({ title, eyebrow, subtitle, badge, actions, he
 
 /* ------------------------------------------------------------------ toolbar */
 
-export interface ConsoleSearch {
+interface ConsoleSearch {
   value: string;
   onChange: (value: string) => void;
   /** Accessible name, e.g. "Search by name or roll number". */
@@ -70,14 +70,14 @@ export interface ConsoleSearch {
   placeholder?: string;
 }
 
-export interface ConsoleFilterOption {
+interface ConsoleFilterOption {
   id: string;
   label: string;
   /** Shown in mono after the label; omit when no source reports it. */
   count?: string;
 }
 
-export interface ConsoleFilters {
+interface ConsoleFilters {
   /** Names the chip group, e.g. "Account status". */
   label: string;
   options: ConsoleFilterOption[];
@@ -85,7 +85,7 @@ export interface ConsoleFilters {
   onChange: (id: string) => void;
 }
 
-export interface ConsoleBulk {
+interface ConsoleBulk {
   /** How many rows are selected; the bar shows only when it is above 0. */
   count: number;
   /** Buttons that act on the selection. */
@@ -134,7 +134,7 @@ function ConsoleToolbar({ search, filters, bulk }: { search?: ConsoleSearch; fil
 
 /* --------------------------------------------------------------- pagination */
 
-export interface ConsolePagination {
+interface ConsolePagination {
   /** 1-based. */
   page: number;
   pages: number;
@@ -245,7 +245,7 @@ function LoadingView({ label, plainStats }: { label: string; plainStats: boolean
 
 /* --------------------------------------------------------------------- page */
 
-export interface ConsoleTableSpec {
+interface ConsoleTableSpec {
   /** Visually hidden table caption. */
   caption: string;
   columns: DataTableColumn[];

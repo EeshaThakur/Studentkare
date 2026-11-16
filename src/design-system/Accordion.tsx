@@ -12,7 +12,7 @@ import { color, focusRing, font, fontWeight, space } from './theme';
  * static, non-functional row. This one actually expands/collapses, so a
  * real screen gets the behaviour for free instead of reimplementing it.
  */
-export interface AccordionItemProps {
+interface AccordionItemProps {
   title: string;
   children: React.ReactNode;
   /** Uncontrolled initial state. Ignored once the row has been toggled. */
@@ -20,7 +20,7 @@ export interface AccordionItemProps {
   testID?: string;
 }
 
-export function AccordionItem({ title, children, defaultOpen = false, testID }: AccordionItemProps): React.ReactElement {
+function AccordionItem({ title, children, defaultOpen = false, testID }: AccordionItemProps): React.ReactElement {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <View testID={testID}>

@@ -38,14 +38,6 @@ export const PERMISSION_CHOICES: readonly PermissionChoice[] = [
     detail: 'Keeps past symptom chats so Ayush can follow up. Delete any time.',
   },
 ] as const;
-
-export const ALWAYS_ON = {
-  title: 'Crisis alerts and SOS',
-  detail:
-    'Always on. Crisis alerts reach your counsellor and emergency contact even when ' +
-    'everything else here is off, and at any hour.',
-} as const;
-
 /** The two consents start withheld; the reminder preference starts on. */
 export const DEFAULT_CHOICES: Record<PermissionChoice['key'], boolean> = {
   remindersEnabled: true,

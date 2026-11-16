@@ -17,7 +17,7 @@ import { SOAP_KEYS, SOAP_MAX, SignedElsewhere, encounterApiSource } from '../mod
 import type { EncounterData, EncounterNoteApi, EncounterSource, Soap, SoapKey } from '../model/encounterModel';
 import './encounter-note.css';
 
-export { SOAP_KEYS } from '../model/encounterModel';
+;
 export type { Soap, SoapKey } from '../model/encounterModel';
 
 const BLANK: Soap = { subjective: '', objective: '', assessment: '', plan: '' };

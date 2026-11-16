@@ -15,8 +15,8 @@ import type { AnimatedPlay } from './types';
  * - is decorative unless given a `label` (then an image with that name);
  * - takes its size from the `size.anim-*` tokens and its ink from `color`.
  */
-export type AnimatedIconSize = 'inline' | 'icon' | 'mark' | 'tile';
-export type AnimatedIllustrationSize = 'sm' | 'md' | 'lg';
+type AnimatedIconSize = 'inline' | 'icon' | 'mark' | 'tile';
+type AnimatedIllustrationSize = 'sm' | 'md' | 'lg';
 
 const ICON_SIZE: Record<AnimatedIconSize, number> = {
   inline: sizeToken.animInline, icon: sizeToken.animIcon, mark: sizeToken.animMark, tile: sizeToken.animTile,
@@ -113,7 +113,7 @@ export function AnimatedIllustration({ name, size = 'md', play = 'loop', poster,
   );
 }
 
-export type { SkAnimatedName, AnimatedPlay, TileHue };
+export type { SkAnimatedName,  TileHue };
 
 const styles = StyleSheet.create({
   wrap: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },

@@ -1,15 +1,3 @@
-/**
- * Studentkare — Wellbeing module types (Insights · Suggestions · Activity).
- *
- * BOUNDARY: This module is DESCRIPTIVE + EDUCATIONAL + ROUTING. It NEVER
- * predicts, scores, sets targets, or compares body metrics. Predictive output
- * belongs to the clinician-facing M18 surface / licensed SaMD path (Phase 8).
- *
- * See the architecture tests in __tests__/wellbeingArchitecture.test.ts.
- */
-
-export type WellnessLanguage = 'EN' | 'TE';
-
 export type ContentKind = 'GUIDANCE' | 'SUGGESTION' | 'ACTIVITY' | 'NUTRITION';
 
 export interface AdvisorContent {
@@ -55,28 +43,6 @@ export interface ValueRestatement {
   isBodyMetric: boolean;
   /** Deterministic out-of-range check only. Interpretation is clinician's, never the app's. */
   outsideTypicalRange: boolean;
-}
-
-interface TrendPoint {
-  date: string;
-  value: string | number;
-  unit: string;
-}
-
-export interface TrendSeries {
-  code: string;
-  display: string;
-  unit: string;
-  points: TrendPoint[];
-}
-
-type CompletenessStatus = 'COMPLETE' | 'MISSING' | 'DUE' | 'EXPIRING' | 'OVERDUE';
-
-export interface CompletenessItem {
-  id: string;
-  label: string;
-  detail: string;
-  status: CompletenessStatus;
 }
 
 export interface RiskSignal {
@@ -132,18 +98,4 @@ export interface ScreeningResult {
   blocksStructuredContent: boolean;
   /** T3. Not an analytics event. */
   sensitive: boolean;
-}
-
-export interface CampusActivityOption {
-  id: string;
-  name: string;
-  kind: 'FACILITY' | 'ROUTE' | 'GROUP' | 'REFERRAL';
-  detail: string;
-  institutionConfigurable: boolean;
-}
-
-export interface ActivityGuidance {
-  /** Population recommendation for adults — NOT a plan generated for this student. */
-  populationGuidance: string;
-  sources: string[];
 }

@@ -56,7 +56,7 @@ const BMI_CONTEXT: Record<BmiCategory, MessageKey> = {
 };
 
 /** Validation messages the calculators can show, keyed by the core library's English text. */
-export const CALC_ERRORS: Readonly<Record<string, MessageKey>> = {
+const CALC_ERRORS: Readonly<Record<string, MessageKey>> = {
   'Height must be between 50 cm and 250 cm.': 'assist.calc.err.height',
   'Weight must be between 20 kg and 300 kg.': 'assist.calc.err.weight',
   'Age must be between 16 and 120 years.': 'assist.calc.err.age',
