@@ -17,8 +17,9 @@ Plan docs/plans/tier1-document-autofile-2026-11-13.md. What this module may and 
   the student has switched on document analysis (the ``DOCUMENT_AI_ANALYSIS`` consent
   that already gates indexing). No consent, or a consent that cannot be read, means the
   document stays in this process and only a PDF's own text is used.
-* The reader runs with no database transaction open, so a slow OCR service cannot hold
-  connections from the pool.
+* The bulk filing transaction ends before reading. Each outbound request uses a separate
+  authorization transaction, holding the account lock through that bounded request so
+  withdrawal cannot commit between the final consent check and transmission.
 * Nothing here logs a file name, a title or document text (AGENTS.md guardrail 9).
 """
 from __future__ import annotations
@@ -28,10 +29,10 @@ import logging
 import re
 import time
 import uuid
-from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session as DBSession
 
 from core import workflow_models as M
@@ -148,12 +149,44 @@ def _service_allowed(db: DBSession, account_id: str) -> bool:
         return False
 
 
+@contextmanager
+def _dispatch_guard(bind, account_id: str, document_id: str, timeout: float):
+    """Serialize each outbound request with withdrawal using a fresh owner lock.
+
+    The bulk filing transaction stays closed. A separate read-only transaction
+    holds FOR SHARE through one bounded service request, so withdrawal cannot
+    commit between authorization and sending bytes. It ends before a rotation
+    retry or any filing/index write. Failures deny before the transport is entered.
+    """
+    from services import personal_document_rag
+
+    with DBSession(bind=bind, autoflush=False, expire_on_commit=False) as gate:
+        try:
+            if gate.get_bind().dialect.name == "postgresql":
+                milliseconds = str(max(1, int(timeout * 1000)))
+                gate.execute(select(func.set_config("lock_timeout", milliseconds, True)))
+                gate.execute(select(func.set_config("statement_timeout", milliseconds, True)))
+            allowed = (personal_document_rag.lock_analysis_account(gate, account_id, shared=True)
+                       and personal_document_rag.consent_given(gate, account_id)
+                       and gate.scalar(select(M.Account.active).where(M.Account.id == account_id)) is True
+                       and gate.scalar(select(M.Document.id).where(
+                           M.Document.id == document_id, M.Document.account_id == account_id)) is not None)
+        except Exception:  # noqa: BLE001 — unreadable authorization denies before any transport
+            raise document_ocr.ReaderUnavailable(document_ocr.UNAVAILABLE) from None
+        if not allowed:
+            raise document_ocr.ReaderUnavailable(document_ocr.NOT_PERMITTED)
+        try:
+            yield
+        finally:
+            gate.rollback()
+
+
 def _read(content: bytes, mime_type: str, *, min_chars: int, timeout: float,
-          allow_service: bool) -> tuple[str, dict, list[document_ocr.Attempt]]:
+          allow_service: bool, service_guard: document_ocr.ServiceGuard | None = None) -> tuple[str, dict, list[document_ocr.Attempt]]:
     """The document's text, the read state for the intake draft, and every attempt made."""
     try:
         result = document_ocr.read_document(content, mime_type, min_chars=min_chars, timeout=timeout,
-                                            allow_service=allow_service)
+                                            allow_service=allow_service, service_guard=service_guard)
     except document_ocr.ReaderUnavailable as exc:
         return "", {"reader": "", "state": exc.state}, exc.attempts
     except document_ocr.ReadFailed as exc:
@@ -228,8 +261,8 @@ def read_and_file(db: DBSession, row: M.Document, *, timeout_seconds: int | None
     """Read a stored document, log the attempts, and file it. Never raises.
 
     Commits the session before the reader runs (the caller must have nothing half-done
-    pending), so no transaction is held open while the OCR service is waited on. On any
-    failure the record is left ``unfiled`` and the upload carries on: a student must not
+    pending). Dispatch holds a separate authorization transaction through each bounded
+    service request. On any failure the record is left ``unfiled`` and the upload carries on: a student must not
     lose a record because a reader or a classifier fell over.
 
     ``timeout_seconds`` overrides the upload budget for a caller that is not holding a
@@ -238,11 +271,13 @@ def read_and_file(db: DBSession, row: M.Document, *, timeout_seconds: int | None
     filed = Filed(read={"reader": "", "state": READ_FAILED})
     try:
         content, mime_type = row.content, row.mime_type
+        account_id, document_id, bind = row.account_id, row.id, db.get_bind()
         options = {"min_chars": setting("documents.min_text_chars", db),
                    "timeout": (timeout_seconds if timeout_seconds is not None
                                else setting("documents.ocr_timeout_seconds", db)),
-                   "allow_service": _service_allowed(db, row.account_id)}
-        db.commit()   # hand the connection back while the reader runs
+                   "allow_service": _service_allowed(db, account_id),
+                   "service_guard": lambda budget: _dispatch_guard(bind, account_id, document_id, budget)}
+        db.commit()   # release the bulk transaction; dispatch uses its own bounded owner lock
         filed.text, filed.read, attempts = _read(content, mime_type, **options)
         if before_store is not None:
             before_store()
