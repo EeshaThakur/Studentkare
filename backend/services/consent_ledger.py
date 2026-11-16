@@ -46,7 +46,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import StrictBool
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session as DBSession
 
 from core import preventive_models as P
@@ -99,14 +99,31 @@ def _preventive_prefs(db: DBSession, account_id: str, create: bool) -> P.Prevent
     return row
 
 
+def lock_history_account(db: DBSession, account_id: str, *, shared: bool = False) -> bool:
+    """Order transcript reads/writes and consent changes until commit/rollback.
+
+    Lock the account even before its preference exists. NO KEY UPDATE allows
+    account foreign-key inserts while excluding other history writers; SHARE
+    permits concurrent readers and keeps withdrawal behind an authorized read.
+    """
+    return db.scalar(
+        select(M.Account.id).where(M.Account.id == account_id)
+        .with_for_update(read=shared, key_share=not shared)
+    ) is not None
+
+
 def clear_ayush_words(db: DBSession, account_id: str) -> int:
     """History off means the words are not kept, including those already kept.
 
     Outcome and timing stay for evaluation; the transcript goes.
     """
+    if not lock_history_account(db, account_id):
+        return 0
+    db.flush()
     cleared = db.execute(
         update(M.AgentTurn)
-        .where(M.AgentTurn.account_id == account_id, M.AgentTurn.question != "")
+        .where(M.AgentTurn.account_id == account_id,
+               or_(M.AgentTurn.question != "", M.AgentTurn.answer != ""))
         .values(question="", answer="")
     ).rowcount or 0
     if cleared:
@@ -153,13 +170,15 @@ def _read_notif(field: str) -> Callable[[DBSession, str], bool]:
 
 def _write_notif(field: str) -> Callable[[DBSession, str, bool], None]:
     def write(db: DBSession, account_id: str, on: bool) -> None:
+        if field == "ayush_history_enabled" and not lock_history_account(db, account_id):
+            raise ValueError("Chat history requires an existing account")
         if field == "document_ai_analysis_enabled":
             from services.personal_document_rag import lock_analysis_account
 
             if not lock_analysis_account(db, account_id):
                 raise ValueError("Document analysis requires an existing account")
         row = _notification_prefs(db, account_id, True)
-        if field == "document_ai_analysis_enabled":
+        if field in {"document_ai_analysis_enabled", "ayush_history_enabled"}:
             # Persist even when a cached object already equals the requested
             # value: another transaction may have changed the stored flag.
             # Flush this transaction's pending chunks too: withdrawal must
@@ -168,7 +187,7 @@ def _write_notif(field: str) -> Callable[[DBSession, str, bool], None]:
             db.execute(
                 update(M.NotificationPreference)
                 .where(M.NotificationPreference.account_id == account_id)
-                .values(document_ai_analysis_enabled=on)
+                .values({field: on})
             )
         else:
             setattr(row, field, on)
@@ -267,7 +286,7 @@ def record_change(db: DBSession, actor_id: str, account_id: str, purpose: str, g
     if purpose not in OPTIONAL_PURPOSES:
         raise ValueError(f"Not an optional purpose: {purpose}")
     now = time.time()
-    refresh = purpose == "DOCUMENT_AI_ANALYSIS"
+    refresh = purpose in {"DOCUMENT_AI_ANALYSIS", "AYUSH_HISTORY"}
     if refresh:
         # The processing flag writer holds the account lock. Preserve this
         # transaction's pending ledger writes before refreshing any cached rows.

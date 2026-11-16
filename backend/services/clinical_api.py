@@ -2644,6 +2644,8 @@ def ayush_history(
     db: Session = Depends(workflow_db),
 ):
     """The signed-in account's own transcript. A transcript is clinical data."""
+    if not agent_ayush.history_kept(db, user["id"], shared=True):
+        return {"items": [], "total": 0}
     # Turns kept without the student's words (history off) are metrics, not a transcript.
     statement = select(M.AgentTurn).where(
         M.AgentTurn.account_id == user["id"], M.AgentTurn.agent == agent_ayush.AGENT_NAME,

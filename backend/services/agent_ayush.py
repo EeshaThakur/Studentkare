@@ -40,9 +40,11 @@ import re
 import time
 import uuid
 
+from sqlalchemy import select
+
 from core import workflow_models as M
 from core.settings_registry import setting
-from services import crisis_gate, llm_gateway, vector_store
+from services import consent_ledger, crisis_gate, llm_gateway, vector_store
 
 AGENT_NAME = "ayush"
 AGENT_LABEL = "Agent Ayush"
@@ -493,17 +495,21 @@ def _record_crisis(db, account_id: str, gate: dict) -> None:
             pass
 
 
-def history_kept(db, account_id: str) -> bool:
+def history_kept(db, account_id: str, *, shared: bool = False) -> bool:
     """Whether the student has chosen to keep their Ayush chats.
 
     A consent, so it is withheld unless the student turned it on — no preference
     row, or a failed lookup, means the words are not kept.
     """
     try:
-        prefs = db.get(M.NotificationPreference, account_id)
+        if not consent_ledger.lock_history_account(db, account_id, shared=shared):
+            return False
+        return db.scalar(
+            select(M.NotificationPreference.ayush_history_enabled)
+            .where(M.NotificationPreference.account_id == account_id)
+        ) is True
     except Exception:  # noqa: BLE001 — fail closed: an unreadable consent is not a consent
         return False
-    return bool(prefs and prefs.ayush_history_enabled)
 
 
 def _record_turn(db, account_id: str, conversation_id: str, question: str,
