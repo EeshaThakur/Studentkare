@@ -5,18 +5,15 @@ import { Button, Note } from '@/design-system';
 import { BoardHeader } from '@/design-system/navigation/BoardHeader';
 import { BoardScreen, BoardSection, TextLink, boardText } from '@/design-system/board/BoardKit';
 import { color, radius, size, space } from '@/design-system/theme';
-import { apiRequest } from '@/data/services/http';
+import { exportRecords } from '@/data/repositories/RecordsExportRepository';
+import type { RecordsExport } from '@/data/repositories/RecordsExportRepository';
+import { useAsyncOwner } from '@/core/session/useAsyncOwner';
 import { useApiResource } from '@/hooks/api/useApiResource';
 import { useT } from '@/i18n';
 import type { MessageKey } from '@/i18n';
 
 /** What GET /records/export returns: the account's own data, never another's. */
-export interface RecordsExport {
-  user: Record<string, unknown>;
-  documents: unknown[];
-  readings: unknown[];
-  policies: unknown[];
-}
+export type { RecordsExport } from '@/data/repositories/RecordsExportRepository';
 
 export interface DataExportLinks {
   back?: () => void;
@@ -41,14 +38,18 @@ const INCLUDED: readonly { title: MessageKey; meta: MessageKey }[] = [
  */
 export function DataExportBoard({ links }: { links: DataExportLinks }): React.ReactElement {
   const t = useT();
-  const docs = useApiResource<{ items: unknown[]; total?: number }>('/health/documents?limit=1');
+  const docs = useApiResource<{ items: { id: string }[]; total?: number }>('/health/documents?limit=1');
   const [phase, setPhase] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
   const docTotal = docs.data ? docs.data.total ?? docs.data.items.length : null;
+  const captureOwner = useAsyncOwner();
 
   const prepare = () => {
+    const current = captureOwner();
+    if (phase === 'busy' || !current()) return;
     setPhase('busy');
-    apiRequest<RecordsExport>('/records/export')
-      .then((data) => { links.save(data); setPhase('done'); }, () => setPhase('failed'));
+    void exportRecords()
+      .then((data) => { if (current()) { links.save(data); setPhase('done'); } })
+      .catch(() => { if (current()) setPhase('failed'); });
   };
 
   return (
