@@ -2,12 +2,25 @@ import React, { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { View } from 'react-native';
 import { Button, Checkbox, Chip, RadioGroup, SwitchRow } from '..';
+import { TextLink } from '../board/BoardKit';
+import { space } from '../theme';
 
 const meta = { title: 'Design system/Controls' } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 const noop = () => undefined;
+
+export const BoardTextLinks: Story = {
+  render: () => (
+    <View style={{ gap: space.s12 }}>
+      <TextLink label="Check in" onPress={noop} />
+      <TextLink label="Cancel request" tone="danger" onPress={noop} />
+      <TextLink label="Check in, offline" onPress={noop} disabled />
+      <TextLink label="Cancel request, offline" tone="danger" onPress={noop} disabled />
+    </View>
+  ),
+};
 
 export const Buttons: Story = {
   render: () => (
