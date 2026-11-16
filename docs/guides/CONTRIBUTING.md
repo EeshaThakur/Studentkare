@@ -287,47 +287,110 @@ committed, and every interactive element keeps its accessible label and
 
 ## 7. Branching & pull request workflow
 
-We work trunk-style on `main`: short-lived branches, one PR each, merged
-into `main` once CI is green and a reviewer approves.
+These are the git rules for this repository. They describe how the team works
+as of 2026-11-16 and include what went wrong that week, so the same mistakes
+are not repeated.
 
 ```text
-main  ───────────────────────────────────────────────▶  integration + releases, protected
-         ▲
-         │  PR + review + CI
-feat/*, fix/*, docs/*, chore/*, ci/*  ───────────────▶  your work
+main         ──────────────────────────────▶  production. Release images are built from every green commit.
+   ▲  release PR (development → main), or a hotfix/* PR
+development  ──────────────────────────────▶  integration. Every work PR lands here first.
+   ▲  PR + green CI + review
+feat/*, fix/*, docs/*, chore/*, ci/*  ─────▶  your work, cut from the latest development
 ```
 
-(`development` is no longer used; it stopped receiving changes on
-2026-10-08. Don't branch from it.)
+### 7.1 Branches
 
-Rules:
+1. **Never commit directly to `main` or `development`.** Everything goes through a pull request.
+2. **Cut work branches from the latest `development`.** Names: `feat/<slug>`, `fix/<slug>`,
+   `docs/<slug>`, `chore/<slug>`, `ci/<slug>`, `hotfix/<slug>`.
+3. **One ticket per branch and PR** (see `CLAUDE.md`).
+4. **Never force-push or rebase a shared branch**, and never rewrite someone else's branch. To
+   resolve a conflict, merge the base branch into the PR branch.
 
-- **Never commit directly to `main`.** All work happens on a short-lived
-  branch cut from the latest `main`.
-- **One ticket per branch and PR** (see `CLAUDE.md`).
-- **Branch names:** `feat/<slug>`, `fix/<slug>`, `docs/<slug>`,
-  `chore/<slug>`, `ci/<slug>`.
-- **Keep your branch fresh:** rebase on or merge `main` before opening the PR
-  and again if review takes a while.
-- **CI must be green** (lint, icon checks, both type-checks, unit tests,
-  production build, backend suite on SQLite and on Postgres, secret scan)
-  plus one reviewer approval.
-- **Small, atomic commits** using Conventional Commits
-  (`feat: ...`, `fix: ...`, `docs: ...`).
+### 7.2 Pull requests
 
-Start work:
+5. **The base of a work PR is `development`.** Only two kinds of PR may target `main`: the
+   release PR (`development` → `main`) and a `hotfix/*` PR. **Read the base branch on the PR
+   page before you press merge.** (#364 was merged into `main` by mistake; the fix never
+   reached `development` and the dev site, and `main` received unreleased work.)
+6. **Fill in the PR template** and end the description with: files changed, icons used, states
+   covered, verification, and anything that differs from the design.
+7. **Label every PR** (section 7.5).
+8. **Tier 1 changes** (safety, consent, identity, clinical values) need a written plan and a
+   named reviewer's approval before code is written (see `CLAUDE.md`, `AGENTS.md`).
+
+### 7.3 Merging
+
+9. **Merge only when every check is green on the PR's latest commit.** Not while checks are
+   running, and never when one is red. (#349, #350, #354 and #384 were merged early; each time
+   `development` went red and needed a repair PR.)
+10. **One approval from someone other than the author.** Green CI is not a review.
+11. **Merge one PR at a time when PRs touch the same area.** After a merge, the next PR merges
+    `development` into its branch and waits for green CI again.
+12. **One migration head.** If your PR adds an Alembic revision and another migration PR
+    merges first, merge `development` and point your `down_revision` at the new head (or add
+    a merge revision). Two heads stop `alembic upgrade head`, and with it every deploy.
+13. **Use a merge commit** (the repository's setting). Do not squash a release PR.
+14. **If you resolve a conflict in the GitHub editor, re-read both sides.** Taking one side
+    whole can silently undo the other PR's fix.
+
+### 7.4 Before you push
+
+15. Run the section 6 verification. **When you delete or rename code, run the backend suite
+    too:** several backend tests read app source files as text (`test_crisis_gate.py`,
+    `test_newsroom.py`, `test_rewards.py`, `test_settings_registry.py`, `test_wellness_*.py`).
+16. **Small commits with a message that says what changed and why.** Conventional prefixes
+    (`feat:`, `fix:`, `docs:`) are welcome.
+17. **No secrets, tokens or personal health data** in commits, PR text, logs or screenshots.
+
+### 7.5 Labels
+
+Every PR carries **one type label** and **at least one area label**. Add `tier-1` when rule 8
+applies.
+
+| Group | Labels |
+| --- | --- |
+| Type | `type: feature`, `type: fix`, `type: chore`, `type: docs`, `type: release` |
+| Area | `area: vault`, `area: shop`, `area: ayush`, `area: safety`, `area: payments`, `area: privacy`, `area: newsroom`, `area: landing`, `area: design-system`, `area: native`, `area: backend`, `area: ci` |
+| Risk | `tier-1` |
+
+### 7.6 Releases
+
+18. **A release is a PR from `development` to `main`** titled `Release: <date>`, labelled
+    `type: release`. Its description lists what goes live, the migrations that will run, and
+    every switch whose default changed.
+19. **`development` must be green before the release PR is merged**, and the release PR must
+    be green on its own latest commit.
+20. **Write the release notes** in `docs/releases/<YYYY-MM-DD>.md` in the same cycle.
+21. **Tag after `main` is green:** `git tag vYYYY.MM.DD <commit>` and push the tag. The
+    release workflow then adds the version to the images built for that commit.
+22. **Hotfix:** branch `hotfix/<slug>` from `main`, PR to `main`, and merge `main` back into
+    `development` the same day so the two branches do not drift.
+
+### 7.7 Recommended branch protection (not yet switched on)
+
+Neither `main` nor `development` is protected today, which is why a PR could be merged with
+red or running checks. Recommended for both branches, in GitHub → Settings → Branches:
+
+- Require a pull request before merging, with 1 approval
+- Require status checks to pass, and require branches to be up to date (all nine CI checks)
+- Do not allow bypassing the above; block force pushes and deletions
+- For `main` only: restrict who can merge to the release owners
+
+### 7.8 Starting work
 
 ```bash
 git fetch origin
-git checkout main
-git pull origin main
+git checkout development
+git pull origin development
 git checkout -b feat/your-feature-name
 # ... work, then run the §6 verification ...
 git push -u origin feat/your-feature-name
 ```
 
-Then open a PR with base `main`, fill out the Pull Request template
-completely (including verification results), and request review.
+Then open a PR with base `development`, fill out the Pull Request template completely
+(including verification results), add the labels, and request review.
 
 ## 8. Troubleshooting
 
