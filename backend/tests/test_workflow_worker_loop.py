@@ -35,7 +35,7 @@ def test_held_lease_blocks_manual_and_scheduled_runs(factory, monkeypatch):  # n
         results = scheduler.workflow_scheduler.run_due_jobs(db)
     assert "account_erasure" not in results
     assert "account_erasure" not in calls
-    assert set(results) == set(scheduler.PERIODIC_JOBS) - {"account_erasure"}
+    assert set(results) == scheduler.jobs_for_role("general") - {"account_erasure"}
     with factory() as db:
         assert _runs(db, "account_erasure") == 0
         assert db.get(M.ScheduledJob, "account_erasure").lease_owner == "other-replica/abc"
@@ -138,10 +138,10 @@ def test_loop_runs_due_jobs_until_stopped(factory):  # noqa: F811
 
     passes = scheduler.run_worker_loop(factory, stop, poll_seconds=0.01, on_pass=on_pass)
     assert passes == 2
-    assert set(outcomes[0]) == set(scheduler.PERIODIC_JOBS)
+    assert set(outcomes[0]) == scheduler.jobs_for_role("general")
     assert outcomes[1] == {}  # nothing due again yet
     with factory() as db:
-        assert _runs(db) == len(scheduler.PERIODIC_JOBS)
+        assert _runs(db) == len(scheduler.jobs_for_role("general"))
 
 
 def test_loop_survives_a_failed_pass(factory, caplog):  # noqa: F811
@@ -193,7 +193,7 @@ def test_cli_loop_exits_cleanly_on_sigterm(factory, monkeypatch, tmp_path, capsy
     assert heartbeat.exists()
     assert '"stopped": true' in capsys.readouterr().out
     with factory() as db:
-        assert _runs(db) == len(scheduler.PERIODIC_JOBS)
+        assert _runs(db) == len(scheduler.jobs_for_role("general"))
 
 
 @pytest.mark.parametrize("args", [["--loop", "--poll-seconds", "0"], ["--loop", "--poll-seconds", "301"],
@@ -241,7 +241,7 @@ def test_urgent_delivery_runs_first_and_again_between_slow_jobs(factory, monkeyp
     after_slow = order.index("integration_health") + 1
     assert order[after_slow] == "reminder_reconcile"
     assert order.count("reminder_reconcile") == 2
-    assert set(order) == set(scheduler.PERIODIC_JOBS)
+    assert set(order) == scheduler.jobs_for_role("general")
 
 
 def test_watchdog_exits_when_no_pass_completes():
