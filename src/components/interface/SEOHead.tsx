@@ -12,7 +12,7 @@ interface RouteMeta {
 /*
  * /shop, /care and /terms used to promise "verified" providers and care
  * services. Nothing checks a provider against any register (see the comment
- * on PricingScreen), so the copy now says "published" instead.
+ * on the old pricing page, since removed), so the copy now says "published" instead.
  */
 const PUBLIC_SEO_CONFIG: Record<string, RouteMeta> = {
   '/': { seo: 'home', keywords: 'student health records, campus healthcare, personal health record, health vault' },
@@ -23,7 +23,7 @@ const PUBLIC_SEO_CONFIG: Record<string, RouteMeta> = {
   '/lab-tests': { seo: 'labTests', keywords: 'campus lab tests, student blood test, hostel sample collection' },
   '/shop': { seo: 'shop', keywords: 'student health store, campus healthcare, OTC medicine, studentkare shop' },
   '/care': { seo: 'care', keywords: 'campus doctor consultation, OPD booking, student health clinic, care navigator, ayush health' },
-  '/pricing': { seo: 'pricing', keywords: 'student health pricing, campus care plans, health subscription' },
+  '/plans': { seo: 'pricing', keywords: 'student health plans, campus care plans, health subscription' },
   '/privacy': { seo: 'privacy', keywords: 'health data privacy, consent, student health record privacy' },
   '/terms': { seo: 'terms', keywords: 'studentkare terms, campus health terms of service, healthcare platform agreement' },
   '/lifeshare': { seo: 'lifeshare', keywords: 'emergency helpline India, blood group compatibility, campus emergency' },

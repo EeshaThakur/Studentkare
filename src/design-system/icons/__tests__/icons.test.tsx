@@ -87,3 +87,22 @@ describe('artwork components', () => {
     expect(getByRole('img', { name: 'Student Kare' })).not.toBeNull();
   });
 });
+
+describe('icon tiles are gradient orbs with a flat line icon', () => {
+  it.each(names(skIcons3d))('%s has a line icon of the same name', (name: SkIcon3dName) => {
+    expect(names(skIcons)).toContain(String(name).split('--')[0]);
+  });
+
+  it('draws a round gradient with one white line icon, and counts as a single icon', () => {
+    const { container } = render(<Icon3d name={'vault-alt--p4' as SkIcon3dName} size={100} />);
+    const tagged = container.querySelectorAll('[data-icon]');
+    expect(tagged).toHaveLength(1);
+    expect(tagged[0].getAttribute('data-icon')).toBe('3d:vault-alt--p4');
+    const orb = tagged[0].firstElementChild as HTMLElement;
+    expect(orb.style.borderRadius).toBe('50%');
+    expect(orb.style.backgroundImage).toContain('radial-gradient');
+    const glyph = orb.querySelector('svg');
+    expect(glyph?.getAttribute('stroke')).toBe('var(--sk-color-on-hero)');
+    expect(glyph?.getAttribute('width')).toBe('43');
+  });
+});

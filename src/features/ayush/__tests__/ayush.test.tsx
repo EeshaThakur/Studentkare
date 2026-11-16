@@ -223,3 +223,61 @@ describe('AyushWidget (§10)', () => {
     expect(ayushWidgetShownOn('records')).toBe(true);
   });
 });
+
+describe('Medicine hand-off (plan tier1-ayush-medicine-answers, option A)', () => {
+  const handoff = {
+    agent: 'ayush', outcome: 'MEDICINE_HANDOFF', answer: 'server English sentence naming Pyrexa 650', citations: [], answered: false,
+    medicines: [{ id: 'demo-med-pyrexa-650', brand: 'Pyrexa 650' }, { id: 'demo-med-pyrexa-500', brand: 'Pyrexa 500' }],
+  };
+  const refusedWithLink = { agent: 'ayush', outcome: 'REFUSED_SCOPE', answer: 'I won’t give dosage information.', citations: [], answered: false, refusedFor: 'dosage', medicines: [handoff.medicines[0]] };
+
+  function pageWithMedicine(medicine?: (id: string) => void) {
+    const vm = new AyushViewModel(api);
+    const links: M2AskAyushLinks = { back: vi.fn(), help: vi.fn(), book: vi.fn(), ...(medicine ? { medicine } : {}) };
+    return render(<LanguageProvider><M2AskAyushView vm={vm} links={links} /></LanguageProvider>);
+  }
+
+  it('says our own sentence and links each medicine to its reviewed page', async () => {
+    const open = vi.fn();
+    api.mockResolvedValue(handoff);
+    pageWithMedicine(open);
+    await ask('what is Pyrexa 650 for?');
+    const answer = screen.getByTestId('m2-ask-answer');
+    expect(within(answer).getByText(en('ayush.medicineHandoff'))).toBeTruthy();
+    expect(within(answer).queryByText(handoff.answer)).toBeNull();
+    const links = within(screen.getByTestId('m2-ask-medicine-links')).getAllByRole('link');
+    expect(links.map((l) => l.getAttribute('aria-label'))).toEqual([
+      en('ayush.medicineHandoff.open', { brand: 'Pyrexa 650' }), en('ayush.medicineHandoff.open', { brand: 'Pyrexa 500' }),
+    ]);
+    fireEvent.click(links[0]);
+    expect(open).toHaveBeenCalledWith('demo-med-pyrexa-650');
+  });
+
+  it('keeps a dose refusal and lets the link follow it', async () => {
+    const open = vi.fn();
+    api.mockResolvedValue(refusedWithLink);
+    pageWithMedicine(open);
+    await ask('what is the dose of Pyrexa 650');
+    const answer = screen.getByTestId('m2-ask-answer');
+    expect(within(answer).getByText(refusedWithLink.answer)).toBeTruthy();
+    expect(within(answer).getByText(en('ayush.refusal.REFUSED_SCOPE'))).toBeTruthy();
+    fireEvent.click(screen.getByTestId('m2-ask-medicine-demo-med-pyrexa-650'));
+    expect(open).toHaveBeenCalledWith('demo-med-pyrexa-650');
+  });
+
+  it('shows the sentence without links where the page cannot be opened', async () => {
+    api.mockResolvedValue(handoff);
+    pageWithMedicine();
+    await ask('what is Pyrexa 650 for?');
+    expect(screen.getByText(en('ayush.medicineHandoff'))).toBeTruthy();
+    expect(screen.queryByTestId('m2-ask-medicine-links')).toBeNull();
+  });
+
+  it('has no accessibility violations', async () => {
+    api.mockResolvedValue(handoff);
+    const { container } = pageWithMedicine(vi.fn());
+    await ask('what is Pyrexa 650 for?');
+    const v = await axeViolations(container);
+    expect(v, describeViolations(v)).toEqual([]);
+  });
+});

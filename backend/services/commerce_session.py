@@ -20,6 +20,7 @@ import logging
 import os
 import threading
 import time
+from contextlib import contextmanager
 
 from fastapi import Depends, HTTPException
 from sqlalchemy import event
@@ -119,6 +120,28 @@ def rule_l_alert(db: Session) -> dict:
         db.commit()
         status["alerted"] = True
     return status
+
+
+@contextmanager
+def commerce_scope(db: Session):
+    """The commerce session for code that is not a route (same rule as ``commerce_db``).
+
+    Raises ``CommerceUnavailable`` where ``commerce_db`` would answer 503, so a
+    caller on the platform plane can fail closed without reading commerce tables
+    under its own role.
+    """
+    bind = db.get_bind()
+    if bind.dialect.name == "postgresql" and _usable(bind):
+        with open_commerce_session(bind) as session:
+            yield session
+        return
+    if grants_required():
+        raise CommerceUnavailable("the commerce database role is not in force")
+    yield db
+
+
+class CommerceUnavailable(RuntimeError):
+    """Commerce data cannot be read under sk_commerce on this database."""
 
 
 def commerce_db(db: Session = Depends(workflow_db)):

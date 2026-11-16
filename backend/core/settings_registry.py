@@ -289,9 +289,11 @@ declare("newsroom.words_per_minute", INT, 200, area="newsroom", unit="words per 
 # Times are in platform.default_timezone (IST).
 declare("autopilot.kill_switch", BOOL, False, area="autopilot",
         description="Emergency stop for the content autopilot: while true it fetches, drafts and publishes nothing.")
-declare("autopilot.news_enabled", BOOL, False, area="autopilot",
+# Both lanes are on by default (Krishna, 2026-11-16: "go to admin dashboard and on the auto feature").
+# A super admin can still switch either off in Posts, Autopilot; the kill switch stops both.
+declare("autopilot.news_enabled", BOOL, True, area="autopilot",
         description="Autopilot News lane: summarise new items from the allow-listed official feeds.")
-declare("autopilot.blog_enabled", BOOL, False, area="autopilot",
+declare("autopilot.blog_enabled", BOOL, True, area="autopilot",
         description="Autopilot Blog lane: draft the week's blog posts from the topic plan.")
 declare("autopilot.news_auto_publish", BOOL, True, area="autopilot",
         description="Publish autopilot news at once when it passes the precision gate (content.precision_threshold). "
@@ -721,6 +723,13 @@ declare("documents.backfill_page_size", INT, 200, area="documents", unit="docume
 
 # Per-account and per-sender limits on the costly or abusable endpoints (audit L6).
 # The global per-session limiter (core/rate_limiter.py) is too coarse for these.
+# Medicine hand-off in Agent Ayush (docs/plans/tier1-ayush-medicine-answers-2026-11-14.md, option A,
+# approved 2026-11-14). Off until the founder switches it on after the clinical lead has tried it (D-AM-5).
+declare("ai.ayush_medicine_handoff_enabled", BOOL, False, area="ai",
+        description="When on, a question that names a published medicine gets a link to its Medicine info page. "
+                    "Ayush quotes nothing about the medicine and no AI model is used.")
+declare("ai.ayush_medicine_handoff_links_max", INT, 3, area="ai", unit="links", minimum=1, maximum=5,
+        description="The most Medicine info links Agent Ayush offers when a question names several medicines.")
 declare("ai.ayush_questions_per_account_per_hour", INT, 30, area="ai", unit="questions per hour", minimum=5,
         maximum=500, description="Questions one account may ask Agent Ayush in an hour.")
 declare("support.inquiries_per_email_per_day", INT, 3, area="support", unit="inquiries per 24 hours", minimum=1,

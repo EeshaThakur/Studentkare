@@ -5,7 +5,7 @@ import { Glyph, Icon } from '@/design-system/icons';
 import { EMERGENCY_NUMBER, TELE_MANAS_NUMBER, useOnline } from '@/design-system';
 import { space } from '@/design-system/theme';
 import type { RoutePath } from '@/lib/utils/workflowRouting';
-import { navigate } from '@/lib/utils/workflowRouting';
+import { navigate, openMedicineInfo } from '@/lib/utils/workflowRouting';
 import { AyushViewModel } from '@/features/chat/viewmodel/AyushViewModel';
 import { AyushThread } from '@/features/chat/views/AyushThread';
 import './ayush.css';
@@ -75,7 +75,8 @@ export const AyushWidget = observer(function AyushWidget() {
           <div className="sk-ayw__body" ref={body}>
             {!online ? <p className="sk-ayw__state" role="status">{t('swt.ayush.offline')}</p> : null}
             <AyushThread vm={vm} online={online} inset={space.s16} sendIcon="arrow-up" wide
-              links={{ help: () => { setOpen(false); navigate('support'); }, book: () => { setOpen(false); navigate('care'); } }} />
+              links={{ help: () => { setOpen(false); navigate('support'); }, book: () => { setOpen(false); navigate('care'); },
+                medicine: (medicineId) => { setOpen(false); openMedicineInfo(medicineId); } }} />
           </div>
           <p className="sk-ayw__emergency">
             {t('swt.ayw.emergency')} <a href={`tel:${EMERGENCY_NUMBER}`} aria-label={t('swt.crisis.call112')}>{EMERGENCY_NUMBER}</a>{' · '}{t('swt.crisis.telemanas')} <a href={`tel:${TELE_MANAS_NUMBER}`} aria-label={t('swt.crisis.callTelemanas')}>{TELE_MANAS_NUMBER}</a>{' · '}{t('swt.crisis.free')}

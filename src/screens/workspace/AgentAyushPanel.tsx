@@ -6,6 +6,7 @@ import { FormError, useMutation } from '../../components/interface/WorkflowUI';
 import { useT } from '@/i18n';
 import type { MessageKey } from '@/i18n';
 import { ayushCategoryLabel } from '@/features/ayush/ayushCategory';
+import { openMedicineInfo } from '@/lib/utils/workflowRouting';
 import '../../theme/workflows.css';
 
 interface Citation {
@@ -14,7 +15,7 @@ interface Citation {
 }
 interface CrisisResource { label: string; number: string; detail: string }
 type Outcome = 'ANSWERED' | 'NO_SOURCE' | 'REFUSED_SCOPE' | 'REFUSED_PERSONAL'
-  | 'REFUSED_OUTPUT' | 'CRISIS' | 'EMPTY';
+  | 'REFUSED_OUTPUT' | 'CRISIS' | 'EMPTY' | 'MEDICINE_HANDOFF';
 
 interface AyushReply {
   agent: string;
@@ -24,6 +25,7 @@ interface AyushReply {
   answered: boolean;
   refusedFor?: string;
   crisis?: { kind: string; resources: CrisisResource[] };
+  medicines?: { id: string; brand: string }[];
 }
 interface Turn { id: string; question: string; answer: string; outcome: Outcome; createdAt: number }
 
@@ -114,9 +116,19 @@ export function AgentAyushPanel() {
             </div>
           </div>
         ) : <>
-          <p style={{ whiteSpace: 'pre-wrap', fontSize: 14, lineHeight: 1.8 }}>{reply.answer}</p>
+          <p style={{ whiteSpace: 'pre-wrap', fontSize: 14, lineHeight: 1.8 }}>
+            {reply.outcome === 'MEDICINE_HANDOFF' ? t('ayush.medicineHandoff') : reply.answer}
+          </p>
 
           <RefusalNote outcome={reply.outcome} />
+
+          {(reply.medicines ?? []).length > 0 && <div className="wf-order-list" style={{ marginTop: 12 }}>
+            {(reply.medicines ?? []).map(medicine => <div className="wf-order-line" key={medicine.id}>
+              <a href={`/medicine-info?medicine=${encodeURIComponent(medicine.id)}`}
+                onClick={event => { event.preventDefault(); openMedicineInfo(medicine.id); }}
+                aria-label={t('ayush.medicineHandoff.open', { brand: medicine.brand })}>{medicine.brand}</a>
+            </div>)}
+          </div>}
 
           {reply.citations.length > 0 && <div style={{ marginTop: 12 }}>
             <span className="care-eyebrow">

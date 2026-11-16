@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { navigate } from '@/lib/utils/workflowRouting';
+import { navigate, openMedicineInfo } from '@/lib/utils/workflowRouting';
 import { AyushViewModel } from '../viewmodel/AyushViewModel';
 import { M2AskAyushView } from './M2AskAyushView';
 
@@ -20,6 +20,7 @@ export function M2AskAyushRoute({ wide = false }: { wide?: boolean } = {}): Reac
       manageHistory: () => navigate('permissions'),
       help: () => navigate('support'),
       book: () => navigate('care'),
+      medicine: openMedicineInfo,
     }} />
   );
 }

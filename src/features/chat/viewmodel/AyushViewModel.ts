@@ -3,9 +3,10 @@ import { apiRequest } from '@/data/services/http';
 import type { ViewModel } from '@/core/store/ViewModel';
 import type { MessageKey } from '@/i18n';
 
-export type AyushOutcome = 'ANSWERED' | 'NO_SOURCE' | 'REFUSED_SCOPE' | 'REFUSED_PERSONAL' | 'REFUSED_OUTPUT' | 'CRISIS' | 'EMPTY';
+export type AyushOutcome = 'ANSWERED' | 'NO_SOURCE' | 'REFUSED_SCOPE' | 'REFUSED_PERSONAL' | 'REFUSED_OUTPUT' | 'CRISIS' | 'EMPTY' | 'MEDICINE_HANDOFF';
 
 interface AyushCitation { sourceId: string; title: string; category: string; version: number; snippet: string; score: number; stale: boolean }
+interface AyushMedicine { id: string; brand: string }
 interface AyushCrisisResource { label: string; number: string; detail: string }
 
 /** POST /api/agents/ayush/ask (backend/services/clinical_api.py, then agent_ayush). */
@@ -17,6 +18,8 @@ export interface AyushReply {
   answered: boolean;
   refusedFor?: string;
   crisis?: { kind: string; resources: AyushCrisisResource[] };
+  /** Published medicines named in the question: a link to each one's Medicine info page, nothing about it. */
+  medicines?: AyushMedicine[];
 }
 
 /** One earlier question (GET /agents/ayush/history), kept only while the student's history setting is on. */
