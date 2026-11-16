@@ -28,6 +28,15 @@ def _upload(client, headers, content, name="report.pdf", mime="application/pdf")
                        files={"file": (name, b"%PDF-1.4\n" + content, mime)})
 
 
+def _drain(factory):
+    """One worker pass over the queued reads, the way the scheduler runs it."""
+    from core.settings_registry import setting
+    from services import document_intake
+
+    with factory() as db:
+        return document_intake.process_queued(db, limit=setting("documents.intake_batch_size", db))
+
+
 def test_upload_queues_intake_and_review(harness, monkeypatch):
     client, factory, codes = harness
     _enable_document_ocr(monkeypatch, "Dr. Sharma 12/05/2026 Hemoglobin 12.0 g/dL Report")
@@ -35,6 +44,9 @@ def test_upload_queues_intake_and_review(harness, monkeypatch):
     res = _upload(client, headers, b"Dr. Sharma 12/05/2026 Hemoglobin 12.0 g/dL Report")
     assert res.status_code == 201
     intake_id = res.json()["intakeId"]
+    # Queued by the upload, filled in by the worker.
+    assert client.get(f"/api/intake/{intake_id}", headers=headers).json()["status"] == "QUEUED"
+    _drain(factory)
 
     status = client.get(f"/api/intake/{intake_id}", headers=headers).json()
     assert status["status"] == "DRAFT"
@@ -50,11 +62,12 @@ def test_upload_without_a_real_reader_invents_nothing(harness):
     same gate as medicine_ocr), so a document's text is never read, and no field is
     guessed from unread content. The intake stays QUEUED, not silently DRAFT with
     fields matched against garbage — that was the bug this reader replaces."""
-    client, _factory, codes = harness
+    client, factory, codes = harness
     _user, headers = register(client, codes, "owner6@example.test")
     res = _upload(client, headers, b"Dr. Sharma 12/05/2026 Hemoglobin 12.0 g/dL Report")
     assert res.status_code == 201
     intake_id = res.json()["intakeId"]
+    _drain(factory)
 
     status = client.get(f"/api/intake/{intake_id}", headers=headers).json()
     assert status["status"] == "QUEUED"
@@ -74,6 +87,7 @@ def test_super_admin_queue_shows_operational_state_only(harness, monkeypatch):
     _user, headers = register(client, codes, "owner3@example.test")
     res = _upload(client, headers, b"Dr. Sharma 12/05/2026 Hemoglobin 12.0 g/dL Report Paracetamol")
     intake_id, document_id = res.json()["intakeId"], res.json()["id"]
+    _drain(factory)
     admin_headers = _admin(client, factory, codes)
 
     queue = client.get("/api/ops/intake/review", headers=admin_headers)
@@ -97,6 +111,7 @@ def test_super_admin_cannot_read_or_write_extracted_fields(harness, monkeypatch)
     _user, headers = register(client, codes, "owner4@example.test")
     res = _upload(client, headers, b"Dr. Sharma 12/05/2026 Report")
     intake_id, document_id = res.json()["intakeId"], res.json()["id"]
+    _drain(factory)
     admin_headers = _admin(client, factory, codes)
     with factory() as db:
         item_id = db.scalars(select(M.IntakeReviewItem.id).where(M.IntakeReviewItem.intake_id == intake_id,
@@ -125,11 +140,12 @@ def test_queue_is_super_admin_only(harness):
 
 
 def test_intake_never_invents_medication(harness, monkeypatch):
-    client, _, codes = harness
+    client, factory, codes = harness
     _enable_document_ocr(monkeypatch, "No medication named in this document.")
     user, headers = register(client, codes, "owner2@example.test")
     res = _upload(client, headers, b"No medication named in this document.", name="note.pdf", mime="application/pdf")
     intake_id = res.json()["intakeId"]
+    _drain(factory)
     status = client.get(f"/api/intake/{intake_id}", headers=headers).json()
     meds = [f for f in status["fields"] if f["field"] == "medication"]
     # No fabricated medication entries.
@@ -140,7 +156,7 @@ def test_a_scanned_pdf_with_no_embedded_text_fails_honestly(harness, monkeypatch
     """The real reader ran but found nothing to read (a scan) — FAILED, not a guess."""
     from services.integration_config import INTEGRATIONS_DB
 
-    client, _, codes = harness
+    client, factory, codes = harness
     monkeypatch.setitem(INTEGRATIONS_DB, "document_ocr", {"enabled": True, "engine": "axiss-ocr"})
     monkeypatch.setattr(document_ocr, "status", lambda: {"provider": "document_ocr", "state": "READY"})
 
@@ -151,6 +167,7 @@ def test_a_scanned_pdf_with_no_embedded_text_fails_honestly(harness, monkeypatch
     user, headers = register(client, codes, "owner7@example.test")
     res = _upload(client, headers, b"irrelevant bytes")
     intake_id = res.json()["intakeId"]
+    _drain(factory)
     status = client.get(f"/api/intake/{intake_id}", headers=headers).json()
     assert status["status"] == "FAILED"
     assert status["fields"] == []

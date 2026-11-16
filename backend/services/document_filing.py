@@ -127,11 +127,45 @@ def _read(content: bytes, mime_type: str, *, min_chars: int, timeout: float,
     except document_ocr.ReaderUnavailable as exc:
         return "", {"reader": "", "state": exc.state}, exc.attempts
     except document_ocr.ReadFailed as exc:
-        return "", {"reader": "", "state": READ_FAILED}, exc.attempts
+        # Every attempt failed for a reason that says nothing about the document
+        # (timeout, unreachable, a bad answer): worth another attempt later, so it is
+        # "not available" rather than "cannot be read". A file the reader genuinely
+        # could not read (NO_TEXT, PARSE_FAILED) stays FAILED.
+        # The last attempt is the one that decided it: if it timed out or could not
+        # reach the service, nothing was learned about the document and another
+        # attempt may succeed. A file the reader genuinely could not read (NO_TEXT,
+        # PARSE_FAILED) stays FAILED.
+        transient = bool(exc.attempts) and exc.attempts[-1].error_code in document_ocr.TRANSIENT_ERRORS
+        state = document_ocr.UNAVAILABLE if transient else READ_FAILED
+        return "", {"reader": "", "state": state}, exc.attempts
     read = {"reader": result.engine, "state": READ_OK}
     if result.embedded_text and _dates_disagree(result.embedded_text, result.text):
         read["cross_check"] = CROSS_CHECK_DATE_MISMATCH
     return result.text, read, result.attempts
+
+
+def file_by_name(db: DBSession, row: M.Document) -> classifier.Classification:
+    """File by file name and the student's own corrections. Reads no bytes, calls no service.
+
+    This runs inside the upload request, so it must be instant. A record whose name says
+    nothing stays ``unfiled`` until the worker reads it (``read_and_file``); the student
+    sees that as "sorting", not as an error.
+    """
+    suggestion = classifier.classify(row.filename, "", category=row.category,
+                                     learned=_learned(db, row.account_id, row.filename, row.category))
+    _apply_filing(row, suggestion)
+    return suggestion
+
+
+def _apply_filing(row: M.Document, suggestion: classifier.Classification) -> None:
+    """Set ``doc_kind`` and its provenance from a classification. Never touches a verified kind."""
+    if row.kind_verified:
+        return
+    row.doc_kind = classifier.kind_for(row.category, suggestion)
+    filed = row.doc_kind != classifier.UNFILED
+    # Provenance describes the subfolder actually used; an unfiled record has none.
+    row.classification_source = suggestion.source if filed else classifier.SOURCE_NONE
+    row.classification_confidence = suggestion.confidence if filed else classifier.CONFIDENCE_NONE
 
 
 def _file(db: DBSession, row: M.Document, text: str, engine: str) -> classifier.Classification:
@@ -140,28 +174,27 @@ def _file(db: DBSession, row: M.Document, text: str, engine: str) -> classifier.
     row.ocr_text_len = len(text)
     suggestion = classifier.classify(row.filename, text, category=row.category,
                                      learned=_learned(db, row.account_id, row.filename, row.category))
-    if not row.kind_verified:
-        row.doc_kind = classifier.kind_for(row.category, suggestion)
-        filed = row.doc_kind != classifier.UNFILED
-        # Provenance describes the subfolder actually used; an unfiled record has none.
-        row.classification_source = suggestion.source if filed else classifier.SOURCE_NONE
-        row.classification_confidence = suggestion.confidence if filed else classifier.CONFIDENCE_NONE
+    _apply_filing(row, suggestion)
     return suggestion
 
 
-def read_and_file(db: DBSession, row: M.Document) -> Filed:
+def read_and_file(db: DBSession, row: M.Document, *, timeout_seconds: int | None = None) -> Filed:
     """Read a stored document, log the attempts, and file it. Never raises.
 
     Commits the session before the reader runs (the caller must have nothing half-done
     pending), so no transaction is held open while the OCR service is waited on. On any
     failure the record is left ``unfiled`` and the upload carries on: a student must not
     lose a record because a reader or a classifier fell over.
+
+    ``timeout_seconds`` overrides the upload budget for a caller that is not holding a
+    request open (the queued-read worker), which may wait minutes for a long scan.
     """
     filed = Filed(read={"reader": "", "state": READ_FAILED})
     try:
         content, mime_type = row.content, row.mime_type
         options = {"min_chars": setting("documents.min_text_chars", db),
-                   "timeout": setting("documents.ocr_timeout_seconds", db),
+                   "timeout": (timeout_seconds if timeout_seconds is not None
+                               else setting("documents.ocr_timeout_seconds", db)),
                    "allow_service": _service_allowed(db, row.account_id)}
         db.commit()   # hand the connection back while the reader runs
         filed.text, filed.read, attempts = _read(content, mime_type, **options)

@@ -274,27 +274,15 @@ def upload_document(response: Response, title: str = Form(..., min_length=1, max
 
 
 def _queue_intake(db, user, row) -> str:
-    """Read a stored document once, file it into its subfolder, and queue its fields for review.
+    """File the record by its file name and queue the read. Returns the intake id.
 
-    Reading and filing never raise (services/document_filing.py): a reader or classifier
-    failure leaves the record ``unfiled`` and the upload goes through. Extraction is
-    honest, no invented fields.
+    Nothing slow happens here: a scanned page takes about two seconds to read, so a
+    multi-page report cannot be read inside an upload request (the app's budget is
+    20 s). The worker reads it, re-files it from the text, and queues its fields for
+    review (services/document_intake.py, ``process_queued``).
     """
-    filed = document_filing.read_and_file(db, row)
-    result = extract_fields(row.content, row.title, row.category, row.mime_type, preread=(filed.text, filed.read))
-    fields = result["fields"] + document_filing.review_fields(row, filed)
-    intake_id = f"int_{new_id()[:10]}"
-    db.add(M.DocumentIntake(id=intake_id, document_id=row.id, account_id=user["id"],
-                            status=intake_status_for(result["draft"]),
-                            extractor="heuristic", draft={"draft": result["draft"], "fields": fields},
-                            created_at=time.time()))
-    for field in fields:
-        db.add(M.IntakeReviewItem(id=f"ir_{new_id()[:10]}", intake_id=intake_id, field=field["field"],
-                                  value=field["value"], confidence=field["confidence"], status="PENDING"))
-    if result["draft"]["read"]["state"] == "OK":
-        from services import personal_document_rag
-        personal_document_rag.index_document(db, row.id, user["id"], result["text"])
-    return intake_id
+    document_filing.file_by_name(db, row)
+    return document_intake.enqueue(db, document_id=row.id, account_id=user["id"])
 
 
 class DocumentKindInput(StrictModel):
@@ -386,7 +374,7 @@ def delete_document(document_id: str, user=Depends(authenticated_user), db: Sess
 
 # --- Document intake & review queue ---
 
-from services.document_intake import extract_fields, intake_status_for  # noqa: E402
+from services import document_intake  # noqa: E402
 
 
 @router.post("/intake/{document_id}/process")
@@ -432,7 +420,8 @@ def intake_review_queue(user=Depends(require_super_admin), db: Session = Depends
         select(M.DocumentIntake.id, M.DocumentIntake.status, M.DocumentIntake.created_at,
                M.DocumentIntake.processed_at, M.Document.category)
         .join(M.Document, M.Document.id == M.DocumentIntake.document_id)
-        .where(or_(M.DocumentIntake.id.in_(waiting), M.DocumentIntake.status.in_(("QUEUED", "FAILED"))))
+        .where(or_(M.DocumentIntake.id.in_(waiting),
+                   M.DocumentIntake.status.in_(("QUEUED", "READING", "FAILED"))))
         .order_by(M.DocumentIntake.created_at)
     ).all()
     return {"items": [{"id": row.id, "kind": row.category, "status": row.status, "createdAt": row.created_at or None,

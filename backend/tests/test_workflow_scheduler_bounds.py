@@ -287,21 +287,47 @@ def test_health_check_uses_read_only_probes_and_leaves_unverified_services_unkno
     assert result["summary"]["overall"] == "degraded"
 
 
-def test_document_intake_reports_actual_backlog_without_extraction(factory):
+def test_a_queued_intake_with_no_document_is_failed_not_retried(factory):
+    """A queued row whose record is gone cannot be read: say so once, do not spin."""
     with factory() as db:
         db.add_all([
-            M.DocumentIntake(id="queued", document_id="doc", account_id="member", status="QUEUED"),
-            M.DocumentIntake(id="failed", document_id="doc", account_id="member", status="FAILED"),
+            M.DocumentIntake(id="orphan", document_id="missing", account_id="member", status="QUEUED"),
+            M.DocumentIntake(id="failed", document_id="missing", account_id="member", status="FAILED"),
         ])
         db.commit()
         result = scheduler.workflow_scheduler.run_job_now(db, "document_intake_reconcile")
     with factory() as db:
         assert result["status"] == "BLOCKED"
-        assert result["summary"]["pending"] == 1
+        assert result["summary"]["read"] == 1
         assert result["summary"]["failed"] == 1
-        assert result["summary"]["reconciled"] == 0
-        assert db.get(M.DocumentIntake, "queued").status == "QUEUED"
+        assert result["summary"]["pending"] == 0
+        assert db.get(M.DocumentIntake, "orphan").status == "FAILED"
         assert db.get(M.AgentRun, result["runId"]).status == "BLOCKED"
+
+
+def test_a_queued_document_is_read_and_filed_by_the_job(factory, monkeypatch):
+    """The whole queued path, through the job the scheduler runs."""
+    from services import document_ocr
+
+    monkeypatch.setattr(document_ocr, "status", lambda: {"provider": "document_ocr", "state": "READY"})
+    monkeypatch.setattr(document_ocr, "read_document", lambda content, mime_type, **_options: document_ocr.ReadResult(
+        text="COMPLETE BLOOD COUNT haemoglobin 13.2 g/dL", engine=document_ocr.ENGINE_SERVICE,
+        attempts=[document_ocr.Attempt(document_ocr.ENGINE_SERVICE, ok=True, pages=1, ms=10)]))
+    with factory() as db:
+        db.add(M.Account(id="member", identifier="queued@example.test", channel="EMAIL", full_name="Member",
+                         active=True, profile={}, created_at=time.time()))
+        db.add(M.NotificationPreference(account_id="member", document_ai_analysis_enabled=False))
+        db.add(M.Document(id="qdoc", account_id="member", title="Record", category="LAB", filename="IMG_0007.pdf",
+                          mime_type="application/pdf", content=b"%PDF-1.4 scan", created_at=time.time()))
+        db.add(M.DocumentIntake(id="qint", document_id="qdoc", account_id="member", status="QUEUED"))
+        db.commit()
+        result = scheduler.workflow_scheduler.run_job_now(db, "document_intake_reconcile")
+    assert (result["summary"]["read"], result["summary"]["drafted"]) == (1, 1)
+    with factory() as db:
+        document = db.get(M.Document, "qdoc")
+        # Filed from the text the worker read, not from a name that says nothing.
+        assert (document.doc_kind, document.classification_source) == ("blood", "ocr")
+        assert db.get(M.DocumentIntake, "qint").status == "DRAFT"
 
 
 def test_knowledge_counts_only_active_reviewed_sources(factory):

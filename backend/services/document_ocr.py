@@ -60,7 +60,9 @@ ERROR_HTTP = "HTTP_ERROR"
 ERROR_BAD_RESPONSE = "BAD_RESPONSE"
 ERROR_PARSE = "PARSE_FAILED"
 ERROR_NO_TEXT = "NO_TEXT"
-
+# Codes that say nothing about the document itself: the service timed out, could not be
+# reached, or answered badly. Worth another attempt later; NO_TEXT and PARSE_FAILED are not.
+TRANSIENT_ERRORS = frozenset({ERROR_TIMEOUT, ERROR_UNREACHABLE, ERROR_HTTP, ERROR_BAD_RESPONSE})
 # Used when a caller has no database session to read the settings registry from
 # (documents.min_text_chars, documents.ocr_timeout_seconds declare the real values).
 DEFAULT_MIN_TEXT_CHARS = 40

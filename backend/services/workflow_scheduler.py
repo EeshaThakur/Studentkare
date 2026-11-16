@@ -78,6 +78,11 @@ JOB_INTERVAL_OVERRIDES = {
     # A changed emergency card reaches the wallet pass within minutes; a removal
     # that failed is retried on the same beat. An idle pass is one indexed SELECT.
     "wallet_passes": 300,
+    # An upload stores the record and queues its read (services/document_intake.py),
+    # so this is the beat that fills the student's folder in. An idle pass is one
+    # indexed SELECT; a pass with work is bounded by documents.intake_batch_size and
+    # documents.intake_read_timeout_seconds.
+    "document_intake_reconcile": 30,
     # Alerts built on these events (a payment mismatch, a refund that could not be
     # made) are only useful within minutes. An idle or switched-off pass is one SELECT or none.
     "automation_hook": 120,
@@ -972,15 +977,34 @@ def reminder_reconcile(db) -> dict:
 
 
 def document_intake_reconcile(db) -> dict:
-    """Report actual backlog; extraction requires an implemented queue adapter."""
+    """Read and file queued uploads, then report what is left over.
+
+    An upload stores the record and queues it; this job does the slow part (see
+    services/document_intake.process_queued). It is the one handler that commits for
+    itself: each document is read with no transaction open, and its outcome is
+    durable before the next one starts, so a crash mid-pass loses no work.
+    """
     from core import workflow_models as M
+    from core.settings_registry import setting
+    from services import document_intake
+
+    batch = setting("documents.intake_batch_size", db)
+    read = document_intake.process_queued(db, limit=batch)
     pending, failed = db.execute(select(
-        func.count().filter(M.DocumentIntake.status == "QUEUED"),
-        func.count().filter(M.DocumentIntake.status == "FAILED"),
+        func.count().filter(M.DocumentIntake.status == document_intake.INTAKE_QUEUED),
+        func.count().filter(M.DocumentIntake.status == document_intake.INTAKE_FAILED),
     ).select_from(M.DocumentIntake)).one()
-    return {"status": "BLOCKED" if pending or failed else "SKIPPED",
-            "summary": {"reconciled": 0, "pending": pending, "failed": failed,
-                        "reason": "No document-intake queue adapter is implemented."}}
+    if failed:
+        status = "BLOCKED"
+    elif pending or read["read"]:
+        status = "SUCCESS"
+    else:
+        status = "SKIPPED"   # nothing queued: an idle pass is not a failure
+    return {"status": status,
+            "summary": {"read": read["read"], "drafted": read["drafted"], "failed": read["failed"],
+                        "requeued": read["requeued"], "skipped": read["skipped"],
+                        "pending": pending, "failed_total": failed,
+                        "batch": batch}}
 
 
 def knowledge_freshness_check(db) -> dict:
