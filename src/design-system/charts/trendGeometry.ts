@@ -24,7 +24,7 @@ export interface TrendChartBand {
   high: number | null;
 }
 
-export interface PlacedPoint extends TrendChartPoint {
+interface PlacedPoint extends TrendChartPoint {
   x: number;
   y: number;
 }
@@ -42,8 +42,8 @@ export interface TrendGeometry {
   dateY: number;
 }
 
-export const TREND_WIDTH = 314;
-export const TREND_HEIGHT = 196;
+const TREND_WIDTH = 314;
+const TREND_HEIGHT = 196;
 const TOP = 26;
 const FLOOR = 160;
 const PAD_X = 30;

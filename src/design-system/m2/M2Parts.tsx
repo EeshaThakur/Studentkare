@@ -11,7 +11,7 @@ import { isWide, m2Gutter, useM2Layout } from './m2Layout';
 import type { M2Layout } from './m2Layout';
 import { M2HeaderSos } from './m2Sos';
 import { SosButton } from './M2SosButton';
-export { M2HeaderSos, SosButton };
+;
 
 /**
  * Small pieces every Mobile 2.0 board shares (canvas page 9): the round
@@ -246,7 +246,7 @@ export interface SoftTileItem {
 }
 
 /** Tiles a row per layout: four on a phone (as on the boards), six on a tablet, eight on a desktop. */
-export const SOFT_TILE_COLUMNS: Readonly<Record<M2Layout, number>> = { phone: 4, tablet: 6, desktop: 8 };
+const SOFT_TILE_COLUMNS: Readonly<Record<M2Layout, number>> = { phone: 4, tablet: 6, desktop: 8 };
 
 const PERCENT = 100;
 

@@ -13,7 +13,7 @@ import './overlays.css';
  *   (board Sheets).
  * - `drawer`: always the side panel, full height, 480 px, anchored right.
  */
-export type OverlayVariant = 'dialog' | 'sheet' | 'drawer';
+type OverlayVariant = 'dialog' | 'sheet' | 'drawer';
 export type OverlayEyebrowTone = 'danger' | 'action' | 'muted';
 
 export interface OverlayProps {

@@ -19,7 +19,7 @@ const REVERSE_RATIO = 1200 / 300;
  * The SK mark. `alt` names it when it stands alone; pass "" when a visible
  * wordmark already says "Student Kare" so the name is not read twice.
  */
-export const StudentKareShield: React.FC<{ size?: number; id?: string; alt?: string }> = ({ size = 32, alt = 'Studentkare' }) => (
+const StudentKareShield: React.FC<{ size?: number; id?: string; alt?: string }> = ({ size = 32, alt = 'Studentkare' }) => (
   <img
     src="/brand/sk-mark.png"
     alt={alt}

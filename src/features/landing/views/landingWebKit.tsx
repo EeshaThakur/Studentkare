@@ -3,20 +3,6 @@ import { useT } from '@/i18n';
 import { Icon, type SkIconName } from '@/design-system/icons';
 import './landingWeb.css';
 
-/**
- * Building blocks the public web pages share (canvas page 3a): the navy
- * banner, section headings, the dark yes/never panel, numbered steps and the
- * question list. Copy arrives already translated; tokens only.
- */
-
-export function LwSection({ children, className, label, labelledBy }: { children: React.ReactNode; className?: string; label?: string; labelledBy?: string }): React.ReactElement {
-  return (
-    <section className={`lw-section${className ? ` ${className}` : ''}`} aria-label={label} aria-labelledby={labelledBy}>
-      {children}
-    </section>
-  );
-}
-
 export function LwHeading({ eyebrow, title, id, lede, aside }: { eyebrow?: string; title: string; id?: string; lede?: string; aside?: React.ReactNode }): React.ReactElement {
   return (
     <div className="lw-heading">

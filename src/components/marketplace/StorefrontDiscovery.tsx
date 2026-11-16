@@ -14,7 +14,7 @@ const photography = {
 type PhotoName = keyof typeof photography;
 
 /** Locally hosted editorial photography, not product or provider identity. */
-export function StorefrontPhoto({ name, eager = false }: { name: PhotoName; eager?: boolean }) {
+function StorefrontPhoto({ name, eager = false }: { name: PhotoName; eager?: boolean }) {
   const t = useT();
   const [failedSource, setFailedSource] = useState('');
   const photo = photography[name];

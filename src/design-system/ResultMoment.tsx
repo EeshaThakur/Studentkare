@@ -18,12 +18,12 @@ import { color, focusRing, font, fontWeight, motion, radius, shadow, shadowStyle
  * Copy always comes from the caller so it can be localised; nothing here
  * invents text. Web and native share this file (react-native-web).
  */
-export type ResultMoment =
+type ResultMoment =
   | { kind: 'success'; context: 'order' | 'booking' | 'payment' }
   | { kind: 'failure' }
   | { kind: 'pending' };
 
-export type ResultKind = ResultMoment['kind'];
+type ResultKind = ResultMoment['kind'];
 
 const MARK: Record<ResultKind, SkIllustrationName> = {
   success: 'illustration-result-success',
@@ -58,7 +58,7 @@ const SHAKE_PX = [-10, 9, -6, 4, -2, 0];
 
 type Pressed = { pressed: boolean; focused?: boolean };
 
-export interface ResultAction {
+interface ResultAction {
   label: string;
   onPress: () => void;
   /** Drawn but not offered (e.g. a receipt that does not exist yet). Say why in `accessibilityLabel`. */
@@ -69,7 +69,7 @@ export interface ResultAction {
 }
 
 /** One side of the "To / From" block. Empty lines are left out. */
-export interface ResultParty {
+interface ResultParty {
   label: string;
   name: string;
   line?: string;

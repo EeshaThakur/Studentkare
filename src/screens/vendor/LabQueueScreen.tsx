@@ -34,7 +34,7 @@ export interface SampleCardItem {
 }
 
   // Sample Queue Pipeline Data matching LabQueue.html
-export const DEMO_SAMPLES: SampleCardItem[] = [
+const DEMO_SAMPLES: SampleCardItem[] = [
     // BOOKED (6)
     {
       id: 'smp-b1',
@@ -1156,4 +1156,3 @@ export function LabQueueScreen({ initialSamples, onNavigate }: LabQueueScreenPro
   );
 }
 
-export default LabQueueScreen;

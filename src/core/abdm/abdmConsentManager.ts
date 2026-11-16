@@ -1,20 +1,3 @@
-/**
- * ABDM / ABHA Consent Artefact Manager — P46 ABDM / ABHA
- * 
- * Manages Ayushman Bharat Digital Mission (ABDM) HIU/HIP consent requests,
- * validates signed consent artifacts, and provides a non-ABHA registration fallback.
- */
-
-export interface AbdmConsentRequest {
-  consentRequestId: string;
-  patientAbhaId: string;
-  purpose: 'DIAGNOSTICS' | 'TREATMENT' | 'WELLNESS';
-  hiTypes: Array<'OPConsultation' | 'DiagnosticReport' | 'Prescription' | 'ImmunizationRecord'>;
-  accessMode: 'VIEW' | 'STORE';
-  dateRange: { from: string; to: string };
-  expiresAt: string;
-}
-
 export interface AbdmConsentArtifact {
   consentId: string;
   consentRequestId: string;

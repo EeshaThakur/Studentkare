@@ -127,7 +127,7 @@ export function PhoneInput({ label, value, onChangeText, hint, error, disabled =
   );
 }
 
-export interface SelectOption<T extends string> {
+interface SelectOption<T extends string> {
   value: T;
   label: string;
 }

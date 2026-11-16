@@ -4,7 +4,7 @@ import { color, focusRing, font, fontWeight, motion, radius, size, space, webOnl
 import { useReducedMotion } from './motion';
 import { AnimatedIcon } from './icons';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerOutline';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerOutline';
 
 export interface ButtonProps {
   label: string;

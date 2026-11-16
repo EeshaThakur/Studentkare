@@ -5,7 +5,7 @@ import './public-site.css';
 
 export type NewsletterChannel = 'whatsapp' | 'email';
 
-export interface NewsletterRequest {
+interface NewsletterRequest {
   channel: NewsletterChannel;
   /** E.164 for WhatsApp (+91…), the trimmed address for email. */
   address: string;

@@ -11,7 +11,7 @@ import { apiRequest } from '@/data/services/http';
  * prescriber decides a substitution; the pharmacy only proposes one.
  */
 
-export interface SubstitutionApproval {
+interface SubstitutionApproval {
   id: string;
   status: 'APPROVED';
   decidedBy: string;

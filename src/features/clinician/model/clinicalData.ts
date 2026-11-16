@@ -26,11 +26,6 @@ export function waitedFor(seconds: number, t: T): string {
   return hours ? t('partner.core.wait.daysHours', { n: days, h: hours }) : t('partner.core.wait.days', { n: days });
 }
 
-/** "21 Oct 2026, 10:02" in the viewer's locale, from epoch seconds. */
-export function dateTime(epochSeconds: number): string {
-  return new Date(epochSeconds * 1000).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
-
 /** "21 Oct 2026" from epoch seconds. */
 export function dateOnly(epochSeconds: number): string {
   return new Date(epochSeconds * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });

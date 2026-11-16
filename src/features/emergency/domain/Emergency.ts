@@ -11,7 +11,7 @@
 /** An uncertain send stays active until its recorded outcome can be retrieved. */
 export type EmergencyStatus = 'IDLE' | 'COUNTDOWN' | 'SENDING' | 'UNCONFIRMED' | 'OPEN' | 'FAILED' | 'CLOSED';
 
-export type SosAlertStatus = 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED' | 'CANCELLED';
+type SosAlertStatus = 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED' | 'CANCELLED';
 export type SosRecipientKind = 'CAMPUS_CONSOLE' | 'CAMPUS_SECURITY' | 'EMERGENCY_CONTACT';
 type SosDeliveryStatus = 'SENT' | 'FAILED' | 'SKIPPED' | 'UNKNOWN';
 

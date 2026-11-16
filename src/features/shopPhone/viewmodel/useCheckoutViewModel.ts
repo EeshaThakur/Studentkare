@@ -2,7 +2,7 @@ import { checkoutStore } from '../state/CheckoutStore';
 import type { MessageKey } from '@/i18n';
 import type { CartLineItem, DeliveryMode, PlacedOrder } from '../domain/Checkout';
 
-export interface CheckoutViewModelState {
+interface CheckoutViewModelState {
   cartItems: CartLineItem[];
   deliveryMode: DeliveryMode;
   address: string;
@@ -22,7 +22,7 @@ export interface CheckoutViewModelState {
   completedOrder: PlacedOrder | null;
 }
 
-export interface CheckoutViewModelActions {
+interface CheckoutViewModelActions {
   addItem: (item: Omit<CartLineItem, 'quantity'>) => void;
   updateQuantity: (id: string, quantity: number) => void;
   removeItem: (id: string) => void;
@@ -80,4 +80,4 @@ export function useCheckoutViewModel(): CheckoutViewModelHook {
   };
 }
 
-export { checkoutStore };
+;

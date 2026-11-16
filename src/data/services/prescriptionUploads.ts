@@ -11,12 +11,8 @@ import { ApiError, apiRequest } from './http';
  */
 
 /** What the server accepts. It reads the type from the file's bytes, so this is a hint for pickers, not a check. */
-export const PRESCRIPTION_ACCEPT = [
-  'image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/webp', 'application/pdf', 'image/tiff',
-] as const;
-type PrescriptionMimeType = (typeof PRESCRIPTION_ACCEPT)[number];
-export const PRESCRIPTION_MAX_BYTES = 10 * 1024 * 1024;
-
+type PrescriptionMimeType =
+  | 'image/jpeg' | 'image/png' | 'image/heic' | 'image/heif' | 'image/webp' | 'application/pdf' | 'image/tiff';
 type RxUploadReviewStatus = 'PENDING' | 'RX_VERIFIED' | 'REJECTED' | 'WITHDRAWN';
 
 export interface PharmacyOption {
@@ -43,18 +39,6 @@ export interface PrescriptionReview {
   rejectionReason: string;
   verifiedAt: number | null;
   sentAt: number;
-}
-
-interface PrescriptionUpload extends StoredPrescription {
-  reviews: PrescriptionReview[];
-}
-
-/** One uploaded prescription in a pharmacist's queue: no student details, file name or title. */
-export interface RxUploadQueueItem {
-  reviewId: string;
-  receivedAt: number;
-  mimeType: PrescriptionMimeType;
-  source: 'UPLOAD';
 }
 
 export interface RxReviewChecks {
@@ -100,10 +84,6 @@ export function uploadPrescription(file: PrescriptionFile, title = 'Prescription
   return apiRequest('/health/prescription-uploads', { method: 'POST', body: form });
 }
 
-export function listPrescriptionUploads(): Promise<{ items: PrescriptionUpload[]; total: number }> {
-  return apiRequest('/health/prescription-uploads');
-}
-
 export function deletePrescriptionUpload(id: string): Promise<{ success: boolean; withdrawnReviews: number }> {
   return apiRequest(`/health/prescription-uploads/${enc(id)}`, { method: 'DELETE' });
 }
@@ -125,12 +105,6 @@ export async function requestRxUploadLink(reviewId: string): Promise<RxUploadFil
 export function approveRxUpload(reviewId: string, pharmacistName: string, checks: RxReviewChecks): Promise<RxUploadOutcome> {
   return apiRequest(`/v1/pharmacy/rx-uploads/${enc(reviewId)}/approve`, {
     method: 'POST', body: JSON.stringify({ pharmacistName, checks }),
-  });
-}
-
-export function rejectRxUpload(reviewId: string, reason: string): Promise<RxUploadOutcome> {
-  return apiRequest(`/v1/pharmacy/rx-uploads/${enc(reviewId)}/reject`, {
-    method: 'POST', body: JSON.stringify({ reason }),
   });
 }
 

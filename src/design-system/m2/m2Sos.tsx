@@ -17,7 +17,7 @@ const SosContext = createContext<(() => void) | null>(null);
 export const M2SosProvider = SosContext.Provider;
 
 /** What SOS opens here, or null where the surrounding shell carries SOS itself. */
-export function useM2Sos(): (() => void) | null {
+function useM2Sos(): (() => void) | null {
   return useContext(SosContext);
 }
 

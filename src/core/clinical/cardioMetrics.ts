@@ -17,7 +17,7 @@ export interface CardioInput {
 
 export type BloodPressureCategory = 'optimal' | 'elevated' | 'stage1' | 'stage2' | 'hypotensive';
 
-export interface HeartRateZone {
+interface HeartRateZone {
   name: string;
   intensityRange: string;
   bpmRange: { min: number; max: number };
@@ -36,7 +36,7 @@ export interface CardioMetricsReport {
   heartRateZones?: HeartRateZone[];
 }
 
-export function validateCardioInputs(input: CardioInput): { valid: boolean; error?: string } {
+function validateCardioInputs(input: CardioInput): { valid: boolean; error?: string } {
   const { systolicBp, diastolicBp, restingHeartRateBpm, ageYears } = input;
 
   if (!Number.isFinite(systolicBp) || systolicBp < 60 || systolicBp > 280) {

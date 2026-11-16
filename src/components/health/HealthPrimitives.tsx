@@ -1,11 +1,5 @@
 import React, { useId } from 'react';
-import { Activity, ArrowUpRight, HeartPulse, Moon, Footprints } from 'lucide-react';
-import { getMetricSeries, healthMetrics, MetricId } from '../../data/datasets/healthExperience';
-import { useT } from '@/i18n';
-import { color as tokenColor } from '@/design-system/theme';
-import '../../theme/health-experience.css';
-
-export const metricIcons = { heart: HeartPulse, oxygen: Activity, sleep: Moon, steps: Footprints };
+import '@/design-system/theme';
 
 export function TrendChart({ values, color, label, compact = false, activeIndex }: {
   values: number[]; color: string; label: string; compact?: boolean; activeIndex?: number;
@@ -30,32 +24,4 @@ export function TrendChart({ values, color, label, compact = false, activeIndex 
       {activePoint && <g aria-hidden="true"><line x1={activePoint[0]} x2={activePoint[0]} y1="8" y2={height - 2} stroke={color} strokeOpacity=".35" strokeDasharray="3 5" /><circle cx={activePoint[0]} cy={activePoint[1]} r="5" fill="white" stroke={color} strokeWidth="2" /></g>}
     </svg>
   );
-}
-
-export function MetricCards({ selected, onSelect }: { selected?: MetricId; onSelect?: (id: MetricId) => void }) {
-  const t = useT();
-  return (
-    <div className="health-metric-grid">
-      {healthMetrics.map((metric, index) => {
-        const Icon = metricIcons[metric.id];
-        const values = getMetricSeries(metric.id, 7).map(sample => sample.value);
-        const series = tokenColor[metric.color];
-        const content = <>
-          <div className="health-row"><span className="health-icon" style={{ color: series, background: `color-mix(in srgb, ${series} 7%, transparent)` }} aria-hidden="true"><Icon size={19} /></span>{onSelect && <ArrowUpRight size={15} className="health-muted" aria-hidden="true" />}</div>
-          <span className="health-metric-label">{metric.label}</span>
-          <div className="health-metric-value">{values[values.length - 1].toLocaleString('en-IN')} <span>{metric.unit}</span></div>
-          <TrendChart values={values} color={series} label={t('assist.health.sampleLabel', { label: metric.label })} compact />
-          <span className="health-small health-muted">{t('assist.health.sampleTrend')}</span>
-        </>;
-        const style = { '--enter-delay': `${index * 65}ms` } as React.CSSProperties;
-        return onSelect ? <button type="button" key={metric.id} style={style} className={`health-card health-metric health-enter ${selected === metric.id ? 'is-selected' : ''}`} onClick={() => onSelect(metric.id)} aria-pressed={selected === metric.id}>{content}</button>
-          : <div key={metric.id} style={style} className="health-card health-metric health-enter">{content}</div>;
-      })}
-    </div>
-  );
-}
-
-export function DemoNote({ children }: { children?: React.ReactNode }) {
-  const t = useT();
-  return <span className="health-demo"><span aria-hidden="true" />{children ?? t('assist.health.demoNote')}</span>;
 }

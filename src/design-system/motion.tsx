@@ -22,7 +22,7 @@ export function bezierFromToken(token: string): EasingFunction {
   return Easing.bezier(x1, y1, x2, y2);
 }
 
-export const easing = {
+const easing = {
   standard: bezierFromToken(motion.easing.standard),
   sheet: bezierFromToken(motion.easing.sheet),
 };

@@ -2,7 +2,7 @@ import { apiRequest } from '@/data/services/http';
 import { apiBaseUrl } from '@/core/env';
 import type { SkIconName } from '@/design-system/icons';
 import type { ServiceHue } from '@/design-system/m2';
-import type { BlockType, CtaRoute, PostTemplate, SectionPath } from '../model/templates';
+import type { CtaRoute, PostTemplate, SectionPath } from '../model/templates';
 
 /**
  * The newsroom API (backend services/newsroom.py). Public reads return published
@@ -21,8 +21,6 @@ export type PostBlock =
   | { type: 'cta'; label: string; route: CtaRoute }
   | { type: 'mythfact'; myth: string; fact: string }
   | { type: 'stat'; value: string; label: string };
-
-export type BlockOf<T extends BlockType> = Extract<PostBlock, { type: T }>;
 
 export interface PostTeaser {
   id: string;

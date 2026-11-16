@@ -1,7 +1,7 @@
 import React from 'react';
 import { useT } from '@/i18n';
-import { Icon } from '@/design-system/icons';
-import type { SkIconName } from '@/design-system/icons';
+import '@/design-system/icons';
+import '@/design-system/icons';
 
 /** Epoch seconds to "20 Sep 2026". */
 export const dayDate = (seconds: number): string =>
@@ -10,16 +10,6 @@ export const dayDate = (seconds: number): string =>
 /** Epoch seconds to "21 Sep" (the canvas's short form). */
 export const shortDate = (seconds: number): string =>
   new Date(seconds * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-
-/** A note with an icon (info by default; attention or danger when it carries that meaning). */
-export function IconNote({ icon, tone = 'info', children, role }: { icon: SkIconName; tone?: 'info' | 'attention' | 'danger'; children: React.ReactNode; role?: 'status' | 'alert' }) {
-  return (
-    <p className={`sk-swt-note${tone === 'info' ? '' : ` is-${tone}`}`} role={role}>
-      <Icon name={icon} size={18} />
-      <span>{children}</span>
-    </p>
-  );
-}
 
 /**
  * Crisis help, one line (DESIGN.md §2.4): 112 and Tele-MANAS, always reachable,

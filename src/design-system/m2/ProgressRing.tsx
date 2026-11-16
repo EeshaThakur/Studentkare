@@ -5,7 +5,7 @@ import { color, font, fontWeight, motion } from '../theme';
 import { clampRing } from './progressRingModel';
 import type { ProgressRingProps } from './progressRingModel';
 
-export { clampRing } from './progressRingModel';
+;
 export type { ProgressRingProps } from './progressRingModel';
 
 const VIEW = 64;

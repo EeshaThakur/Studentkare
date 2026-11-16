@@ -19,14 +19,6 @@ export function canAccessRoute(route: RoutePath, role: AccountRole | null) {
     : routePrefixRoles.find(([prefix]) => route.startsWith(prefix))?.[1];
   return roles ? roles.includes(role) : true;
 }
-export function readRoute() {
-  const hashRaw = window.location.hash.replace(/^#\/?/, '');
-  const pathRaw = hashRaw || window.location.pathname.replace(/^\//, '');
-  const [path = '', search = ''] = pathRaw.split('?');
-  const querySearch = search || window.location.search;
-  const next = new URLSearchParams(querySearch).get('next') || '';
-  return { path: asRoutePath(path), next: isRoutePath(next) && !publicRoutes.includes(next) ? next : null };
-}
 
 type NavigationListener = (path: string) => void;
 let globalNavigator: NavigationListener | null = null;

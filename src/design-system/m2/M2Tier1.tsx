@@ -160,7 +160,7 @@ export interface M2TimelineLabels { what: string; wording: string; given: string
  * (filled while still on), then what · wording · given · withdrawn. Four
  * columns on a desktop, stacked on the phone. Read as one row by a screen reader.
  */
-export function M2TimelineRow({ item, labels, last = false, testID }: { item: M2TimelineItem; labels: M2TimelineLabels; last?: boolean; testID?: string }) {
+function M2TimelineRow({ item, labels, last = false, testID }: { item: M2TimelineItem; labels: M2TimelineLabels; last?: boolean; testID?: string }) {
   const desktop = useM2Layout() === 'desktop';
   const on = item.withdrawn === null;
   const withdrawn = item.withdrawn ?? labels.stillOn;

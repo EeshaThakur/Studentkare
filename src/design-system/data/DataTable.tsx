@@ -7,7 +7,7 @@ import './data.css';
 
 /* ------------------------------------------------------------------ StatRow */
 
-export type StatTone = 'text' | 'positive' | 'attention' | 'danger';
+type StatTone = 'text' | 'positive' | 'attention' | 'danger';
 
 export interface Stat {
   /** `null` = no source reports this figure yet: shown as "—", never as 0. */

@@ -72,31 +72,8 @@ export const catalog: CatalogItem[] = [
   { id: 'td-booster', kind: 'vaccine', name: 'Tetanus & Diphtheria Booster', brand: 'Studentkare Care', category: 'vaccines', pack: 'Single adult booster dose', price: 699, mrp: 899, rating: 4.6, reviews: 78, color: 'artTint7', shape: 'lab', artLabel: 'Td booster', description: 'A fictional adult tetanus and diphtheria booster request concept. Wounds needing urgent care are not handled here.', highlights: ['Single booster concept', 'Clinician history review', 'Not a confirmed appointment or dose reservation'] },
   { id: 'hpv-vaccine', kind: 'vaccine', name: 'HPV Adult Vaccine Series', brand: 'Studentkare Care', category: 'vaccines', pack: 'Multi-dose adult series', price: 2499, mrp: 3199, rating: 4.6, reviews: 55, color: 'artTint7', shape: 'lab', artLabel: 'HPV series', description: 'A sample adult HPV vaccination series request concept. A clinician confirms eligibility and dosing.', highlights: ['Multi-dose series concept', 'Clinician eligibility check', 'Not a confirmed appointment or dose reservation'] },
 ];
-
-/** `color` is drawn as a pale mix of the tint into the surface (the tile background). */
-export const categories: { id: ProductCategory; label: string; color: ArtTint; productId: string }[] = [
-  { id: 'vitamins', label: 'Vitamins & nutrition', color: 'artTint5', productId: 'vitamin-c' },
-  { id: 'skin', label: 'Skin & hair care', color: 'artTint4', productId: 'sunscreen' },
-  { id: 'diabetes', label: 'Diabetes care', color: 'artTint1', productId: 'glucometer' },
-  { id: 'devices', label: 'Health devices', color: 'artTint8', productId: 'thermometer' },
-  { id: 'nutrition', label: 'Fitness & protein', color: 'artTint6', productId: 'protein' },
-  { id: 'ayurveda', label: 'Ayurveda & herbs', color: 'artTint7', productId: 'herbal-tea' },
-  { id: 'first-aid', label: 'First aid essentials', color: 'artTint4', productId: 'first-aid' },
-  { id: 'medicines', label: 'Medicines', color: 'artTint1', productId: 'prescription-pack' },
-  { id: 'diabetes', label: 'Diabetes care', color: 'artTint3', productId: 'sugar-balance' },
-  { id: 'heart', label: 'Heart care', color: 'artTint4', productId: 'cardiac-coq10' },
-  { id: 'stomach', label: 'Stomach care', color: 'artTint5', productId: 'gut-relief' },
-  { id: 'liver', label: 'Liver care', color: 'artTint6', productId: 'liver-drops' },
-  { id: 'bone-joint', label: 'Bone & joint', color: 'artTint1', productId: 'joint-care' },
-  { id: 'kidney', label: 'Kidney care', color: 'artTint8', productId: 'kidney-blend' },
-  { id: 'respiratory', label: 'Respiratory', color: 'artTint7', productId: 'steam-balm' },
-  { id: 'eye', label: 'Eye care', color: 'artTint1', productId: 'eye-lubricant' },
-  { id: 'vaccines', label: 'Adult vaccines', color: 'artTint7', productId: 'flu-vaccine' },
-];
-
-export const catalogBrands = ['Nourish', 'Kindskin', 'CareSense', 'Root & Ritual', 'Kare Essentials'];
 export const itemById = (id: string) => catalog.find(item => item.id === id);
-export const discountPercent = (item: CatalogItem) => Math.round((1 - item.price / item.mrp) * 100);
+const discountPercent = (item: CatalogItem) => Math.round((1 - item.price / item.mrp) * 100);
 
 export function filterCatalog({ query = '', category = 'all', brand = 'all', kind = 'all', sort = 'featured' }: {
   query?: string;
@@ -119,10 +96,3 @@ export function filterCatalog({ query = '', category = 'all', brand = 'all', kin
   if (sort === 'discount') items.sort((a, b) => discountPercent(b) - discountPercent(a));
   return items;
 }
-
-/** `color` is drawn as a pale mix of the tint into the surface (the article art background). */
-export const wellnessArticles: { id: string; tag: string; title: string; color: ArtTint; readTime: string; body: string[] }[] = [
-  { id: 'sleep', tag: 'EVERYDAY WELLBEING', title: 'A little less scrolling. A little more sleep.', color: 'artTint2', readTime: '3 min read', body: ['A repeatable wind-down routine can make bedtime feel less rushed. Try a quiet activity that you enjoy and keep the room comfortable.', 'Notice how caffeine, late meals, and screen time affect your own routine. Small, sustainable changes can be easier to keep than a complete reset.', 'If sleep problems are persistent or affect daily life, speak with a qualified healthcare professional.'] },
-  { id: 'checkup', tag: 'PREVENTIVE CARE', title: 'Your first health checkup, made simpler.', color: 'artTint7', readTime: '4 min read', body: ['Before booking, ask a clinician which tests are appropriate for your age, history, and concerns. More tests are not automatically better.', 'Confirm preparation, sample collection, and report timing with the laboratory. Bring relevant prescriptions and previous reports.', 'Review results with a qualified clinician rather than interpreting an isolated number on its own.'] },
-  { id: 'skincare', tag: 'SKIN & SELF-CARE', title: 'Keep your everyday skincare simple.', color: 'artTint5', readTime: '3 min read', body: ['A simple routine is often easier to follow consistently. Choose products suited to your skin and introduce changes gradually.', 'Read product labels, check ingredients, and patch-test new products. Stop using a product if it causes irritation.', 'For persistent skin concerns, consult a dermatologist instead of repeatedly adding new products.'] },
-];

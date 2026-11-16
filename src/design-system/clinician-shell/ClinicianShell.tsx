@@ -9,7 +9,7 @@ import type { RoutePath } from '@/lib/utils/workflowRouting';
 import '../design-system.css';
 import './clinician-shell.css';
 
-export interface ClinicianIdentity {
+interface ClinicianIdentity {
   fullName: string;
   initials: string;
   /** e.g. "MBBS, MD · NMC 71842". Omitted when the account does not carry it. */
