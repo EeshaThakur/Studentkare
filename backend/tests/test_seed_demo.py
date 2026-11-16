@@ -179,7 +179,11 @@ def test_seeded_catalog_exposes_vaccines_and_health_concerns(harness):
     for category in ("diabetes", "heart", "stomach", "liver", "bone-joint", "kidney", "respiratory", "eye", "vaccines"):
         page = client.get(f"/api/catalog?category={category}").json()
         assert page["total"] >= 1, f"no published entries for {category}"
-        assert all(item["category"] == category for item in page["items"])
+        # A shelf holds its own category. The diabetes shelf also takes an entry from another
+        # category whose name says diabetes (the catalog filter widened this in #354).
+        assert all(item["category"] == category or (category == "diabetes" and "diabetes" in item["name"].lower())
+                   for item in page["items"])
+        assert any(item["category"] == category for item in page["items"])
 
 
 @pytest.mark.parametrize("app_env", [None, "", "production", "prod", "staging", "Production "])

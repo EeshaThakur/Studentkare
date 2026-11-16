@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
-import { LiveCartProvider, useLiveCart, mergeCarts, getStoredCart, persistCart, clearStoredCart, resetLiveCartMemory } from '../LiveCartContext';
+import { LiveCartProvider, useLiveCart, mergeCarts, getStoredCart, persistCart, resetLiveCartMemory } from '../LiveCartContext';
 import { AuthProvider, useAuth } from '../AuthContext';
 import type { LiveCatalogItem } from '../../types/workflowTypes';
 
@@ -100,7 +100,7 @@ describe('mergeCarts function', () => {
   });
 });
 
-function CartTester({ onAction }: { onAction?: (cart: ReturnType<typeof useLiveCart>, auth: ReturnType<typeof useAuth>) => void }) {
+function CartTester() {
   const cart = useLiveCart();
   const auth = useAuth();
 

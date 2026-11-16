@@ -294,7 +294,7 @@ function ShopBrowse({ signedIn, filters, onFilter, onOpen, onBookLab }: {
   const counts = { all: all.data?.total, product: products.data?.total, lab: labs.data?.total, consultation: consults.data?.total, vaccine: vaccines.data?.total };
   const items = useMemo(() => sortItems(results.data?.items ?? [], sort), [results.data, sort]);
   const total = results.data?.total ?? 0;
-  const { add, inCart, getQuantity, setQuantity, toast } = useAddToCart(onBookLab, signedIn ? undefined : showCartRail);
+  const { add, getQuantity, setQuantity, toast } = useAddToCart(onBookLab, signedIn ? undefined : showCartRail);
   const filtered = filters.kinds.length > 0 || filters.kind !== 'all' || filters.categories.length > 0 || filters.category !== 'all';
   const front = !filters.q && !filtered && page === 0;
 
@@ -400,7 +400,9 @@ function ShopBrowse({ signedIn, filters, onFilter, onOpen, onBookLab }: {
   } else {
     heading = filters.kind === 'all' ? t('shopweb.catalog.heading.shopAll') : t(`shopweb.catalog.heading.${filters.kind}` as MessageKey);
   }
-  const countLine = results.data ? (filters.q ? t('sw.search.count', { count: total }) : t('shopweb.catalog.countShop', { count: total })) : t('shopweb.catalog.loading');
+  // The rows below already show a loading placeholder (and say so to a screen reader); the words wait for a slow load.
+  const slow = useSlow(results.loading);
+  const countLine = results.data ? (filters.q ? t('sw.search.count', { count: total }) : t('shopweb.catalog.countShop', { count: total })) : results.loading && !slow ? QUIET : t('shopweb.catalog.loading');
 
   const hasActiveFilters = Boolean(
     filters.q ||
