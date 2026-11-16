@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 import { Icon } from '../icons';
@@ -167,6 +167,7 @@ export interface M2SearchFieldProps {
 /** The white search field with the magnifier (and the microphone, unavailable). */
 export function M2SearchField({ placeholder, label, onPress, value = '', onChangeText, onSubmit, micUnavailable, testID = 'm2-search' }: M2SearchFieldProps) {
   const [inputFocused, setInputFocused] = useState(false);
+  const input = useRef<{ focus: () => void } | null>(null);
   // Wider than a phone: the taller primary-control height and body-size text.
   const wide = isWide(useM2Layout()) ? styles.searchWide : null;
   const wideText = wide ? styles.searchTextWide : null;
@@ -177,6 +178,7 @@ export function M2SearchField({ placeholder, label, onPress, value = '', onChang
         <Text numberOfLines={1} style={[styles.searchText, wideText, styles.searchPlaceholder]}>{placeholder}</Text>
       ) : (
         <TextInput
+          ref={(node: { focus: () => void } | null) => { input.current = node; }}
           testID={`${testID}-input`}
           accessibilityLabel={label}
           aria-label={label}
@@ -189,7 +191,7 @@ export function M2SearchField({ placeholder, label, onPress, value = '', onChang
           autoCorrect={false}
           onFocus={() => setInputFocused(true)}
           onBlur={() => setInputFocused(false)}
-          style={[styles.searchText, wideText, webOnly({ outlineStyle: 'none' as const })]}
+          style={[styles.searchText, styles.searchInput, wideText, webOnly({ outlineStyle: 'none' as const })]}
         />
       )}
       {micUnavailable ? (
@@ -207,7 +209,8 @@ export function M2SearchField({ placeholder, label, onPress, value = '', onChang
       </Pressable>
     );
   }
-  return <View testID={testID} {...webAttrs({ role: 'search' })} accessibilityRole="search" style={[styles.search, wide, inputFocused ? focusRing : null]}>{body}</View>;
+  return <View testID={testID} {...webAttrs({ role: 'search' })} {...webHandlers({ onClick: () => input.current?.focus() })}
+    onTouchEnd={() => input.current?.focus()} accessibilityRole="search" style={[styles.search, wide, inputFocused ? focusRing : null]}>{body}</View>;
 }
 
 /** A section's heading row, with an optional link on the right ("See all"). */
@@ -340,12 +343,13 @@ const styles = StyleSheet.create({
   },
   searchWide: { minHeight: size.controlLg },
   searchTextWide: { fontSize: font.size.body },
+  searchInput: { minHeight: size.touchTarget, minWidth: size.touchTarget },
   searchText: { flex: 1, minWidth: 0, fontFamily: font.family.sans, fontSize: font.size.bodySm, fontWeight: fontWeight(font.weight.strong), color: color.text, paddingVertical: space.s8 },
   searchPlaceholder: { color: color.text3 },
   mic: { width: size.touchTarget, height: size.touchTarget, alignItems: 'center', justifyContent: 'center', marginRight: -space.s10 },
   sectionDesktop: { fontSize: font.size.title },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.s12, marginBottom: space.s12 },
-  sectionLink: { minHeight: size.touchTarget, justifyContent: 'center' },
+  sectionLink: { minHeight: size.touchTarget, minWidth: size.touchTarget, justifyContent: 'center', alignItems: 'center' },
   softIcon: { alignItems: 'center', justifyContent: 'center' },
   tileGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.s16 },
   tileCell: {

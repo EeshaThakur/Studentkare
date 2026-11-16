@@ -57,6 +57,7 @@ export const SwitchesAndRadios: Story = {
         <SwitchRow label="Appointment reminders" detail="Off, on and disabled below" value={on} onChange={setOn} />
         <SwitchRow label="Disabled" value onChange={noop} disabled />
         <RadioGroup label="Show" options={[{ value: 'all', label: 'All' }, { value: 'unread', label: 'Unread' }]} value={pick} onChange={setPick} />
+        <RadioGroup label="Disabled choices" options={[{ value: 'all', label: 'All' }, { value: 'unread', label: 'Unread' }]} value={pick} onChange={setPick} disabled />
       </View>
     );
   },

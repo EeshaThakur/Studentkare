@@ -72,7 +72,7 @@ export function EmergencyHelplinesDialog({ onClose, onSendSos, onFindCare }: {
     <div className="care-emergency-directory">
       {EMERGENCY_CONTACTS.map(contact => <div key={contact.id}>
         <div><strong>{t(contact.name)}</strong><small>{contact.number} · {t(contact.description)}</small></div>
-        <a href={telHref(contact.number)} className="health-button" aria-label={t('ebar.callSpoken', { name: t(contact.name), number: contact.number })}><PhoneCall size={16} aria-hidden="true" />{t('ebar.call')}</a>
+        <a href={telHref(contact.number)} className="health-button care-emergency-call" aria-label={t('ebar.callSpoken', { name: t(contact.name), number: contact.number })}><PhoneCall size={16} aria-hidden="true" /><span>{t('ebar.call')}</span></a>
       </div>)}
     </div>
     {onFindCare && <button type="button" className="health-button" onClick={onFindCare} aria-label={t('fc.nearestHospitalsSpoken')} data-testid="helplines-find-care"><Icon name="hospital" size={16} />{t('fc.nearestHospitals')}</button>}

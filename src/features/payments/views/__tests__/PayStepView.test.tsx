@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { ApiError } from '@/data/services/http';
 import { PaymentRepository } from '../../data/PaymentRepository';
 import { PayStepViewModel } from '../../viewmodel/PayStepViewModel';
@@ -31,6 +32,27 @@ function renderWith(routes: Record<string, unknown>) {
 }
 
 describe('PayStepView', () => {
+  it('selects payment methods with Space and arrows, skips unavailable choices, and does not start checkout', async () => {
+    const { vm } = renderWith({ [`POST ${base}`]: RZP_START });
+    const card = await screen.findByTestId('pay-method-card');
+    card.focus(); await userEvent.keyboard(' ');
+    expect(vm.method).toBe('card');
+    expect(card).toHaveAttribute('aria-checked', 'true');
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByTestId('pay-method-netbanking')).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getByTestId('pay-method-upi')).toHaveFocus();
+    expect(vm.phase).toBe('ready');
+  });
+
+  it('selects synthetic test outcomes through the same keyboard group', async () => {
+    const { vm } = renderWith({ [`POST ${base}`]: MOCK_START });
+    const failed = await screen.findByTestId('pay-test-declined');
+    failed.focus(); await userEvent.keyboard(' ');
+    expect(vm.testCard).toBe('declined');
+    expect(failed).toHaveAttribute('aria-checked', 'true');
+    expect(vm.phase).toBe('ready');
+  });
   it('labels the mock gateway as a test payment everywhere it shows', async () => {
     renderWith({ [`POST ${base}`]: MOCK_START });
     expect(await screen.findByTestId('pay-test-note')).toHaveTextContent('This is a test payment');
