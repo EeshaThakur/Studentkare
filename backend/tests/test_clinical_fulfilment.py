@@ -857,6 +857,28 @@ def test_a_self_booked_test_waits_for_a_super_admin_to_assign_a_doctor(harness):
                        headers=doc).status_code == 200
 
 
+def test_repeated_critical_acknowledgement_preserves_first_provenance_through_release(harness):
+    client, factory, codes = harness
+    order, patient, _lab = _filed_for_review(client, factory, codes, critical_note="Synthetic critical result")
+    make_staff(factory, "carer", "NMC_DOCTOR", "carer@example.test")
+    put_in_care(factory, "carer", patient["id"])
+    doctor = login(client, codes, "carer@example.test")
+    endpoint = f"/api/lab-orders/{order['id']}/acknowledge-critical"
+    first = client.post(endpoint, json={"note": "Synthetic first review"}, headers=doctor)
+    assert first.status_code == 200, first.text
+    with factory() as db:
+        row = db.get(M.LabOrder, order["id"])
+        original = (row.critical_acknowledged_at, row.critical_acknowledged_by, row.critical_note)
+    assert client.post(endpoint, json={"note": "Repeated request"}, headers=doctor).status_code == 200
+    assert client.post(f"/api/work/lab-reviews/{order['id']}/release",
+                       json={"note": "Synthetic release review"}, headers=doctor).status_code == 200
+    with factory() as db:
+        row = db.get(M.LabOrder, order["id"])
+        assert (row.critical_acknowledged_at, row.critical_acknowledged_by, row.critical_note) == original
+        assert db.query(M.WorkflowAudit).filter(M.WorkflowAudit.action == "LAB_CRITICAL_ACKNOWLEDGED",
+                                                 M.WorkflowAudit.resource_id == order["id"]).count() == 1
+
+
 @pytest.mark.parametrize("current,target,allowed", [
     ("RX_ISSUED", "RX_VERIFIED", True),
     ("RX_ISSUED", "DELIVERED", False),

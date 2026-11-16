@@ -1563,6 +1563,12 @@ def sync_hostel_visit(db: Session, row: M.LabOrder) -> None:
         visit.status, visit.updated_at = "CANCELLED", time.time()
 
 
+def _locked_lab_order(db: Session, order_id: str) -> M.LabOrder | None:
+    """Reload and serialize report/custody/reviewer writes on the parent order."""
+    return db.scalar(select(M.LabOrder).where(M.LabOrder.id == order_id)
+                     .with_for_update().execution_options(populate_existing=True))
+
+
 def _doctor_may_review(db: Session, user: dict, row: M.LabOrder) -> bool:
     """A doctor may review a result they were assigned, ordered, or whose patient is in their care.
 
@@ -2098,7 +2104,7 @@ def student_verified_at_counter(db: Session, counter_account_id: str, student_id
 @router.patch("/lab-orders/{order_id}")
 def advance_lab_order(order_id: str, body: LabTransition, user=Depends(authenticated_user), db: Session = Depends(workflow_db)):
     """Move a lab order along its lifecycle, keeping the chain of custody intact."""
-    row = db.get(M.LabOrder, order_id)
+    row = _locked_lab_order(db, order_id)
     if not row:
         raise HTTPException(404, "Lab order not found.")
 
@@ -2186,7 +2192,7 @@ def upload_lab_report(order_id: str, file: UploadFile = File(...), criticalFlag:
                       criticalNote: str = Form("", max_length=500),
                       user=Depends(require_staff), db: Session = Depends(workflow_db)):
     """The laboratory files its report. It is held for a doctor, not sent to the student."""
-    row = db.get(M.LabOrder, order_id)
+    row = _locked_lab_order(db, order_id)
     if not row:
         raise HTTPException(404, "Lab order not found.")
     if not _owns_lab(db, user, row.lab_id):
@@ -2259,7 +2265,7 @@ class ReviewerAssignment(StrictModel):
 @router.post("/work/lab-reviews/{order_id}/assign")
 def assign_lab_reviewer(order_id: str, body: ReviewerAssignment, user=Depends(require_super_admin),
                         db: Session = Depends(workflow_db)):
-    row = db.get(M.LabOrder, order_id)
+    row = _locked_lab_order(db, order_id)
     if not row or row.status != "REPORT_READY":
         raise HTTPException(404, "No report is waiting for review under that id.")
     doctor = db.get(M.Account, body.doctorId)
@@ -2296,7 +2302,7 @@ class LabRelease(StrictModel):
 @router.post("/work/lab-reviews/{order_id}/release")
 def release_lab_report(order_id: str, body: LabRelease, user=Depends(require_staff), db: Session = Depends(workflow_db)):
     """A doctor reviews, approves and shares the report. Only now does the student receive it."""
-    row = db.get(M.LabOrder, order_id)
+    row = _locked_lab_order(db, order_id)
     if not row:
         raise HTTPException(404, "Lab order not found.")
     if not _doctor_may_review(db, user, row):
@@ -2559,11 +2565,13 @@ def acknowledge_critical(order_id: str, body: CriticalAcknowledge,
                          user=Depends(require_staff), db: Session = Depends(workflow_db)):
     if user["role"] != "NMC_DOCTOR":
         raise HTTPException(403, "Critical results are acknowledged by doctors.")
-    row = db.get(M.LabOrder, order_id)
+    row = _locked_lab_order(db, order_id)
     if not row or not _doctor_may_review(db, user, row):
         raise HTTPException(404, "Lab order not found.")
     if not row.critical_flag:
         raise HTTPException(409, "This result is not flagged critical.")
+    if row.critical_acknowledged_at:
+        return lab_payload(row)
     row.critical_acknowledged_at = time.time()
     row.critical_acknowledged_by = user["id"]
     row.critical_note = f"{row.critical_note} | Acknowledged: {body.note.strip()}"[:500]
