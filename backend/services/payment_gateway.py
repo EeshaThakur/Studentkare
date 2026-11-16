@@ -39,6 +39,7 @@ import uuid
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
+from http import HTTPStatus
 from typing import Literal
 
 from fastapi import HTTPException
@@ -61,7 +62,11 @@ class ProviderUnavailable(Exception):
 
 
 class ProviderError(Exception):
-    """The provider was reached and refused or failed. Its own text is never shown."""
+    """A provider operation did not yield a usable response; its outcome may be unknown."""
+
+
+class ProviderRejected(ProviderError):
+    """The provider definitively refused the request before applying it."""
 
 
 class WebhookRejected(Exception):
@@ -134,6 +139,8 @@ class WebhookEvent:
     # refund.* events
     provider_refund_id: str = ""
     refund_status: str = ""
+    refund_receipt: str = ""
+    refund_amount_paise: object = None
 
 
 class PaymentProvider(ABC):
@@ -179,6 +186,11 @@ class PaymentProvider(ABC):
 def _rzp(method: str, path: str, body: dict | None = None, params: dict | None = None) -> dict:
     try:
         return razorpay_client.request(method, path, body, params)
+    except razorpay_client.ProviderResponseError as exc:
+        if exc.provider_status in {HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN,
+                                    HTTPStatus.NOT_FOUND, HTTPStatus.UNPROCESSABLE_ENTITY}:
+            raise ProviderRejected("razorpay request refused") from exc
+        raise ProviderError("razorpay request outcome unknown") from exc
     except HTTPException as exc:
         raise ProviderError("razorpay request failed") from exc
     except Exception as exc:  # noqa: BLE001 — network errors: fail closed, type only
@@ -239,15 +251,19 @@ class RazorpayProvider(PaymentProvider):
             return WebhookEvent(kind="failed", error_code=str(payment.get("error_code") or "")[:40], **common)
         if event in {"refund.processed", "refund.failed"}:
             refund = ((data.get("payload") or {}).get("refund") or {}).get("entity") or {}
+            common["provider_payment_id"] = str(refund.get("payment_id") or common["provider_payment_id"])
             return WebhookEvent(kind="refunded", provider_refund_id=str(refund.get("id") or ""),
+                                refund_receipt=str(refund.get("receipt") or ""), refund_amount_paise=refund.get("amount"),
                                 refund_status="processed" if event == "refund.processed" else "failed", **common)
         return WebhookEvent(kind="ignored")
 
     def refund(self, provider_payment_id: str, amount_paise: int, receipt: str) -> ProviderRefund:
         r = _rzp("POST", f"/payments/{provider_payment_id}/refund",
                  {"amount": amount_paise, "speed": "normal", "receipt": receipt[:40]})
+        if not r.get("id") or type(r.get("amount")) is not int or r["amount"] != amount_paise:
+            raise ProviderError("razorpay refund response does not match the request")
         state = str(r.get("status", "pending"))
-        return ProviderRefund(provider_refund_id=str(r.get("id", "")), amount_paise=int(r.get("amount", amount_paise)),
+        return ProviderRefund(provider_refund_id=str(r["id"]), amount_paise=r["amount"],
                               status=state if state in ("processed", "pending", "failed") else "pending")
 
 
@@ -363,9 +379,9 @@ class MockProvider(PaymentProvider):
         from core import workflow_models as M
         row = self.db.get(M.MockGatewayPayment, provider_payment_id)
         if row is None or row.status != "captured":
-            raise ProviderError("mock payment not refundable")
+            raise ProviderRejected("mock payment not refundable")
         if row.refunded_paise + amount_paise > row.amount_paise:
-            raise ProviderError("mock refund exceeds the captured amount")
+            raise ProviderRejected("mock refund exceeds the captured amount")
         row.refunded_paise += amount_paise
         self.db.flush()
         return ProviderRefund(provider_refund_id=f"mock_rfnd_{uuid.uuid4().hex[:20]}",
