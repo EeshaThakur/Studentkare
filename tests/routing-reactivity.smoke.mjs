@@ -117,7 +117,8 @@ export default async function run(page) {
   await page.waitForFunction(() => document.documentElement.dataset.uiMotion === 'reduced');
   assert.equal(await page.getByRole('checkbox', { name: 'Reduce interface motion', exact: true }).isDisabled(), true);
 
-  await page.goto(`${base}/tests/fixtures/router-state.html#/draft`);
+  await page.goto(`${base}/tests/fixtures/router-state.html`);
+  await page.waitForURL(url => url.pathname === '/draft');
   await page.getByLabel('Draft', { exact: true }).fill('Keep my unsaved draft');
   await page.getByRole('button', { name: 'Rerender shell 0', exact: true }).click();
   await page.getByRole('button', { name: 'Rerender shell 1', exact: true }).waitFor();
