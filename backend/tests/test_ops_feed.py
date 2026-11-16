@@ -232,7 +232,7 @@ def test_pharmacy_cannot_approve_its_own_substitution(harness):
 
     proposed = client.post(f"/api/dispenses/{dispense['id']}/substitutions", json={
         "prescriptionItemId": prescription["items"][0]["id"],
-        "proposedGeneric": "Azithromycin (generic)", "reason": "Branded pack out of stock",
+        "proposedGeneric": "Azithromycin", "proposedBrand": "Alternative brand", "reason": "Branded pack out of stock",
     }, headers=pharm_headers)
     assert proposed.status_code == 201, proposed.text
 
@@ -247,7 +247,7 @@ def test_prescriber_approves_a_substitution_and_the_dispense_resumes(harness):
     prescription, dispense, pharm_headers = prepare_dispense(client, factory, codes)
     proposal = client.post(f"/api/dispenses/{dispense['id']}/substitutions", json={
         "prescriptionItemId": prescription["items"][0]["id"],
-        "proposedGeneric": "Azithromycin (generic)", "reason": "Branded pack out of stock",
+        "proposedGeneric": "Azithromycin", "proposedBrand": "Alternative brand", "reason": "Branded pack out of stock",
     }, headers=pharm_headers).json()
 
     doc_headers = login(client, codes, "doc@example.test")
@@ -282,7 +282,7 @@ def test_only_the_prescribing_clinician_may_decide(harness):
     prescription, dispense, pharm_headers = prepare_dispense(client, factory, codes)
     proposal = client.post(f"/api/dispenses/{dispense['id']}/substitutions", json={
         "prescriptionItemId": prescription["items"][0]["id"],
-        "proposedGeneric": "Generic", "reason": "Out of stock",
+        "proposedGeneric": "Azithromycin", "proposedBrand": "Alternative brand", "reason": "Out of stock",
     }, headers=pharm_headers).json()
     make_staff(factory, "doc2", "NMC_DOCTOR", "doc2@example.test", "Dr Other")
 

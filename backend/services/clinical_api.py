@@ -34,6 +34,7 @@ from services import (
     delivery_areas,
     ops_feed,
     payments,
+    prescribed_medicine,
     upload_files,
     vector_store,
 )
@@ -516,7 +517,7 @@ class PrescriptionInput(StrictModel):
 
 
 # Strictest last: a name that matches several master records takes the strictest schedule.
-SCHEDULE_STRICTNESS = ("OTC", "H", "H1", "X")
+SCHEDULE_STRICTNESS = prescribed_medicine.SCHEDULE_STRICTNESS
 # NMC Telemedicine Practice Guidelines 2020: Schedule X drugs are prohibited in teleconsultation.
 TELECONSULT_PROHIBITED = frozenset({"X"})
 SCHEDULE_UNKNOWN = "SCHEDULE_UNKNOWN"
@@ -525,31 +526,10 @@ NMC_REGISTRATION_REQUIRED = "NMC_REGISTRATION_REQUIRED"
 
 
 def master_schedule(db: Session, item: PrescriptionItemInput) -> str:
-    """The drug schedule from the medicine master, never from the client (audit M1).
-
-    ``medicineId`` names the record; otherwise the generic name is matched against
-    master names and single-salt compositions, and the strictest schedule among
-    the matches wins. No match fails closed: an unknown schedule can't be filed.
-    """
-    from services.medicine_master import published_medicine_clause
-    if item.medicineId:
-        medicine = db.scalar(select(M.Medicine).where(M.Medicine.id == item.medicineId, published_medicine_clause()))
-        schedules = [medicine.schedule] if medicine is not None else []
-    else:
-        name = " ".join(item.genericName.split()).casefold()
-        single_salt = (select(M.MedicineIngredient.medicine_id).group_by(M.MedicineIngredient.medicine_id)
-                       .having(func.count() == 1))
-        by_salt = select(M.MedicineIngredient.medicine_id).where(
-            M.MedicineIngredient.salt_key == name, M.MedicineIngredient.medicine_id.in_(single_salt))
-        schedules = db.scalars(select(M.Medicine.schedule).where(
-            published_medicine_clause(),
-            (func.lower(M.Medicine.name) == name) | M.Medicine.id.in_(by_salt))).all()
-    known = [s for s in schedules if s in SCHEDULE_STRICTNESS]
-    if not known:
-        raise HTTPException(422, {"code": SCHEDULE_UNKNOWN, "genericName": item.genericName,
-                                  "message": f"{item.genericName} isn't in the medicine master, so its schedule "
-                                             "can't be checked. Choose a listed medicine or ask an admin to add it."})
-    return max(known, key=SCHEDULE_STRICTNESS.index)
+    """Compatibility helper; schedule and name use the same verified identity."""
+    return prescribed_medicine.resolve_identity(
+        db, generic=item.genericName, medicine_id=item.medicineId, brand=item.brandName,
+        strength=item.strength, form=item.form).scheduleClass
 
 
 def _patient_on_team_campus(db: Session, patient: M.Account) -> bool:
@@ -639,7 +619,10 @@ def issue_prescription(body: PrescriptionInput, user=Depends(require_staff), db:
 
     # The schedule of each item comes from the medicine master, and every
     # e-prescription here is a teleconsultation: Schedule X is refused outright.
-    schedules = [master_schedule(db, item) for item in body.items]
+    identities = [prescribed_medicine.resolve_identity(
+        db, generic=item.genericName, medicine_id=item.medicineId, brand=item.brandName,
+        strength=item.strength, form=item.form) for item in body.items]
+    schedules = [identity.scheduleClass for identity in identities]
     prohibited = [item.genericName for item, schedule in zip(body.items, schedules, strict=True)
                   if schedule in TELECONSULT_PROHIBITED]
     if prohibited:
@@ -648,10 +631,11 @@ def issue_prescription(body: PrescriptionInput, user=Depends(require_staff), db:
 
     allergies = clinical_profile.allergies(db, patient.id)
     conflicts = []
-    for item in body.items:
-        result = F.cross_check_allergies(item.genericName, allergies, item.substanceCode)
-        if result["hasConflict"]:
-            conflicts.append({"genericName": item.genericName, "conflicts": result["conflicts"]})
+    for item, identity in zip(body.items, identities, strict=True):
+        for salt in identity.salts:
+            result = F.cross_check_allergies(salt, allergies, item.substanceCode)
+            if result["hasConflict"]:
+                conflicts.append({"genericName": identity.genericName, "conflicts": result["conflicts"]})
 
     if conflicts and not body.acknowledgeAllergyConflict:
         # Fail closed: a recorded allergy stops the prescription until it is addressed.
@@ -676,13 +660,13 @@ def issue_prescription(body: PrescriptionInput, user=Depends(require_staff), db:
     db.add(prescription)
     items = [
         M.PrescriptionItem(
-            id=new_id(), prescription_id=prescription.id, generic_name=item.genericName.strip(),
-            brand_name=item.brandName.strip(), strength=item.strength.strip(), form=item.form.strip(),
+            id=new_id(), prescription_id=prescription.id, generic_name=identity.genericName,
+            brand_name=identity.brandName, strength=identity.strength, form=identity.form,
             dose=item.dose.strip(), frequency=item.frequency.strip(), duration_days=item.durationDays,
             quantity=item.quantity, substitution_allowed=item.substitutionAllowed,
-            schedule_class=schedule,
+            schedule_class=identity.scheduleClass, medicine_identity=identity.model_dump(),
         )
-        for item, schedule in zip(body.items, schedules, strict=True)
+        for item, identity in zip(body.items, identities, strict=True)
     ]
     db.add_all(items)
     ops_feed.publish(
@@ -798,8 +782,20 @@ def _effective_medicines(db: Session, row: M.Dispense) -> dict[str, dict]:
         if (not prescription or decision.decided_by != prescription.prescriber_id
                 or not decision.decided_at or not decision.proposed_generic.strip()):
             raise HTTPException(409, "SUBSTITUTION_APPROVAL_INVALID")
+        item = db.get(M.PrescriptionItem, item_id)
+        if item is None or item.prescription_id != prescription.id:
+            raise HTTPException(409, "SUBSTITUTION_APPROVAL_INVALID")
+        original = prescribed_medicine.read_identity(item.medicine_identity)
+        identity = prescribed_medicine.read_identity(decision.approved_identity)
+        if (not prescribed_medicine.equivalent(original, identity)
+                or identity.scheduleClass in TELECONSULT_PROHIBITED
+                or SCHEDULE_STRICTNESS.index(identity.scheduleClass) < SCHEDULE_STRICTNESS.index(original.scheduleClass)
+                or not identity.allergyCheckedAt
+                or identity.allergyConflictCount and not identity.allergyAcknowledged
+                or decision.proposed_medicine_id and decision.proposed_medicine_id != identity.medicineId):
+            raise HTTPException(409, "SUBSTITUTION_APPROVAL_INVALID")
         result[item_id] = {
-            "genericName": decision.proposed_generic, "brandName": decision.proposed_brand,
+            **prescribed_medicine.fulfilment_identity(identity),
             "substitution": {"id": decision.id, "status": decision.status,
                              "decidedBy": decision.decided_by, "decidedAt": decision.decided_at},
         }
@@ -1093,7 +1089,8 @@ def dispense_register(
     entries = []
     for row in rows:
         effective = _effective_medicines(db, row)
-        register_items = [i for i in grouped.get(row.prescription_id, []) if i.schedule_class in REGISTER_CLASSES]
+        register_items = [i for i in grouped.get(row.prescription_id, [])
+                          if effective.get(i.id, {}).get("scheduleClass", i.schedule_class) in REGISTER_CLASSES]
         if not register_items:
             continue
         entries.append({
@@ -1101,9 +1098,9 @@ def dispense_register(
             "verifiedBy": row.verified_by, "verifiedAt": row.verified_at, "dispensedAt": row.updated_at,
             "items": [{"genericName": i.generic_name, "brandName": i.brand_name,
                        "originalGenericName": i.generic_name, "originalBrandName": i.brand_name,
-                       "substitution": None, **effective.get(i.id, {}),
+                       "substitution": None,
                        "strength": i.strength, "quantity": i.quantity,
-                       "scheduleClass": i.schedule_class} for i in register_items],
+                       "scheduleClass": i.schedule_class, **effective.get(i.id, {})} for i in register_items],
         })
     return {"items": entries, "total": len(entries)}
 
@@ -1297,8 +1294,9 @@ def quote_payload(db: Session, row: M.Dispense, quote: M.DispenseQuote | None) -
                 "prescriptionItemId": item.prescription_item_id,
                 "genericName": rx.generic_name if rx else "", "brandName": rx.brand_name if rx else "",
                 "originalGenericName": rx.generic_name if rx else "", "originalBrandName": rx.brand_name if rx else "",
-                "substitution": None, **effective.get(item.prescription_item_id, {}),
+                "substitution": None,
                 "strength": rx.strength if rx else "", "form": rx.form if rx else "",
+                **effective.get(item.prescription_item_id, {}),
                 "quantityRequested": item.quantity_requested, "quantityQuoted": item.quantity_quoted,
                 "available": item.quantity_quoted > 0,
                 "unitPricePaise": item.unit_price_paise,
@@ -2389,6 +2387,7 @@ class SubstitutionProposal(StrictModel):
     prescriptionItemId: str = Field(max_length=80)
     proposedGeneric: str = Field(min_length=2, max_length=160)
     proposedBrand: str = Field(default="", max_length=160)
+    proposedMedicineId: str = Field(default="", max_length=80)
     reason: str = Field(min_length=3, max_length=300)
 
 
@@ -2436,6 +2435,7 @@ def propose_substitution(dispense_id: str, body: SubstitutionProposal,
     proposal = M.SubstitutionRequest(
         id=new_id(), dispense_id=row.id, prescription_item_id=item.id, proposed_by=user["id"],
         proposed_generic=body.proposedGeneric.strip(), proposed_brand=body.proposedBrand.strip(),
+        proposed_medicine_id=body.proposedMedicineId.strip() or None,
         reason=body.reason.strip(), status="PENDING", created_at=time.time(),
     )
     db.add(proposal)
@@ -2478,6 +2478,7 @@ def pending_substitutions(user=Depends(require_staff), db: Session = Depends(wor
 class SubstitutionDecision(StrictModel):
     approve: bool
     note: str = Field(default="", max_length=300)
+    acknowledgeAllergyConflict: bool = False
 
 
 @router.post("/substitutions/{proposal_id}/decide")
@@ -2500,6 +2501,30 @@ def decide_substitution(proposal_id: str, body: SubstitutionDecision,
         raise HTTPException(403, "Only the prescribing clinician may decide this.")
     if proposal.status != "PENDING" or dispense.status != "SUBSTITUTION_PROPOSED":
         raise HTTPException(409, "SUBSTITUTION_DECISION_STALE")
+
+    if body.approve:
+        item = db.get(M.PrescriptionItem, proposal.prescription_item_id)
+        if item is None or item.prescription_id != prescription.id:
+            raise HTTPException(409, "SUBSTITUTION_APPROVAL_INVALID")
+        original = prescribed_medicine.read_identity(item.medicine_identity)
+        identity = prescribed_medicine.resolve_identity(
+            db, generic=proposal.proposed_generic, medicine_id=proposal.proposed_medicine_id or "",
+            brand=proposal.proposed_brand, strength=original.strength, form=original.form)
+        if identity.scheduleClass in TELECONSULT_PROHIBITED:
+            raise HTTPException(422, {"code": SCHEDULE_X_PROHIBITED})
+        if not prescribed_medicine.equivalent(original, identity):
+            raise HTTPException(409, "SUBSTITUTION_NEW_PRESCRIPTION_REQUIRED")
+        identity.scheduleClass = max((original.scheduleClass, identity.scheduleClass), key=SCHEDULE_STRICTNESS.index)
+        allergies = clinical_profile.allergies(db, prescription.patient_id)
+        conflicts = [conflict for salt in identity.salts
+                     for conflict in F.cross_check_allergies(salt, allergies)["conflicts"]]
+        if conflicts and not body.acknowledgeAllergyConflict:
+            raise HTTPException(409, {"message": "SUBSTITUTION_ALLERGY_ACKNOWLEDGEMENT_REQUIRED",
+                                      "conflicts": conflicts})
+        identity.allergyCheckedAt = time.time()
+        identity.allergyConflictCount = len(conflicts)
+        identity.allergyAcknowledged = bool(conflicts) and body.acknowledgeAllergyConflict
+        proposal.approved_identity = identity.model_dump()
 
     proposal.status = "APPROVED" if body.approve else "REFUSED"
     proposal.decided_by = user["id"]
