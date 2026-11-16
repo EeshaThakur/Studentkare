@@ -6,6 +6,7 @@ import { STUDENT_NAV_ROUTES } from '@/features/phoneKit/studentNavRoutes';
 import { ReportUploadViewModel } from '../viewmodel/ReportUploadViewModel';
 import { M2ReportUploadView } from './M2ReportUploadView';
 import { pickReportFile } from './pickReportFile.web';
+import { useAsyncOwner } from '@/core/session/useAsyncOwner';
 
 /**
  * Mobile 2.0 Add a lab report on the web: /health/report-upload for a
@@ -16,9 +17,12 @@ export function M2ReportUploadRoute({ wide = false }: { wide?: boolean } = {}): 
   const t = useT();
   const [vm] = useState(() => new ReportUploadViewModel(t('m2v.up.documentTitle')));
   const online = useOnline();
+  const captureOwner = useAsyncOwner();
   useEffect(() => () => vm.dispose(), [vm]);
   const pick = (kind: 'photo' | 'pdf') => () => {
-    void pickReportFile(kind).then((file) => { if (file) void vm.upload(file); });
+    const current = captureOwner();
+    if (!current() || !online) return;
+    void pickReportFile(kind).then((file) => { if (file && current()) void vm.upload(file); });
   };
   return (
     <M2ReportUploadView

@@ -32,6 +32,8 @@ global:
 # Backend API Configuration
 backend:
   enabled: true
+  tempStorage:
+    sizeLimit: 256Mi
   replicaCount: 3
   image:
     # Pushed by .github/workflows/release.yml. No default tag: pass the commit you
@@ -642,21 +644,45 @@ podMonitor:
 # Network Policies
 networkPolicy:
   enabled: true
+  dnsNamespace: kube-system
+  ingressNamespace: ingress-nginx
+  runtimeApps: [studentkare-backend, studentkare-worker, studentkare-document-worker]
+  maintenanceApps: [clamav, studentkare-backup]
+  monitoringApps: [prometheus, grafana, loki, promtail, tempo, alertmanager, blackbox, otel-collector]
+  monitoringPorts:
+    - { protocol: TCP, port: 8000 }
+    - { protocol: TCP, port: 9090 }
+    - { protocol: TCP, port: 3000 }
+    - { protocol: TCP, port: 3100 }
+    - { protocol: TCP, port: 3200 }
+    - { protocol: TCP, port: 4317 }
+    - { protocol: TCP, port: 4318 }
+    - { protocol: TCP, port: 8888 }
+    - { protocol: TCP, port: 9093 }
+    - { protocol: TCP, port: 9115 }
+  # Deployment owner supplies explicit database/private OCR/provider destinations
+  # and ports before rollout. Empty lists deny external application/monitoring traffic.
+  runtimeEgress: []
+  monitoringEgress: []
+  maintenanceEgress: []
   ingress:
     - from:
         - namespaceSelector:
             matchLabels:
-              name: monitoring
+              kubernetes.io/metadata.name: monitoring
         - podSelector:
             matchLabels:
               app: studentkare-frontend
+        - podSelector:
+            matchLabels:
+              app: prometheus
       ports:
         - protocol: TCP
           port: 8000
     - from:
         - namespaceSelector:
             matchLabels:
-              name: ingress-nginx
+              kubernetes.io/metadata.name: ingress-nginx
       ports:
         - protocol: TCP
           port: 8000

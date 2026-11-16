@@ -5,6 +5,7 @@ import { ApiError } from '@/data/services/http';
 import { PaymentRepository } from '../../data/PaymentRepository';
 import { PayStepViewModel } from '../../viewmodel/PayStepViewModel';
 import { PayStepView } from '../PayStepView';
+import { LanguageProvider, translate, type Lang } from '@/i18n';
 
 type Requester = typeof import('@/data/services/http').apiRequest;
 
@@ -18,7 +19,7 @@ const MOCK_START = {
 const RZP_START = { ...MOCK_START, provider: 'razorpay', testMode: false, providerOrderId: 'order_RZP1', checkout: { keyId: 'rzp_test_key' } };
 const PAID = { outcome: 'PAID', paymentStatus: 'PAID', provider: 'mock', testMode: true, amountPaise: 45000, paymentDueAt: null, payments: [] };
 
-function renderWith(routes: Record<string, unknown>) {
+function renderWith(routes: Record<string, unknown>, lang: Lang = 'en') {
   const request = vi.fn(async (path: string, init?: RequestInit) => {
     const answer = routes[`${init?.method ?? 'GET'} ${path}`];
     if (answer instanceof Error) throw answer;
@@ -26,11 +27,30 @@ function renderWith(routes: Record<string, unknown>) {
   }) as unknown as Requester;
   const vm = new PayStepViewModel(ORDER, 45000, new PaymentRepository(request));
   const handlers = { onBack: vi.fn(), onTrack: vi.fn(), onOrders: vi.fn() };
-  render(<PayStepView viewModel={vm} {...handlers} />);
+  render(<LanguageProvider initial={lang}><PayStepView viewModel={vm} {...handlers} /></LanguageProvider>);
   return { vm, ...handlers };
 }
 
 describe('PayStepView', () => {
+  it.each<Lang>(['en', 'te', 'hi'])('keeps unknown payment results pending through failed rechecks in %s', async lang => {
+    const { vm } = renderWith({
+      [`POST ${base}`]: MOCK_START,
+      [`POST ${base}/mock-checkout`]: { providerOrderId: 'mock_order_1', providerPaymentId: 'attempt', signature: 'sig', outcome: 'captured', errorCode: '', testMode: true },
+      [`POST ${base}/verify`]: new ApiError('Synthetic lost acknowledgement', 0),
+      [`GET ${base}`]: new ApiError('Synthetic unavailable status', 0),
+    }, lang);
+    fireEvent.click(await screen.findByRole('button', { name: translate(lang, 'pay.ctaTest', { amount: '₹450' }) }));
+    await screen.findByTestId('pay-pending');
+    for (let check = 0; check < 2; check += 1) {
+      fireEvent.click(screen.getByRole('button', { name: translate(lang, 'pay.pending.check') }));
+      expect(await screen.findByText(translate(lang, 'pay.error.status'))).toBeInTheDocument();
+      await vi.waitFor(() => expect(vm.checkingStatus).toBe(false));
+      expect(vm.phase).toBe('pending');
+      expect(screen.queryByTestId('pay-cta')).toBeNull();
+      expect(screen.queryByTestId('pay-retry')).toBeNull();
+      expect(screen.queryByText(translate(lang, 'pay.error.start'))).toBeNull();
+    }
+  });
   it('labels the mock gateway as a test payment everywhere it shows', async () => {
     renderWith({ [`POST ${base}`]: MOCK_START });
     expect(await screen.findByTestId('pay-test-note')).toHaveTextContent('This is a test payment');

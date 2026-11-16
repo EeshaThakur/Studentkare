@@ -218,7 +218,7 @@ services:
 
   # Periodic jobs on a timer (outbox incl. BLOOD_SOS, erasure). Same secrets as
   # backend: it delivers messages and erases accounts. Keeps `restart: unless-stopped`.
-  worker:
+  worker: &production-worker
     env_file: []
     environment:
       <<: *app-env
@@ -231,6 +231,9 @@ services:
     depends_on: !override
       backend:
         condition: service_healthy
+
+  document-worker:
+    <<: *production-worker
 
   frontend:
     depends_on:

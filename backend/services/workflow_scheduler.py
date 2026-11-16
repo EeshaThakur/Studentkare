@@ -98,6 +98,34 @@ URGENT_JOBS = frozenset({"reminder_reconcile", "push_dispatch"})
 LEASE_SECONDS = 900
 WORKER_POLL_SECONDS = 15
 _PROCESS_ID = f"{socket.gethostname()[:40]}:{os.getpid()}"
+DOCUMENT_JOBS = frozenset({"document_intake_reconcile"})
+WORKER_ROLES = ("general", "documents")
+
+
+def jobs_for_role(role: str) -> set[str]:
+    if role not in WORKER_ROLES:
+        raise ValueError("Unknown worker role")
+    return set(PERIODIC_JOBS) & DOCUMENT_JOBS if role == "documents" else set(PERIODIC_JOBS) - DOCUMENT_JOBS
+
+
+def job_lease_seconds(db, key: str) -> int:
+    if key not in DOCUMENT_JOBS:
+        return LEASE_SECONDS
+    from core.settings_registry import setting
+    read_budget = setting("documents.intake_read_timeout_seconds", db)
+    margin = setting("documents.intake_processing_margin_seconds", db)
+    batch = setting("documents.intake_batch_size", db)
+    return max(LEASE_SECONDS, batch * (read_budget + margin) + WORKER_POLL_SECONDS)
+
+
+def document_step_budget() -> int:
+    """Watchdog permits every valid live override, while bounding one stuck read."""
+    from core.settings_registry import REGISTRY
+    bounds = [REGISTRY[key].maximum for key in (
+        "documents.intake_read_timeout_seconds", "documents.intake_processing_margin_seconds")]
+    if any(bound is None for bound in bounds):
+        raise ValueError("Document processing requires bounded settings")
+    return sum(int(bound) for bound in bounds if bound is not None)
 
 
 def now() -> float:
@@ -128,7 +156,7 @@ def _claim_lease(db, key: str, owner: str, *, require_due: bool) -> bool:
         conditions += [M.ScheduledJob.enabled.is_(True), M.ScheduledJob.next_run_at <= t]
     claimed = db.execute(
         update(M.ScheduledJob).where(*conditions)
-        .values(lease_owner=owner, lease_expires_at=t + LEASE_SECONDS)
+        .values(lease_owner=owner, lease_expires_at=t + job_lease_seconds(db, key))
         .execution_options(synchronize_session=False)
     ).rowcount == 1
     db.commit()
@@ -216,7 +244,7 @@ class WorkflowScheduler:
     """Bounded, serial runner. Each run holds its job's lease, so any number of
     workers/replicas may poll; a job never runs twice at the same time."""
 
-    def run_due_jobs(self, db) -> dict:
+    def run_due_jobs(self, db, *, role: str = "general") -> dict:
         """Execute at most 25 due, enabled, allowlisted jobs.
 
         Urgent jobs (URGENT_JOBS) go first, and are run again between the other
@@ -231,20 +259,29 @@ class WorkflowScheduler:
         due = db.scalars(
             select(M.ScheduledJob.key).where(
                 M.ScheduledJob.enabled.is_(True), M.ScheduledJob.next_run_at <= now(),
-                M.ScheduledJob.key.in_(PERIODIC_JOBS),
+                M.ScheduledJob.key.in_(jobs_for_role(role)),
             ).order_by(M.ScheduledJob.next_run_at, M.ScheduledJob.key).limit(MAX_BATCH_SIZE)
         ).all()
         urgent = [key for key in due if key in URGENT_JOBS]
         rest = [key for key in due if key not in URGENT_JOBS]
         for key in urgent:
+            stop = db.info.get("worker_stop")
+            if stop is not None and stop.is_set():
+                break
             self._run_due(db, key, results)
         for key in rest:
+            stop = db.info.get("worker_stop")
+            if stop is not None and stop.is_set():
+                break
             self._run_due(db, key, results)
-            for urgent_key in self._urgent_due(db):
+            for urgent_key in self._urgent_due(db) if role == "general" else ():
                 self._run_due(db, urgent_key, results)
         return results
 
     def _run_due(self, db, key: str, results: dict) -> None:
+        stop = db.info.get("worker_stop")
+        if stop is not None and stop.is_set():
+            return
         try:
             results[key] = self.run_job_now(db, key, require_due=True)["status"]
         except JobBusyError:
@@ -285,6 +322,12 @@ class WorkflowScheduler:
             job = db.get(M.ScheduledJob, key)
             status, summary, error = "FAILED", {}, str(exc)[:1000]
         finished_at = now()
+        with db.no_autoflush:
+            current_lease = db.execute(select(M.ScheduledJob.lease_owner, M.ScheduledJob.lease_expires_at)
+                                      .where(M.ScheduledJob.key == key).with_for_update()).one()
+        if current_lease.lease_owner != owner or current_lease.lease_expires_at <= finished_at:
+            db.rollback()
+            return {"key": key, "status": "SKIPPED", "summary": {"claim_retired": True}}
         job.last_status = status
         job.last_error = error
         job.last_run_at = finished_at
@@ -352,7 +395,8 @@ class WorkflowScheduler:
 
 def run_worker_loop(session_factory: Callable, stop: threading.Event, *,
                     poll_seconds: float = WORKER_POLL_SECONDS,
-                    on_pass: Callable[[dict], None] | None = None) -> int:
+                    on_pass: Callable[[dict], None] | None = None, role: str = "general",
+                    on_progress: Callable[[], None] | None = None) -> int:
     """Poll due jobs until ``stop`` is set; returns the number of passes.
 
     A pass that fails (e.g. the database is briefly unreachable) is logged by
@@ -363,8 +407,10 @@ def run_worker_loop(session_factory: Callable, stop: threading.Event, *,
     while not stop.is_set():
         try:
             with session_factory() as db:
+                db.info["worker_stop"] = stop
+                db.info["worker_progress"] = on_progress
                 ensure_scheduled_jobs(db)
-                outcome = workflow_scheduler.run_due_jobs(db)
+                outcome = workflow_scheduler.run_due_jobs(db, role=role)
             if on_pass is not None:
                 on_pass(outcome)
         except Exception as exc:

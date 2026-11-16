@@ -243,15 +243,20 @@ def build_pkpass(cfg: AppleConfig, serial: str, content: dict | None, updated_at
 # --- update pushes (APNs) --------------------------------------------------------------------
 
 def _tls_context(cfg: AppleConfig) -> ssl.SSLContext:
-    context = ssl.create_default_context()
-    with tempfile.TemporaryDirectory() as folder:
-        cert_path, key_path = Path(folder) / "cert.pem", Path(folder) / "key.pem"
-        cert_path.write_bytes(cfg.cert_pem)
-        key_path.write_bytes(cfg.key_pem)
-        cert_path.chmod(0o600)
-        key_path.chmod(0o600)
-        context.load_cert_chain(str(cert_path), str(key_path), password=cfg.key_password)
-    return context
+    try:
+        context = ssl.create_default_context()
+        with tempfile.TemporaryDirectory() as folder:
+            cert_path, key_path = Path(folder) / "cert.pem", Path(folder) / "key.pem"
+            cert_path.write_bytes(cfg.cert_pem)
+            key_path.write_bytes(cfg.key_pem)
+            cert_path.chmod(0o600)
+            key_path.chmod(0o600)
+            context.load_cert_chain(str(cert_path), str(key_path), password=cfg.key_password)
+        return context
+    except (OSError, ValueError):
+        # Delivery runs after privacy/profile changes commit. Keep the update
+        # queued on local TLS/temp-storage failure; never fall back to plain HTTP.
+        raise AppleWalletError("APNS_TLS_UNAVAILABLE") from None
 
 
 def make_client(cfg: AppleConfig) -> httpx.Client:

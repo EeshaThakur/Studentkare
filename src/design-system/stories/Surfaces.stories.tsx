@@ -12,7 +12,50 @@ const meta = { title: 'Design system/Surfaces and states' } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Unavailable payment status remains uncertain; its action checks rather than charges. */
+export const PaymentStatusUnavailable: Story = {
+  render: () => (
+    <View style={{ gap: space.s24, maxWidth: size.phoneFrameMax }}>
+      {(['en', 'te', 'hi'] as const).map(lang => (
+        <ResultMomentCard key={lang} moment={{ kind: 'pending' }}
+          title={translate(lang, 'pay.pending.title')} sub={translate(lang, 'pay.error.status')}
+          primary={{ label: translate(lang, 'pay.orders'), onPress: () => undefined }}
+          secondary={{ label: translate(lang, 'pay.pending.check'), onPress: () => undefined }} />
+      ))}
+    </View>
+  ),
+};
+
+/** A cancelled collection offers payment/refund details, without success or a calendar entry. */
+export const CancelledLabBooking: Story = {
+  render: () => (
+    <View style={{ gap: space.s24, maxWidth: size.phoneFrameMax }}>
+      {(['en', 'te', 'hi'] as const).map(lang => (
+        <ResultMomentCard key={lang} moment={{ kind: 'failure' }}
+          title={translate(lang, 'labbook.result.cancelledTitle')} sub={translate(lang, 'labbook.result.cancelledBody')}
+          primary={{ label: translate(lang, 'labbook.result.view'), onPress: () => undefined }} />
+      ))}
+    </View>
+  ),
+};
+
 const noop = () => undefined;
+
+/** Camera cleanup failure keeps the saved record and offers an explicit local-file retry. */
+export const CameraCleanupFailure: Story = {
+  render: () => (
+    <View style={{ gap: space.s24, maxWidth: size.phoneFrameMax }}>
+      {(['en', 'te', 'hi'] as const).map(lang => (
+        <View key={lang} style={{ gap: space.s12 }}>
+          <Eyebrow>{LANGUAGE_NAMES[lang]}</Eyebrow>
+          <Note tone="positive">{translate(lang, 'capture.saved')}</Note>
+          <Note tone="danger">{translate(lang, 'capture.cleanupFailed')}</Note>
+          <Button label={translate(lang, 'capture.cleanupRetry')} variant="secondary" fullWidth onPress={noop} />
+        </View>
+      ))}
+    </View>
+  ),
+};
 
 export const CardsAndRows: Story = {
   render: () => (
