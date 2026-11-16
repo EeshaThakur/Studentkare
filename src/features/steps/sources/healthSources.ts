@@ -16,6 +16,7 @@
  * walk twice; the server applies the same order and never adds sources.
  */
 import { apiRequest } from '@/data/services/http';
+import { captureSessionScope, isCurrentSessionScope, subscribeSessionScope, type SessionScope } from '@/core/session/sessionScope';
 import { byPriority, type StepProvider, type StepSource } from '../model/stepSources';
 
 export type HealthProvider = StepProvider;
@@ -60,24 +61,39 @@ interface SyncResponse {
 }
 
 const sources = new Map<HealthProvider, HealthPlatformSource>();
+const owners = new Map<HealthProvider, SessionScope>();
 const listeners = new Set<() => void>();
 
 function changed(): void {
   listeners.forEach((listener) => listener());
 }
 
+subscribeSessionScope(() => {
+  sources.clear();
+  owners.clear();
+  changed();
+});
+
 /**
  * Called by a connector after the platform granted permission. A source for the
  * same provider replaces the earlier one; `null` disconnects every source.
  */
-export function registerHealthSource(next: HealthPlatformSource | null): void {
-  if (next) sources.set(next.provider, next);
-  else sources.clear();
+export function registerHealthSource(next: HealthPlatformSource | null, scope = captureSessionScope()): void {
+  if (next) {
+    if (!isCurrentSessionScope(scope)) return;
+    sources.set(next.provider, next);
+    owners.set(next.provider, scope);
+  } else {
+    sources.clear();
+    owners.clear();
+  }
   changed();
 }
 
 /** Disconnect one source (the student turned it off, or the platform took permission away). */
-export function unregisterHealthSource(provider: HealthProvider): void {
+export function unregisterHealthSource(provider: HealthProvider, scope = captureSessionScope()): void {
+  if (owners.get(provider) !== scope) return;
+  owners.delete(provider);
   if (sources.delete(provider)) changed();
 }
 
@@ -123,20 +139,25 @@ export async function syncToday(
   request: typeof apiRequest = apiRequest,
   now: Date = new Date(),
 ): Promise<HealthSyncOutcome> {
+  const scope = captureSessionScope();
+  if (!isCurrentSessionScope(scope)) return { status: 'not_connected' };
   const order = connectedProviders();
   if (order.length === 0) return { status: 'not_connected' };
   const date = localDate(now);
   let failedProvider: HealthProvider | null = null;
   for (const provider of order) {
+    if (!isCurrentSessionScope(scope)) return { status: 'not_connected' };
     const current = sources.get(provider);
     if (!current) continue;
     let totals: DayTotals | null;
     try {
       totals = await current.readDay(date);
     } catch {
+      if (!isCurrentSessionScope(scope)) return { status: 'not_connected' };
       failedProvider = failedProvider ?? provider;
       continue;
     }
+    if (!isCurrentSessionScope(scope) || sources.get(provider) !== current) return { status: 'not_connected' };
     const values = totals ? readValues(totals) : {};
     if (Object.keys(values).length === 0) continue;
     try {
@@ -144,8 +165,10 @@ export async function syncToday(
         method: 'POST',
         body: JSON.stringify({ provider, date, ...values }),
       });
+      if (!isCurrentSessionScope(scope)) return { status: 'not_connected' };
       return { status: 'synced', provider, date, day: res.day };
     } catch {
+      if (!isCurrentSessionScope(scope)) return { status: 'not_connected' };
       return { status: 'failed', provider, date };
     }
   }

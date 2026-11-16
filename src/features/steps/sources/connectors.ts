@@ -17,6 +17,7 @@
  *   empty result: a 0 could be a refusal, so it is not shown as a count.
  */
 import type { StepProvider } from '../model/stepSources';
+import { captureSessionScope, isCurrentSessionScope, type SessionScope } from '@/core/session/sessionScope';
 import { registerHealthSource, unregisterHealthSource, type DayTotals } from './healthSources';
 
 export type ConnectorStatus =
@@ -61,6 +62,25 @@ export function dayWindow(date: string, now: Date = new Date()): { start: Date; 
 const positive = (value: number | null | undefined): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value > 0;
 
+interface ConnectionAttempt { scope: SessionScope; revision: number }
+
+/** OS permission is device-wide; the student's opt-in belongs to one login. */
+function connectionLifetime() {
+  let owner: SessionScope | null = null;
+  let revision = 0;
+  const current = (attempt: ConnectionAttempt) =>
+    attempt.revision === revision && isCurrentSessionScope(attempt.scope);
+  const capture = (): ConnectionAttempt => ({ scope: captureSessionScope(), revision });
+  return {
+    capture,
+    current,
+    connected: (attempt: ConnectionAttempt) => current(attempt) && owner === attempt.scope,
+    begin() { revision += 1; owner = null; return capture(); },
+    accept(attempt: ConnectionAttempt) { if (current(attempt)) owner = attempt.scope; },
+    disconnect() { const previous = owner; revision += 1; owner = null; return previous; },
+  };
+}
+
 // --- Phone motion sensor (expo-sensors Pedometer: iOS Core Motion, Android step counter) ---------
 
 export interface MotionPermission { granted: boolean; canAskAgain: boolean }
@@ -83,21 +103,25 @@ export function createPhoneMotionConnector(pedometer: PedometerModule, options: 
   const readsDayTotal = typeof pedometer.getStepCountAsync === 'function';
   let off = false;
   let asked = false;
+  const lifetime = connectionLifetime();
 
-  const register = () => registerHealthSource({
+  const register = (attempt: ConnectionAttempt) => registerHealthSource({
     provider: 'phone_motion',
     readDay: async (date): Promise<DayTotals | null> => {
+      if (!lifetime.connected(attempt)) return null;
       const window = dayWindow(date, now());
       if (!pedometer.getStepCountAsync || !window) return null;
       const { steps } = await pedometer.getStepCountAsync(window.start, window.end);
+      if (!lifetime.connected(attempt)) return null;
       return Number.isFinite(steps) && steps >= 0 ? { steps } : null;
     },
-  });
+  }, attempt.scope);
 
-  const settle = (p: MotionPermission): ConnectorStatus => {
+  const settle = (p: MotionPermission, attempt: ConnectionAttempt): ConnectorStatus => {
+    if (!lifetime.current(attempt)) return 'not_connected';
     const status = permissionStatus(p);
-    if (status === 'connected' && !off) { register(); return 'connected'; }
-    unregisterHealthSource('phone_motion');
+    if (status === 'connected' && !off) { lifetime.accept(attempt); register(attempt); return 'connected'; }
+    unregisterHealthSource('phone_motion', attempt.scope);
     if (status === 'connected') return 'not_connected';
     return status === 'not_connected' && asked ? 'denied' : status;
   };
@@ -107,21 +131,32 @@ export function createPhoneMotionConnector(pedometer: PedometerModule, options: 
     readsDayTotal,
     openSettings: options.openSettings,
     async status() {
-      if (!(await pedometer.isAvailableAsync())) { unregisterHealthSource('phone_motion'); return 'unavailable'; }
-      return settle(await pedometer.getPermissionsAsync());
+      const attempt = lifetime.capture();
+      const available = await pedometer.isAvailableAsync();
+      if (!lifetime.current(attempt)) return 'not_connected';
+      if (!available) { unregisterHealthSource('phone_motion', attempt.scope); return 'unavailable'; }
+      if (!lifetime.connected(attempt)) return 'not_connected';
+      return settle(await pedometer.getPermissionsAsync(), attempt);
     },
     async connect() {
-      if (!(await pedometer.isAvailableAsync())) return 'unavailable';
+      const attempt = lifetime.begin();
+      if (!lifetime.current(attempt)) return 'not_connected';
+      const available = await pedometer.isAvailableAsync();
+      if (!lifetime.current(attempt)) return 'not_connected';
+      if (!available) return 'unavailable';
       off = false;
       asked = true;
-      return settle(await pedometer.requestPermissionsAsync());
+      return settle(await pedometer.requestPermissionsAsync(), attempt);
     },
     disconnect() {
       off = true;
-      unregisterHealthSource('phone_motion');
+      const scope = lifetime.disconnect();
+      if (scope) unregisterHealthSource('phone_motion', scope);
     },
     watchLive(onSteps) {
-      const sub = pedometer.watchStepCount(({ steps }) => { if (Number.isFinite(steps) && steps >= 0) onSteps(Math.round(steps)); });
+      const attempt = lifetime.capture();
+      if (!lifetime.connected(attempt)) return () => undefined;
+      const sub = pedometer.watchStepCount(({ steps }) => { if (lifetime.connected(attempt) && Number.isFinite(steps) && steps >= 0) onSteps(Math.round(steps)); });
       return () => sub.remove();
     },
   };
@@ -151,37 +186,47 @@ function middayOf(date: string): Date | null {
 export function createHealthKitConnector(health: HealthKitModule, options: { openSettings?: () => void } = {}): StepConnector {
   // HealthKit never says whether reading was allowed, so "connected" means the
   // student connected it in this app session and the sheet was answered.
-  let connected = false;
-  const register = () => registerHealthSource({
+  const lifetime = connectionLifetime();
+  const register = (attempt: ConnectionAttempt) => registerHealthSource({
     provider: 'healthkit',
     readDay: async (date): Promise<DayTotals | null> => {
+      if (!lifetime.connected(attempt)) return null;
       const day = middayOf(date);
       if (!day) return null;
       const [steps, metres] = await Promise.all([health.stepCount(day), health.distanceMetres(day).catch(() => null)]);
+      if (!lifetime.connected(attempt)) return null;
       const out: DayTotals = {};
       if (positive(steps)) out.steps = steps;
       if (positive(metres)) out.distanceKm = metres / METRES_PER_KM;
       return Object.keys(out).length ? out : null;
     },
-  });
+  }, attempt.scope);
   return {
     provider: 'healthkit',
     readsDayTotal: true,
     openSettings: options.openSettings,
     async status() {
-      if (!(await health.isAvailable())) return 'unavailable';
-      return connected ? 'connected' : 'not_connected';
+      const attempt = lifetime.capture();
+      const available = await health.isAvailable();
+      if (!lifetime.current(attempt)) return 'not_connected';
+      if (!available) { unregisterHealthSource('healthkit', attempt.scope); return 'unavailable'; }
+      return lifetime.connected(attempt) ? 'connected' : 'not_connected';
     },
     async connect() {
-      if (!(await health.isAvailable())) return 'unavailable';
+      const attempt = lifetime.begin();
+      if (!lifetime.current(attempt)) return 'not_connected';
+      const available = await health.isAvailable();
+      if (!lifetime.current(attempt)) return 'not_connected';
+      if (!available) return 'unavailable';
       await health.requestRead();
-      connected = true;
-      register();
+      if (!lifetime.current(attempt)) return 'not_connected';
+      lifetime.accept(attempt);
+      register(attempt);
       return 'connected';
     },
     disconnect() {
-      connected = false;
-      unregisterHealthSource('healthkit');
+      const scope = lifetime.disconnect();
+      if (scope) unregisterHealthSource('healthkit', scope);
     },
   };
 }
@@ -209,34 +254,42 @@ export function createHealthConnectConnector(hc: HealthConnectModule, options: {
   let off = false;
   let asked = false;
   let granted: HealthConnectRecord[] = [];
+  const lifetime = connectionLifetime();
 
-  const register = () => registerHealthSource({
+  const register = (attempt: ConnectionAttempt) => registerHealthSource({
     provider: 'health_connect',
     readDay: async (date): Promise<DayTotals | null> => {
+      if (!lifetime.connected(attempt)) return null;
       const window = dayWindow(date, now());
       if (!window) return null;
       const out: DayTotals = {};
       const steps = await hc.aggregate('Steps', window.start, window.end);
+      if (!lifetime.connected(attempt)) return null;
       if (steps.hasData && Number.isFinite(steps.value) && steps.value >= 0) out.steps = steps.value;
       if (granted.includes('Distance')) {
         const distance = await hc.aggregate('Distance', window.start, window.end).catch(() => null);
+        if (!lifetime.connected(attempt)) return null;
         if (distance?.hasData && positive(distance.value)) out.distanceKm = distance.value;
       }
       return Object.keys(out).length ? out : null;
     },
-  });
+  }, attempt.scope);
 
-  const ready = async (): Promise<ConnectorStatus | null> => {
+  const ready = async (attempt: ConnectionAttempt): Promise<ConnectorStatus | null> => {
     const sdk = await hc.sdkStatus();
-    if (sdk !== 'available') { unregisterHealthSource('health_connect'); return sdk; }
-    if (!(await hc.initialize())) { unregisterHealthSource('health_connect'); return 'unavailable'; }
+    if (!lifetime.current(attempt)) return 'not_connected';
+    if (sdk !== 'available') { unregisterHealthSource('health_connect', attempt.scope); return sdk; }
+    const initialized = await hc.initialize();
+    if (!lifetime.current(attempt)) return 'not_connected';
+    if (!initialized) { unregisterHealthSource('health_connect', attempt.scope); return 'unavailable'; }
     return null;
   };
 
-  const settle = (types: HealthConnectRecord[]): ConnectorStatus => {
+  const settle = (types: HealthConnectRecord[], attempt: ConnectionAttempt): ConnectorStatus => {
+    if (!lifetime.current(attempt)) return 'not_connected';
     granted = types;
-    if (types.includes('Steps') && !off) { register(); return 'connected'; }
-    unregisterHealthSource('health_connect');
+    if (types.includes('Steps') && !off) { lifetime.accept(attempt); register(attempt); return 'connected'; }
+    unregisterHealthSource('health_connect', attempt.scope);
     return asked && !types.includes('Steps') ? 'denied' : 'not_connected';
   };
 
@@ -245,18 +298,25 @@ export function createHealthConnectConnector(hc: HealthConnectModule, options: {
     readsDayTotal: true,
     openSettings: () => hc.openSettings(),
     async status() {
-      return (await ready()) ?? settle(await hc.grantedReads());
+      const attempt = lifetime.capture();
+      const blocked = await ready(attempt);
+      if (blocked) return blocked;
+      if (!lifetime.connected(attempt)) return 'not_connected';
+      return settle(await hc.grantedReads(), attempt);
     },
     async connect() {
-      const blocked = await ready();
+      const attempt = lifetime.begin();
+      if (!lifetime.current(attempt)) return 'not_connected';
+      const blocked = await ready(attempt);
       if (blocked) return blocked;
       off = false;
       asked = true;
-      return settle(await hc.requestReads(READS));
+      return settle(await hc.requestReads(READS), attempt);
     },
     disconnect() {
       off = true;
-      unregisterHealthSource('health_connect');
+      const scope = lifetime.disconnect();
+      if (scope) unregisterHealthSource('health_connect', scope);
     },
   };
 }
