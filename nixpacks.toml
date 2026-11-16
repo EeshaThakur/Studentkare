@@ -1,0 +1,11 @@
+# Dokploy builds the frontend from this repo with Nixpacks.
+#
+# package.json pins Node 22.23.5 / npm 10.9.9 and .npmrc sets engine-strict=true, which is what CI
+# and the release image (deploy/Dockerfile) run on. Nixpacks can only install the Node 22 that its
+# pinned nixpkgs carries (22.14.0 with npm 10.9.2 at the time of writing), so a plain `npm ci`
+# stops with EBADENGINE and the site stays on its last successful build.
+#
+# This keeps the locked install (`npm ci`, same lockfile) and relaxes only the exact-version check
+# for this builder. CI and the release image still enforce the pin.
+[phases.install]
+cmds = ["npm ci --engine-strict=false"]
