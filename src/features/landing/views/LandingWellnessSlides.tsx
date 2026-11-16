@@ -12,7 +12,7 @@ import { Icon, Illustration, type SkIllustrationName } from '@/design-system/ico
  * has asked their device for reduced motion.
  */
 type SlideHue = 'blue' | 'teal' | 'orange' | 'rose' | 'indigo';
-export type WellnessTool = 'hydration' | 'vision' | 'body' | 'vitals' | 'sleep';
+type WellnessTool = 'hydration' | 'vision' | 'body' | 'vitals' | 'sleep';
 
 interface WellnessSlide {
   id: WellnessTool;
