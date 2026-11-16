@@ -82,7 +82,7 @@ spec:
         - name: tmp
           emptyDir:
             medium: Memory
-            sizeLimit: {{ .Values.backend.tempStorage.sizeLimit }}
+            sizeLimit: {{ $.Values.backend.tempStorage.sizeLimit }}
       imagePullSecrets:
         {{- range .Values.global.imagePullSecrets }}
         - name: {{ .name }}
