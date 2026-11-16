@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 import { ErrorState, Note, Skeleton, useOnline } from '@/design-system';
 import { BoardHeader } from '@/design-system/navigation/BoardHeader';
 import { BoardArt, BoardRow, BoardScreen, BoardSection, FirstTime, OfflinePanel, Pill, TextLink, boardText } from '@/design-system/board/BoardKit';
@@ -10,7 +10,7 @@ import { useT } from '@/i18n';
 import type { MessageKey } from '@/i18n';
 import { clockLabel, dayLabel, shortDate, toDate } from '@/features/phoneboards/format';
 
-export interface BoardAppointment { id: string; catalogItemId: string; slotStart: string; slotEnd: string; status: string; createdAt: number }
+export interface BoardAppointment { id: string; catalogItemId: string; slotStart: string; slotEnd: string; status: string; createdAt: number; joinClosesAt?: number | null }
 
 export interface AppointmentsBoardLinks {
   /** Book a consult (web: the booking dialog; Expo: the booking screen). */
@@ -28,6 +28,16 @@ export interface AppointmentsBoardLinks {
 
 const UPCOMING = new Set(['REQUESTED', 'CONFIRMED']);
 const KNOWN_STATUS = new Set(['REQUESTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW']);
+const EMPTY_APPOINTMENTS: BoardAppointment[] = [];
+// JavaScript timers accept a signed 32-bit delay; this is a platform limit, not a polling interval.
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
+const SECOND_MS = 1000;
+
+function activeUntil(a: BoardAppointment): number {
+  if (a.status === 'CONFIRMED' && typeof a.joinClosesAt === 'number' && Number.isFinite(a.joinClosesAt)) return a.joinClosesAt * SECOND_MS;
+  // An older API has no join deadline; retain its future-only presentation until it is upgraded.
+  return toDate(a.slotStart)?.getTime() ?? 0;
+}
 
 /**
  * Appointments (canvas page 2, Appointments, Tier 2): the next consult, what is
@@ -43,18 +53,34 @@ export function AppointmentsBoard({ links, reloadKey = 0 }: { links: Appointment
   const catalog = useApiResource<{ items: { id: string; name: string }[] }>('/catalog?kind=consultation&limit=50');
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
+  const [now, setNow] = useState(Date.now);
 
   const names = new Map((catalog.data?.items ?? []).map((item) => [item.id, item.name]));
   const nameOf = (a: BoardAppointment) => names.get(a.catalogItemId) ?? t('pb.appt.consultation');
   const statusOf = (s: string) => (KNOWN_STATUS.has(s) ? t(`care.appts.status.${s}` as MessageKey) : s);
-  const now = Date.now();
   const startOf = (a: BoardAppointment) => toDate(a.slotStart)?.getTime() ?? 0;
-  const items = appts.data?.items ?? [];
-  const upcoming = items.filter((a) => UPCOMING.has(a.status) && startOf(a) > now).sort((a, b) => startOf(a) - startOf(b));
+  const items = appts.data?.items ?? EMPTY_APPOINTMENTS;
+  const upcoming = items.filter((a) => UPCOMING.has(a.status) && activeUntil(a) > now).sort((a, b) => startOf(a) - startOf(b));
   const past = items.filter((a) => !upcoming.includes(a)).sort((a, b) => startOf(b) - startOf(a));
   const next = upcoming[0];
 
+  useEffect(() => { setNow(Date.now()); }, [appts.data]);
+  useEffect(() => {
+    const deadlines = items.filter(a => UPCOMING.has(a.status)).map(activeUntil).filter(deadline => deadline > now);
+    if (!deadlines.length) return;
+    const delay = Math.min(Math.max(0, Math.min(...deadlines) - Date.now()), MAX_TIMER_DELAY_MS);
+    const timer = setTimeout(() => setNow(Date.now()), delay);
+    return () => clearTimeout(timer);
+  }, [items, now]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') setNow(Date.now()); });
+    return () => subscription.remove();
+  }, []);
+
+  const canUseNetwork = () => online && !(typeof navigator !== 'undefined' && navigator.onLine === false);
+
   const cancel = (a: BoardAppointment) => {
+    if (!canUseNetwork() || busyId || a.status !== 'REQUESTED') return;
     setBusyId(a.id);
     setError('');
     apiRequest(`/appointments/${encodeURIComponent(a.id)}`, { method: 'PATCH', body: JSON.stringify({ status: 'CANCELLED' }) })
@@ -117,9 +143,11 @@ export function AppointmentsBoard({ links, reloadKey = 0 }: { links: Appointment
                 <Text style={boardText.strong}>{nameOf(a)}</Text>
                 <Text style={boardText.meta}>{t('pb.appt.endsAt', { time: clockLabel(a.slotEnd) })}</Text>
                 <View style={styles.actions}>
-                  {a.status === 'CONFIRMED' && links.join ? <TextLink label={t('care.appts.checkIn')} onPress={() => links.join?.(a)} /> : null}
+                  {a.status === 'CONFIRMED' && links.join ? <TextLink label={t('care.appts.checkIn')} disabled={!online}
+                    onPress={() => { if (canUseNetwork() && activeUntil(a) > Date.now()) links.join?.(a); }} /> : null}
                   {a.status === 'REQUESTED' ? (
-                    <TextLink label={busyId === a.id ? t('pb.appt.cancelling') : t('care.appts.cancel')} tone="danger" onPress={() => { if (!busyId) cancel(a); }} />
+                    <TextLink label={busyId === a.id ? t('pb.appt.cancelling') : t('care.appts.cancel')} tone="danger"
+                      disabled={!online || Boolean(busyId)} onPress={() => cancel(a)} />
                   ) : null}
                 </View>
               </View>
