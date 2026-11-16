@@ -14,7 +14,14 @@ from sqlalchemy.orm import sessionmaker
 from test_workflow_api import harness, register
 
 from core import workflow_models as M
-from services import consent_ledger, embeddings, personal_document_rag, workflow_api
+from core.settings_registry import setting
+from services import (
+    consent_ledger,
+    document_intake,
+    embeddings,
+    personal_document_rag,
+    workflow_api,
+)
 from services.db_sql import Base
 
 OWNER = "rag-owner"
@@ -92,8 +99,14 @@ def _stub_extraction(monkeypatch):
             "fields": [], "text": TEXT,
         }
 
-    monkeypatch.setattr(workflow_api, "extract_fields", extract)
+    monkeypatch.setattr(document_intake, "extract_fields", extract)
     return calls
+
+
+def _drain(factory):
+    """One worker pass over the queued reads, the way the scheduler runs it."""
+    with factory() as db:
+        return document_intake.process_queued(db, limit=setting("documents.intake_batch_size", db))
 
 
 @pytest.fixture
@@ -502,6 +515,13 @@ def test_upload_api_indexes_owned_flushed_document_only_with_consent(harness, mo
     )
     assert response.status_code == 201, response.text
     result = response.json()
+    # The upload reads nothing: it stores the record and queues the read.
+    assert result["intakeId"]
+    assert calls == []
+    with factory() as db:
+        assert db.get(M.DocumentIntake, result["intakeId"]).status == "QUEUED"
+        assert _chunk_rows(db, user["id"]) == []
+    _drain(factory)
     assert calls == [(uploaded_content, "Synthetic report", "LAB", "application/pdf")]
     with factory() as db:
         document = db.get(M.Document, result["id"])
@@ -537,7 +557,10 @@ def test_process_intake_api_indexes_owned_document_only_with_consent(harness, mo
     response = client.post(f"/api/intake/{OWNER_DOCUMENT}/process", headers=headers)
     assert response.status_code == 200, response.text
     result = response.json()
-    assert result["status"] == "DRAFT" and result["fields"] == []
+    # The endpoint queues it; the worker does the reading.
+    assert result["status"] == "QUEUED" and result["fields"] == []
+    assert calls == []
+    _drain(factory)
     assert calls == [(FILE_CONTENT, "Synthetic report", "LAB", "application/pdf")]
     with factory() as db:
         document = db.get(M.Document, OWNER_DOCUMENT)

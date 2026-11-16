@@ -725,6 +725,22 @@ declare("documents.ocr_timeout_seconds", INT, 12, area="documents", unit="second
         description="The longest an upload waits, in total, for the OCR service to read one document.")
 declare("documents.backfill_page_size", INT, 200, area="documents", unit="documents", minimum=10, maximum=5000,
         description="How many stored documents the reclassify backfill examines per database read.")
+# Queued reads (services/document_intake.py). An upload never waits for the OCR
+# service: it stores the record, files it by its file name, and queues the read
+# for the worker. A multi-page scan takes about two seconds per page, well past
+# the 20 s request budget (src/data/services/http.ts), so the read cannot happen
+# inside the upload. These four values bound the worker instead: how many
+# documents one pass reads, how long each may take, how many times one may be
+# retried, and how long a claim on a document holds before another worker may
+# retry it (a worker killed mid-read leaves its claim behind).
+declare("documents.intake_batch_size", INT, 3, area="documents", unit="documents", minimum=1, maximum=25,
+        description="How many queued uploads one worker pass reads and files.")
+declare("documents.intake_read_timeout_seconds", INT, 60, area="documents", unit="seconds", minimum=15, maximum=600,
+        description="The longest the worker waits for the OCR service to read one queued document.")
+declare("documents.intake_max_attempts", INT, 3, area="documents", unit="attempts", minimum=1, maximum=10,
+        description="How many times the worker tries to read one queued document before marking it failed.")
+declare("documents.intake_claim_seconds", INT, 600, area="documents", unit="seconds", minimum=60, maximum=3600,
+        description="How long a worker's claim on a queued document holds before another worker may retry it.")
 
 # Per-account and per-sender limits on the costly or abusable endpoints (audit L6).
 # The global per-session limiter (core/rate_limiter.py) is too coarse for these.

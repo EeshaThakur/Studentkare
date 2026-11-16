@@ -9,8 +9,9 @@ from sqlalchemy import func, select
 from test_workflow_api import harness, login, register  # noqa: F401 - harness is a fixture
 
 from core import workflow_models as M
+from core.settings_registry import setting
 from services import document_classifier as classifier
-from services import document_filing, document_ocr, workflow_api
+from services import document_filing, document_intake, document_ocr, workflow_api
 from services.integration_config import INTEGRATIONS_DB
 
 PDF = "application/pdf"
@@ -280,6 +281,40 @@ def _document(factory, document_id):
         return db.get(M.Document, document_id)
 
 
+def _drain(factory):
+    """One worker pass over the queued reads, the way the scheduler runs it."""
+    with factory() as db:
+        return document_intake.process_queued(db, limit=setting("documents.intake_batch_size", db))
+
+
+def test_an_upload_never_waits_for_the_reader(harness, monkeypatch):  # noqa: F811
+    """The read is queued, not performed: a multi-page scan cannot fit a request."""
+    client, factory, codes = harness
+    _reader_on(monkeypatch)
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: pytest.fail("the upload must not call the reader"))
+    _user, headers = register(client, codes, "queue1@example.test")
+    res = _upload(client, headers, name="IMG_7781.pdf")
+    assert res.status_code == 201
+    # Nothing was read, so the name is all there is: the record waits, it is not wrong.
+    assert (res.json()["kind"], res.json()["matchedVia"]) == ("unfiled", None)
+    with factory() as db:
+        intake = db.get(M.DocumentIntake, res.json()["intakeId"])
+        assert intake.status == document_intake.INTAKE_QUEUED
+        assert db.scalar(select(func.count()).select_from(M.OcrJob)) == 0
+
+
+def test_a_queued_read_is_claimed_once(harness, monkeypatch):  # noqa: F811
+    """Two workers may poll at once; one document is still read once."""
+    client, factory, codes = harness
+    _stub_reader(monkeypatch, LONG_TEXT)
+    _user, headers = register(client, codes, "queue2@example.test")
+    _upload(client, headers, name="IMG_9001.pdf")
+    assert _drain(factory)["read"] == 1
+    assert _drain(factory)["read"] == 0
+    with factory() as db:
+        assert db.scalar(select(func.count()).select_from(M.OcrJob)) == 1
+
+
 def test_upload_files_by_name_and_keeps_provenance(harness, monkeypatch):  # noqa: F811
     client, factory, codes = harness
     _stub_reader(monkeypatch, LONG_TEXT)
@@ -289,8 +324,12 @@ def test_upload_files_by_name_and_keeps_provenance(harness, monkeypatch):  # noq
     assert (res.json()["kind"], res.json()["matchedVia"], res.json()["duplicate"]) == ("blood", "filename", False)
     row = _document(factory, res.json()["id"])
     assert (row.category, row.doc_kind, row.classification_source) == ("LAB", "blood", "filename")
-    assert (row.ocr_engine, row.ocr_text_len, row.kind_verified) == ("axiss-ocr", len(LONG_TEXT), False)
     assert len(row.checksum_sha256) == 64
+    # The read happens in the worker, and it keeps the filing the name already earned.
+    assert _drain(factory)["drafted"] == 1
+    row = _document(factory, row.id)
+    assert (row.ocr_engine, row.ocr_text_len, row.kind_verified) == ("axiss-ocr", len(LONG_TEXT), False)
+    assert (row.doc_kind, row.classification_source) == ("blood", "filename")
     with factory() as db:
         jobs = db.scalars(select(M.OcrJob).where(M.OcrJob.document_id == row.id)).all()
     assert [(j.engine, j.ok, j.error_code) for j in jobs] == [("axiss-ocr", True, "")]
@@ -305,7 +344,10 @@ def test_text_files_a_record_whose_name_says_nothing(harness, monkeypatch):  # n
     _stub_reader(monkeypatch, LONG_TEXT)
     _user, headers = register(client, codes, "file2@example.test")
     res = _upload(client, headers, name="IMG_0042.pdf")
-    assert (res.json()["kind"], res.json()["matchedVia"]) == ("blood", "ocr")
+    assert (res.json()["kind"], res.json()["matchedVia"]) == ("unfiled", None)
+    _drain(factory)
+    listed = client.get("/api/health/documents", headers=headers).json()["items"][0]
+    assert (listed["kind"], listed["matchedVia"]) == ("blood", "ocr")
 
 
 def test_the_students_category_stands_and_a_disagreement_goes_to_review(harness, monkeypatch):  # noqa: F811
@@ -313,6 +355,7 @@ def test_the_students_category_stands_and_a_disagreement_goes_to_review(harness,
     _stub_reader(monkeypatch, "")
     _user, headers = register(client, codes, "file3@example.test")
     res = _upload(client, headers, name="prescription.pdf", category="LAB")
+    _drain(factory)
     row = _document(factory, res.json()["id"])
     assert (row.category, row.doc_kind) == ("LAB", classifier.UNFILED)
     fields = client.get(f"/api/intake/{res.json()['intakeId']}", headers=headers).json()["fields"]
@@ -340,10 +383,11 @@ def test_the_same_bytes_twice_are_one_record(harness, monkeypatch):  # noqa: F81
 
 
 def test_readings_that_disagree_on_the_date_go_to_review(harness, monkeypatch):  # noqa: F811
-    client, _factory, codes = harness
+    client, factory, codes = harness
     _stub_reader(monkeypatch, "Lab report dated 12/05/2026 hemoglobin", embedded="printed 01/01/2020")
     _user, headers = register(client, codes, "file5@example.test")
     res = _upload(client, headers)
+    _drain(factory)
     fields = client.get(f"/api/intake/{res.json()['intakeId']}", headers=headers).json()["fields"]
     conflict = [f for f in fields if f["field"] == document_filing.FIELD_DATE_CONFLICT]
     assert [(f["value"], f["status"]) for f in conflict] == [("", "PENDING")]
@@ -361,12 +405,20 @@ def test_the_ocr_service_being_down_never_costs_the_upload(harness, monkeypatch)
     _consent(factory, user["id"])
     res = _upload(client, headers, name="IMG_1.pdf")
     assert res.status_code == 201
+    # Retried, not given up on: a reader that is briefly down is not a bad document.
+    assert _drain(factory)["requeued"] == 1
+    assert client.get(f"/api/intake/{res.json()['intakeId']}", headers=headers).json()["status"] == "QUEUED"
+    # Past documents.intake_max_attempts the student is told plainly rather than queued forever.
+    with factory() as db:
+        remaining = setting("documents.intake_max_attempts", db) - 1
+    for _ in range(remaining):
+        _drain(factory)
+    assert client.get(f"/api/intake/{res.json()['intakeId']}", headers=headers).json()["status"] == "FAILED"
     row = _document(factory, res.json()["id"])
     assert row.doc_kind == classifier.UNFILED
     with factory() as db:
         jobs = db.scalars(select(M.OcrJob).where(M.OcrJob.document_id == row.id)).all()
     assert (False, document_ocr.ERROR_UNREACHABLE) in [(j.ok, j.error_code) for j in jobs]
-    assert client.get(f"/api/intake/{res.json()['intakeId']}", headers=headers).json()["status"] == "FAILED"
 
 
 def test_a_crash_inside_filing_never_costs_the_upload(harness, monkeypatch):  # noqa: F811
@@ -380,6 +432,7 @@ def test_a_crash_inside_filing_never_costs_the_upload(harness, monkeypatch):  # 
     _user, headers = register(client, codes, "file7@example.test")
     res = _upload(client, headers, name="cbc.pdf")
     assert res.status_code == 201
+    assert _drain(factory)["failed"] == 1
     assert _document(factory, res.json()["id"]).doc_kind == classifier.UNFILED
 
 
@@ -526,6 +579,7 @@ def test_deleting_a_record_removes_its_read_log(harness, monkeypatch):  # noqa: 
     _stub_reader(monkeypatch, LONG_TEXT)
     _user, headers = register(client, codes, "del1@example.test")
     doc = _upload(client, headers, name="cbc.pdf").json()["id"]
+    _drain(factory)
     assert client.delete(f"/api/health/documents/{doc}", headers=headers).status_code == 200
     with factory() as db:
         assert db.scalar(select(func.count()).select_from(M.OcrJob)) == 0
@@ -541,6 +595,8 @@ def test_without_consent_an_upload_is_stored_but_never_sent(harness, monkeypatch
                       files={"file": ("cbc.png", _png(), PNG)})
     assert res.status_code == 201
     assert (res.json()["kind"], res.json()["matchedVia"]) == ("blood", "filename")
+    # The worker runs, finds it may not send the document, and leaves it queued.
+    assert _drain(factory)["requeued"] == 1
     assert client.get(f"/api/intake/{res.json()['intakeId']}", headers=headers).json()["status"] == "QUEUED"
 
 
@@ -549,9 +605,9 @@ def test_a_failure_after_the_record_is_stored_never_takes_it_back(harness, monke
     _stub_reader(monkeypatch, LONG_TEXT)
 
     def boom(*_a, **_k):
-        raise RuntimeError("indexer down")
+        raise RuntimeError("queue down")
 
-    monkeypatch.setattr(workflow_api, "extract_fields", boom)
+    monkeypatch.setattr(document_intake, "enqueue", boom)
     _user, headers = register(client, codes, "keep1@example.test")
     res = _upload(client, headers, name="cbc.pdf")
     assert res.status_code == 201
