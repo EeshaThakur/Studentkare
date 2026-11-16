@@ -44,6 +44,6 @@ describe('what a visitor sees before the app starts', () => {
 
   it('keeps the crawler text out of #root: it goes in <noscript>, never on screen for someone running the app', () => {
     expect(prerender).not.toMatch(/<div id="root">\$\{/);
-    expect(prerender).toContain('<noscript>${route.fallbackHtml.trim()}</noscript>');
+    expect(prerender).toMatch(/<div id="root"><\/div>\\n\s*<noscript>\\n\$\{route\.fallbackHtml\.trim\(\)\}\\n\s*<\/noscript>/);
   });
 });
