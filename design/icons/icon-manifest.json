@@ -13347,6 +13347,56 @@
     "M2Profile"
    ],
    "hash": "704628144f"
+  },
+  {
+   "name": "illustration-wellness-hydration",
+   "kind": "illustration",
+   "viewBox": "0 0 150 120",
+   "file": "illustrations/illustration-wellness-hydration.svg",
+   "screens": [
+    "Landing"
+   ],
+   "hash": "c66424d3fe"
+  },
+  {
+   "name": "illustration-wellness-vision",
+   "kind": "illustration",
+   "viewBox": "0 0 150 120",
+   "file": "illustrations/illustration-wellness-vision.svg",
+   "screens": [
+    "Landing"
+   ],
+   "hash": "10ff531e04"
+  },
+  {
+   "name": "illustration-wellness-body",
+   "kind": "illustration",
+   "viewBox": "0 0 150 120",
+   "file": "illustrations/illustration-wellness-body.svg",
+   "screens": [
+    "Landing"
+   ],
+   "hash": "e560f80462"
+  },
+  {
+   "name": "illustration-wellness-vitals",
+   "kind": "illustration",
+   "viewBox": "0 0 150 120",
+   "file": "illustrations/illustration-wellness-vitals.svg",
+   "screens": [
+    "Landing"
+   ],
+   "hash": "975ea78526"
+  },
+  {
+   "name": "illustration-wellness-sleep",
+   "kind": "illustration",
+   "viewBox": "0 0 150 120",
+   "file": "illustrations/illustration-wellness-sleep.svg",
+   "screens": [
+    "Landing"
+   ],
+   "hash": "eb339dc1a2"
   }
  ],
  "screens": {
@@ -17185,6 +17235,8 @@
     "brand-instagram",
     "brand-linkedin",
     "brand-youtube",
+    "chevron-left",
+    "chevron-right",
     "clock",
     "cloud-upload",
     "cup",
@@ -17202,6 +17254,7 @@
     "map-pin-2",
     "message-circle-2",
     "moon-2",
+    "pause",
     "percent",
     "phone-2",
     "phone-call",
@@ -17209,6 +17262,7 @@
     "pill-3",
     "pin",
     "pipette",
+    "play",
     "plus-square",
     "search-2",
     "shield-2",
@@ -17230,7 +17284,12 @@
     "illustration-rupee-receipt",
     "illustration-test-tubes",
     "illustration-verified-badge",
-    "illustration-vitamin-jar"
+    "illustration-vitamin-jar",
+    "illustration-wellness-hydration",
+    "illustration-wellness-vision",
+    "illustration-wellness-body",
+    "illustration-wellness-vitals",
+    "illustration-wellness-sleep"
    ],
    "charts": [],
    "brand": [
