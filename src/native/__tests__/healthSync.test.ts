@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { invalidateSessionScope, setSessionAccount } from '@/core/session/sessionScope';
 import { localDate, registerHealthSource, syncToday, type SyncedDay } from '../healthSync';
 
 const NOW = new Date(2026, 9, 20, 9, 30);
 const DAY: SyncedDay = { date: '2026-10-20', steps: 1234, distanceKm: null, floors: null, activeEnergyKcal: null, standingMinutes: null };
 
-afterEach(() => registerHealthSource(null));
+beforeEach(() => { invalidateSessionScope(); setSessionAccount('synthetic-student'); });
+afterEach(() => { registerHealthSource(null); invalidateSessionScope(); });
 
 describe('healthSync', () => {
   it('reads and sends nothing when no health source is connected', async () => {

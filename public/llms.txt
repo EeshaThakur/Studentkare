@@ -4,7 +4,7 @@
 
 ## Public pages
 - [Home & care services](https://studentkare.co/shop): Wellness products, lab test packages and doctor consultations from listed providers.
-- [Plans](https://studentkare.co/pricing): Student plans and campus (enterprise) plans.
+- [Plans](https://studentkare.co/plans): Student plans and campus (enterprise) plans.
 - [Sign up](https://studentkare.co/signup): Account creation with one-time code sign-in (18+ only).
 
 ## Principles

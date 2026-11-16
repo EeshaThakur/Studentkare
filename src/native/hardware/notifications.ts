@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { REMINDER_SLOTS, slotTime } from '@/features/reminders/viewmodel/MedicineRemindersViewModel';
 import type { NotificationPermission, ReminderScheduler, ReminderSlot } from '@/features/reminders/viewmodel/MedicineRemindersViewModel';
 import type { WaterReminderPlan, WaterReminderScheduler } from '@/features/reminders/viewmodel/WaterRemindersViewModel';
+import { captureSessionScope, isCurrentSessionScope } from '@/core/session/sessionScope';
 
 /**
  * Local notifications for medicine and water reminders — the only use of the
@@ -20,6 +21,23 @@ Notifications.setNotificationHandler({
 
 const CHANNEL = 'medicine-reminders';
 const PREFIX = 'medicine-reminder:';
+
+// Keep an in-flight OS write/cleanup ahead of a later write to the same plan.
+// Only operation promises live here; nothing is mirrored into device storage.
+const medicineChanges = new Map<string, Promise<void>>();
+function changeMedicine(id: string, change: () => Promise<void>): Promise<void> {
+  const previous = medicineChanges.get(id) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(change);
+  medicineChanges.set(id, next);
+  const release = () => { if (medicineChanges.get(id) === next) medicineChanges.delete(id); };
+  void next.then(release, release);
+  return next;
+}
+
+function medicineOperation(isActive: () => boolean = () => true): () => boolean {
+  const scope = captureSessionScope();
+  return () => isCurrentSessionScope(scope) && isActive();
+}
 
 export interface ReminderText {
   title: string;
@@ -54,30 +72,46 @@ export function createReminderScheduler(text: () => ReminderText, onGranted?: ()
       return current.canAskAgain ? 'undetermined' : 'denied';
     },
 
-    async request() {
+    async request(isActive) {
+      const active = medicineOperation(isActive);
+      if (!active()) return false;
       if (Platform.OS === 'web') return false;
       const answer = await Notifications.requestPermissionsAsync();
+      if (!active()) return false;
       if (answer.granted) onGranted?.();
       return answer.granted;
     },
 
-    async set(planId, slot) {
-      const words = text();
-      if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync(CHANNEL, {
-          name: words.channelName,
-          importance: Notifications.AndroidImportance.DEFAULT,
+    async set(planId, slot, isActive) {
+      const active = medicineOperation(isActive);
+      const id = `${PREFIX}${planId}`;
+      await changeMedicine(id, async () => {
+        if (!active()) return;
+        const words = text();
+        if (Platform.OS === 'android') {
+          await Notifications.setNotificationChannelAsync(CHANNEL, {
+            name: words.channelName,
+            importance: Notifications.AndroidImportance.DEFAULT,
+          });
+        }
+        if (!active()) return;
+        await Notifications.scheduleNotificationAsync({
+          identifier: id,
+          content: { title: words.title, body: words.body, data: { slot } },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, channelId: CHANNEL, ...slotTime(slot) },
         });
-      }
-      await Notifications.scheduleNotificationAsync({
-        identifier: `${PREFIX}${planId}`,
-        content: { title: words.title, body: words.body, data: { slot } },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, channelId: CHANNEL, ...slotTime(slot) },
+        // If the OS completed after invalidation, remove that obsolete write
+        // before letting a later login's operation for this id proceed.
+        if (!active()) await Notifications.cancelScheduledNotificationAsync(id);
       });
     },
 
-    async clear(planId) {
-      await Notifications.cancelScheduledNotificationAsync(`${PREFIX}${planId}`);
+    async clear(planId, isActive) {
+      const active = medicineOperation(isActive);
+      const id = `${PREFIX}${planId}`;
+      await changeMedicine(id, async () => {
+        if (active()) await Notifications.cancelScheduledNotificationAsync(id);
+      });
     },
   };
 }

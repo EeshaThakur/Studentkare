@@ -109,6 +109,70 @@ def test_unknown_purpose_and_signed_out_are_refused(harness):
     assert change(client, headers, "AYUSH_HISTORY", True).status_code == 401
 
 
+@pytest.mark.parametrize("granted", ["true", "false", "yes", 1, 0, None, [], {}])
+def test_consent_changes_require_an_explicit_boolean(harness, granted):
+    client, factory, codes = harness
+    _user, headers = register(client, codes)
+    before = client.get("/api/privacy/consents").json()
+
+    refused = client.post(
+        "/api/privacy/consents/DOCUMENT_AI_ANALYSIS",
+        json={"granted": granted, "language": "en"}, headers=headers,
+    )
+
+    assert refused.status_code == 422
+    assert client.get("/api/privacy/consents").json() == before
+    assert audits(factory, "CONSENT_GIVEN_DOCUMENT_AI_ANALYSIS") == []
+
+
+@pytest.mark.parametrize("language", ["en", "te", "hi"])
+def test_document_consent_versions_language_and_append_only_http_lifecycle(harness, language):
+    client, factory, codes = harness
+    user, headers = register(client, codes)
+    with factory() as db:
+        db.add(M.ConsentRecord(
+            id="legacy-document-consent", account_id=user["id"],
+            purposes=["DOCUMENT_AI_ANALYSIS"], version=consent_ledger.OPTIONAL_CONSENT_VERSION,
+            language="en", recorded_at=1, withdrawn_at=2,
+        ))
+        db.commit()
+    # Existing purposes keep their wording versions.
+    assert optional(change(client, headers, "AYUSH_HISTORY", True).json(), "AYUSH_HISTORY")["version"] == consent_ledger.OPTIONAL_CONSENT_VERSION
+    endpoint = "/api/privacy/consents/DOCUMENT_AI_ANALYSIS"
+
+    given = client.post(endpoint, json={"granted": True, "language": language}, headers=headers)
+    assert given.status_code == 200
+    assert given.headers["cache-control"] == "no-store"
+    item = optional(given.json(), "DOCUMENT_AI_ANALYSIS")
+    assert item["on"] is True and item["canGiveHere"] is True
+    assert item["version"] == consent_ledger.DOCUMENT_AI_ANALYSIS_CONSENT_VERSION
+    assert item["givenAt"] and item["withdrawnAt"] is None
+    # Retried grant is idempotent.
+    assert client.post(endpoint, json={"granted": True, "language": language}, headers=headers).json() == given.json()
+
+    withdrawn = client.post(endpoint, json={"granted": False, "language": language}, headers=headers)
+    assert withdrawn.status_code == 200
+    item = optional(withdrawn.json(), "DOCUMENT_AI_ANALYSIS")
+    assert item["on"] is False and item["withdrawnAt"]
+    assert item["version"] is None and item["givenAt"] is None
+    regiven = client.post(endpoint, json={"granted": True, "language": language}, headers=headers)
+    assert regiven.status_code == 200
+    document_history = [row for row in regiven.json()["history"] if row["purposes"] == ["DOCUMENT_AI_ANALYSIS"]]
+    assert len(document_history) == 3
+    assert sum(row["withdrawnAt"] is None for row in document_history) == 1
+    with factory() as db:
+        rows = db.scalars(select(M.ConsentRecord).where(M.ConsentRecord.account_id == user["id"])).all()
+        new_rows = [row for row in rows if row.purposes == ["DOCUMENT_AI_ANALYSIS"] and row.id != "legacy-document-consent"]
+        assert len(new_rows) == 2
+        assert all(row.language == language and row.version == consent_ledger.DOCUMENT_AI_ANALYSIS_CONSENT_VERSION for row in new_rows)
+        legacy = db.get(M.ConsentRecord, "legacy-document-consent")
+        assert (legacy.version, legacy.recorded_at, legacy.withdrawn_at) == (consent_ledger.OPTIONAL_CONSENT_VERSION, 1, 2)
+        assert db.get(M.NotificationPreference, user["id"]).document_ai_analysis_enabled is True
+    assert client.get("/api/privacy/consents").json() == regiven.json()
+    assert len(audits(factory, "CONSENT_GIVEN_DOCUMENT_AI_ANALYSIS")) == 2
+    assert len(audits(factory, "CONSENT_WITHDRAWN_DOCUMENT_AI_ANALYSIS")) == 1
+
+
 def test_preventive_switches_stop_and_write_the_ledger(harness):
     client, factory, codes = harness
     user, headers = register(client, codes)

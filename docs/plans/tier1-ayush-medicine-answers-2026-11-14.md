@@ -1,6 +1,7 @@
 # Medicine questions in Ayush (Tier 1): plan for approval
 
-**Status:** plan only. No code is written until the named reviewer approves and answers the decisions below.
+**Status:** option A approved by the named reviewer on 2026-11-14 ("should be always A"). Option B is closed and will not be built.
+Backend built behind a switch that is off by default; see "Decision record" at the end.
 **Named reviewer:** Krishna Chintakayala (founder). Decisions D-AM-3 and D-AM-4 also need the clinical lead.
 **Asked for:** 2026-11-14, as one of the RAG pipelines for Ayush ("what is this medicine for").
 **Builds on:** `tier1-medicine-info-2026-10-22.md`, `tier1-mobile2-health-2026-10-21.md` (D-M2-1),
@@ -77,3 +78,23 @@ clinical surface. Consider **B** after the clinical lead has seen A in use.
 
 Lab catalogue answers (vendor-written text; separate decision), report explanations, diet or suggestion reports
 (need a named clinical reviewer), and anything that reads a student's own records.
+
+## Decision record (2026-11-14)
+
+- **D-AM-1: A, always.** Krishna Chintakayala, founder. Option B (quoting) is closed.
+- **D-AM-2, D-AM-5:** built as recommended (outcome only is recorded; the founder switches it on).
+- **D-AM-3:** built as recommended (a prescription-only medicine hands off like any other). The clinical lead
+  has not confirmed this yet. The switch stays off until they have.
+- **D-AM-4:** no longer applies (B is closed).
+
+What was built differs from the design above in two ways:
+
+1. **Name match.** Medicine info search needs every typed word to match a medicine, so a whole sentence never
+   matches. The hand-off uses a stricter rule of its own: every word of the brand name must be written in the
+   question exactly. A typo does not hand off, and a one-word brand shorter than four letters never matches.
+2. **What is read.** Checking that a medicine is published reads its review rows and ingredients inside the
+   commerce session. Only the id and brand name leave that function.
+
+Switch: `ai.ayush_medicine_handoff_enabled` (off). Links offered: `ai.ayush_medicine_handoff_links_max` (3).
+The link row is in the shared Ayush thread (Ask Ayush page, floating widget, Expo app) and the older web panel,
+with the sentence in English, Telugu and Hindi. The app shows its own sentence, not the server's English one.

@@ -16,7 +16,6 @@
   "src/features/preventive/screens/ProviderResources.tsx",
   "src/features/admin/integrations/IntegrationsSettingsModule.tsx",
   "src/screens/billing/BillingPanel.tsx",
-  "src/screens/billing/PricingScreen.tsx",
   "src/screens/clinician/ClinicianChronicScreen.tsx",
   "src/screens/clinician/ClinicianEarningsScreen.tsx",
   "src/screens/clinician/ClinicianWorkspaceHub.tsx",

@@ -6,17 +6,24 @@ unconfigured or failing model all raise — none returns text.
 import logging
 
 import pytest
+from test_workflow_api import harness
 
+from core import settings_registry as R
 from services import llm_gateway
 
 
 @pytest.fixture(autouse=True)
-def _reset():
+def _reset(harness, monkeypatch):
+    # A working model test must establish readable safety state, not depend on
+    # the old permissive fallback from an absent settings table.
+    monkeypatch.setattr("services.db_sql.SessionLocal", harness[1])
+    R.reset_cache()
     llm_gateway.set_force_constitution_failure(False)
     llm_gateway.reset_availability()
     yield
     llm_gateway.set_force_constitution_failure(False)
     llm_gateway.reset_availability()
+    R.reset_cache()
 
 
 @pytest.fixture

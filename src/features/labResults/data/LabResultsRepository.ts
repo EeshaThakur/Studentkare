@@ -126,6 +126,8 @@ export interface ValueInput {
 }
 
 export interface DraftInput {
+  /** Stable for an immutable draft batch; only held in memory. */
+  requestId?: string;
   collectedOn: string;
   labName: string;
   rows: ValueInput[];

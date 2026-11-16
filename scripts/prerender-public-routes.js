@@ -27,7 +27,7 @@ const PUBLIC_ROUTES = [
           <a href="/">Studentkare</a>
           <a href="/shop">Shop Store</a>
           <a href="/care">Care Services</a>
-          <a href="/pricing">Pricing</a>
+          <a href="/plans">Plans</a>
           <a href="/privacy">Privacy Policy</a>
           <a href="/terms">Terms of Service</a>
         </nav>
@@ -177,7 +177,7 @@ const PUBLIC_ROUTES = [
           <a href="/">Home</a>
           <a href="/shop">Shop</a>
           <a href="/care">Care Services</a>
-          <a href="/pricing">Pricing</a>
+          <a href="/plans">Plans</a>
           <a href="/privacy">Privacy</a>
         </nav>
       </header>
@@ -207,7 +207,7 @@ const PUBLIC_ROUTES = [
           <a href="/">Home</a>
           <a href="/shop">Shop</a>
           <a href="/care">Care</a>
-          <a href="/pricing">Pricing</a>
+          <a href="/plans">Plans</a>
         </nav>
       </header>
       <main id="main-content">
@@ -226,17 +226,17 @@ const PUBLIC_ROUTES = [
     `,
   },
   {
-    path: '/pricing',
-    title: 'Studentkare Pricing — Transparent Campus Healthcare Plans',
+    path: '/plans',
+    title: 'Studentkare Plans — Transparent Campus Healthcare Plans',
     description: 'Explore transparent pricing plans for student health records, campus clinic integrations, and provider care subscriptions.',
-    canonical: 'https://studentkare.co/pricing',
+    canonical: 'https://studentkare.co/plans',
     fallbackHtml: `
       <header role="banner">
         <nav aria-label="Main Navigation">
           <a href="/">Home</a>
           <a href="/shop">Shop</a>
           <a href="/care">Care</a>
-          <a href="/pricing">Pricing</a>
+          <a href="/plans">Plans</a>
         </nav>
       </header>
       <main id="main-content">
@@ -406,10 +406,16 @@ for (const route of PUBLIC_ROUTES) {
     `<meta name="twitter:description" content="${route.description}" />`
   );
 
-  // Inject fallback HTML inside #root
+  // The page's own words, for a crawler or a browser without JavaScript. They used to be written
+  // inside #root, where every visitor saw them as unstyled text on each load until the app started
+  // (and dist/index.html is also what the server sends for every app page). In <noscript> they are
+  // still in the document for anything that does not run scripts, and never drawn for anyone who does.
+  if (!html.includes('<div id="root"></div>')) {
+    throw new Error('[prerender] dist/index.html has no empty #root to place the no-script content after.');
+  }
   html = html.replace(
     '<div id="root"></div>',
-    `<div id="root">${route.fallbackHtml.trim()}</div>`
+    `<div id="root"></div>\n  <noscript>${route.fallbackHtml.trim()}</noscript>`
   );
 
   if (route.path === '/') {

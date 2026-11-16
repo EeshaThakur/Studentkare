@@ -13,7 +13,7 @@ Everything Claude (or a person) needs to build every canvas screen, web and mobi
 | `screens/implementation-map.json` | You fill this in: screen → source files that build it. The icon check reads it. |
 | `icons/icon-manifest.json` | Every icon, which screens use it, and the drawing data. |
 | `icons/line/` | 308 line and solid icons, 24 px grid, `currentColor`. |
-| `icons/3d/` | 27 glossy 3D icon tiles. |
+| `icons/3d/` | 27 icon tiles. The canvas draws them as glossy 3D tiles; the app draws each as a round gradient orb with the flat line icon of the same name (founder decision, 2026-11-15: no 3D). The names are unchanged. |
 | `icons/glyphs/` | 53 small glyphs and badges (confetti pieces, QR sample, 3D wellness badges, Ayush orb). |
 | `icons/gallery.html` | Browse every icon by name; filter by screen. Open it in a browser. |
 | `icons/aliases.json` | Optional: merge look-alike variants (`{"lock-3": "lock"}`). |
