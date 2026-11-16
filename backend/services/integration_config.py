@@ -3,6 +3,7 @@
 Reads/writes to the care_system_settings table for persistence across restarts.
 Environment variables serve as initial defaults (seeded on first boot).
 """
+import logging
 import os
 import time
 
@@ -121,6 +122,7 @@ INTEGRATIONS_DB: dict = {
 
 SECRET_HINTS = ("key", "secret", "token", "password", "service_account_json")
 _loaded_from_db = False
+logger = logging.getLogger(__name__)
 
 
 def platform_value(name: str, default: str = "") -> str:
@@ -154,6 +156,20 @@ class LiveSetting:
         return str(self).upper()
 
 
+def _persisted_document_ocr_enabled() -> bool:
+    """Read the off switch for each authorization; never authorize from a cache."""
+    try:
+        from core.workflow_models import SystemSetting
+        from services.db_sql import SessionLocal
+        with SessionLocal() as db:
+            row = db.scalar(select(SystemSetting).where(SystemSetting.key == "integration:document_ocr"))
+            # An absent override leaves the deployment switch in control.
+            return row is None or (isinstance(row.value, dict) and row.value.get("enabled") is True)
+    except Exception as exc:
+        logger.warning("Document reader control unavailable (%s)", type(exc).__name__)
+        return False
+
+
 def document_ocr_config() -> dict:
     """The document reader's effective config (services/document_ocr.py).
 
@@ -162,10 +178,9 @@ def document_ocr_config() -> dict:
     are read from the environment only: a value saved through Admin > Integrations (or
     left over from the earlier Tesseract reader) is ignored.
     """
-    stored = INTEGRATIONS_DB.get("document_ocr", {})
     env_on = os.getenv("DOCUMENT_OCR_ENABLED", "false").lower() == "true"
     return {
-        "enabled": env_on and bool(stored.get("enabled")),
+        "enabled": env_on and _persisted_document_ocr_enabled(),
         "url": os.getenv("DOCUMENT_OCR_URL", ""),
         "api_key": os.getenv("DOCUMENT_OCR_KEY", ""),
         "text_layers": os.getenv("DOCUMENT_OCR_TEXT_LAYERS", "") or "auto",
@@ -173,31 +188,29 @@ def document_ocr_config() -> dict:
 
 
 def load_from_db():
-    """Load persisted config from the database, merging over env-var defaults."""
+    """Load persisted config atomically; an unreadable load is retryable and denies startup."""
     global _loaded_from_db
     if _loaded_from_db:
         return
     try:
-        from sqlalchemy import select
-
         from core.workflow_models import SystemSetting
         from services.db_sql import SessionLocal
         from services.integration_secret_vault import decrypt_config
+        staged = {provider: dict(config) for provider, config in INTEGRATIONS_DB.items()}
         with SessionLocal() as db:
             for provider in list(INTEGRATIONS_DB.keys()):
                 row = db.scalar(select(SystemSetting).where(SystemSetting.key == f"integration:{provider}"))
                 if row and isinstance(row.value, dict) and row.value:
-                    try:
-                        INTEGRATIONS_DB[provider].update(decrypt_config(row.value))
-                    except ValueError as err:
-                        # Fail closed per provider: keep env defaults instead of
-                        # running with dropped secrets.
-                        print(f"[CONFIG] Skipping {provider}: {err}", flush=True)
+                    staged[provider].update(decrypt_config(row.value))
+        for provider, config in staged.items():
+            INTEGRATIONS_DB[provider].clear()
+            INTEGRATIONS_DB[provider].update(config)
         _loaded_from_db = True
         print("[CONFIG] Loaded integrations from database", flush=True)
-    except Exception as e:
-        print(f"[CONFIG] Could not load from database: {e}", flush=True)
-        _loaded_from_db = True
+    except Exception as exc:
+        _loaded_from_db = False
+        logger.error("Integration configuration unavailable (%s)", type(exc).__name__)
+        raise RuntimeError("Integration configuration unavailable") from None
 
 
 def save_to_db(provider: str):
