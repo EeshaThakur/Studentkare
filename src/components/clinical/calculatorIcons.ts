@@ -12,10 +12,6 @@ const Decorative = (_props: IconProps): React.ReactElement | null => null;
 
 export const Activity = Decorative;
 export const AlertCircle = Decorative;
-export const CheckCircle2 = Decorative;
-export const Droplets = Decorative;
-export const Eye = Decorative;
 export const Heart = Decorative;
 export const Info = Decorative;
-export const Moon = Decorative;
 export const Scale = Decorative;
