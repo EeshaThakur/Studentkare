@@ -723,6 +723,7 @@ export const assistEn = {
   'assist.calc.fluid.unit': 'litres a day',
   'assist.calc.fluid.glasses': '≈ {count} glasses (250 ml)',
   'assist.calc.fluid.ctx': 'A rough estimate, including water from food. Drink more with a fever, diarrhoea or outdoor sport. If a doctor has told you to limit fluids, follow their advice.',
+  'assist.calc.empty': "Enter your details to see the result. Nothing is shown until the numbers are valid.",
   'assist.calc.disclaimer': 'These calculators give general reference numbers from published formulas. They do not diagnose anything. For advice about your health, talk to the campus health centre.',
 } as const;
 
@@ -1446,6 +1447,7 @@ export const assistTe: Record<keyof typeof assistEn, string> = {
   'assist.calc.fluid.unit': 'లీటర్లు రోజుకు',
   'assist.calc.fluid.glasses': '≈ {count} గ్లాసులు (250 ml)',
   'assist.calc.fluid.ctx': 'ఆహారంలోని నీటితో కలిపి సుమారు అంచనా. జ్వరం, విరేచనాలు, లేదా బయట ఆటలు ఆడినప్పుడు ఎక్కువ తాగండి. డాక్టర్ నీళ్లు తగ్గించమని చెప్పి ఉంటే, వారి సలహా పాటించండి.',
+  'assist.calc.empty': "ఫలితం చూడటానికి మీ వివరాలు నమోదు చేయండి. సంఖ్యలు సరైనవి అయ్యే వరకు ఏదీ చూపబడదు.",
   'assist.calc.disclaimer': 'ఈ కాలిక్యులేటర్లు ప్రచురించిన సూత్రాల నుంచి సాధారణ సూచన సంఖ్యలు ఇస్తాయి. ఇవి ఏ రోగాన్నీ నిర్ధారించవు. మీ ఆరోగ్యంపై సలహా కోసం క్యాంపస్ హెల్త్ సెంటర్‌తో మాట్లాడండి.',
 };
 
@@ -2169,5 +2171,6 @@ export const assistHi: Record<keyof typeof assistEn, string> = {
   'assist.calc.fluid.unit': 'लीटर रोज़',
   'assist.calc.fluid.glasses': '≈ {count} गिलास (250 ml)',
   'assist.calc.fluid.ctx': 'खाने से मिलने वाले पानी समेत एक मोटा अनुमान। बुख़ार, दस्त या बाहर खेलने पर ज़्यादा पिएँ। अगर डॉक्टर ने पानी कम पीने को कहा है, तो उनकी सलाह मानें।',
+  'assist.calc.empty': "नतीजा देखने के लिए अपनी जानकारी भरें। जब तक संख्याएँ सही नहीं होतीं, कुछ नहीं दिखाया जाता।",
   'assist.calc.disclaimer': 'ये कैलकुलेटर प्रकाशित फ़ॉर्मूलों से सामान्य संदर्भ नंबर देते हैं। ये किसी बीमारी की पहचान नहीं करते। अपनी सेहत पर सलाह के लिए कैंपस हेल्थ सेंटर से बात करें।',
 };
