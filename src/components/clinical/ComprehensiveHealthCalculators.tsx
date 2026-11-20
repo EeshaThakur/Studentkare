@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
 import { useTheme } from '../../theme/tokens/theme';
-import { Card } from '../Card';
-import { Badge } from '../Badge';
 import { BodyMetricsCalculator, calcError } from './BodyMetricsCalculator';
 import {
   calculateSleepMetrics,
@@ -13,16 +12,9 @@ import {
 import type { BloodPressureCategory, EyeStrainRisk, SleepEfficiencyBand } from '../../core/clinical';
 import { useT } from '@/i18n';
 import type { MessageKey } from '@/i18n';
-import {
-  Scale,
-  Moon,
-  Heart,
-  Eye,
-  Droplets,
-  AlertCircle,
-  CheckCircle2,
-  Info,
-} from './calculatorIcons';
+import { Icon, type SkIconName } from '@/design-system/icons';
+import { SERVICE_HUES, type ServiceHue } from '@/design-system/m2/servicePalette';
+import { color } from '@/design-system/theme';
 
 type HealthToolTab = 'BODY_BMI' | 'SLEEP' | 'CARDIO' | 'VISION' | 'HYDRATION';
 
@@ -88,32 +80,49 @@ export function toolTabFromSearch(search: string): HealthToolTab {
   return (asked && TOOL_TABS[asked.toLowerCase()]) || 'BODY_BMI';
 }
 
+/** Each tool: its tab, the line under it in the list, its icon (design/icons manifest) and its colour. */
+const TOOLS: readonly { id: HealthToolTab; label: MessageKey; sub: MessageKey; icon: SkIconName; hue: ServiceHue }[] = [
+  { id: 'BODY_BMI', label: 'assist.calc.tab.body', sub: 'assist.calc.bmi.title', icon: 'user', hue: 'orange' },
+  { id: 'SLEEP', label: 'assist.calc.tab.sleep', sub: 'assist.calc.sleep.subtitle', icon: 'moon', hue: 'indigo' },
+  { id: 'CARDIO', label: 'assist.calc.tab.cardio', sub: 'assist.calc.bp.subtitle', icon: 'heart-pulse', hue: 'rose' },
+  { id: 'VISION', label: 'assist.calc.tab.vision', sub: 'assist.calc.eyes.subtitle', icon: 'eye', hue: 'teal' },
+  { id: 'HYDRATION', label: 'assist.calc.tab.hydration', sub: 'assist.calc.fluid.subtitle', icon: 'droplet', hue: 'blue' },
+];
+
+/** Widths of the widget itself (not the window): three columns, or inputs beside the answer, or stacked. */
+const THREE_COLUMNS_FROM = 980;
+const SIDE_BY_SIDE_FROM = 620;
+const blank = (...values: string[]) => values.every((value) => !value.trim());
+
 export function ComprehensiveHealthCalculators(): React.ReactElement {
   const { tokens } = useTheme();
+  const [width, setWidth] = useState(0);
+  const wide = width >= THREE_COLUMNS_FROM;
+  const beside = width >= SIDE_BY_SIDE_FROM;
   const t = useT();
   const [activeTab, setActiveTab] = useState<HealthToolTab>(() =>
     toolTabFromSearch(typeof window !== 'undefined' && window.location ? window.location.search ?? '' : ''),
   );
 
   // Sleep State
-  const [bedHours, setBedHours] = useState('8');
-  const [sleepHours, setSleepHours] = useState('7.2');
+  const [bedHours, setBedHours] = useState('');
+  const [sleepHours, setSleepHours] = useState('');
 
   // Cardio State
-  const [sbpStr, setSbpStr] = useState('118');
-  const [dbpStr, setDbpStr] = useState('76');
-  const [hrStr, setHrStr] = useState('72');
-  const [cardioAgeStr, setCardioAgeStr] = useState('20');
+  const [sbpStr, setSbpStr] = useState('');
+  const [dbpStr, setDbpStr] = useState('');
+  const [hrStr, setHrStr] = useState('');
+  const [cardioAgeStr, setCardioAgeStr] = useState('');
 
   // Vision State
-  const [screenHoursStr, setScreenHoursStr] = useState('7');
-  const [breakMinsStr, setBreakMinsStr] = useState('45');
+  const [screenHoursStr, setScreenHoursStr] = useState('');
+  const [breakMinsStr, setBreakMinsStr] = useState('');
   const [hasDryEyes, setHasDryEyes] = useState(false);
 
   // Hydration State
-  const [hydroWeightStr, setHydroWeightStr] = useState('65');
-  const [activityMinsStr, setActivityMinsStr] = useState('30');
-  const [isHotClimate, setIsHotClimate] = useState(true);
+  const [hydroWeightStr, setHydroWeightStr] = useState('');
+  const [activityMinsStr, setActivityMinsStr] = useState('');
+  const [isHotClimate, setIsHotClimate] = useState(false);
 
   const sleepReport = calculateSleepMetrics({
     timeInBedMinutes: parseFloat(bedHours) * 60,
@@ -139,303 +148,231 @@ export function ComprehensiveHealthCalculators(): React.ReactElement {
     isHotClimate,
   });
 
-  const TABS: readonly { id: HealthToolTab; label: MessageKey; icon: typeof Scale }[] = [
-    { id: 'BODY_BMI', label: 'assist.calc.tab.body', icon: Scale },
-    { id: 'SLEEP', label: 'assist.calc.tab.sleep', icon: Moon },
-    { id: 'CARDIO', label: 'assist.calc.tab.cardio', icon: Heart },
-    { id: 'VISION', label: 'assist.calc.tab.vision', icon: Eye },
-    { id: 'HYDRATION', label: 'assist.calc.tab.hydration', icon: Droplets },
-  ];
+  const tool = TOOLS.find((entry) => entry.id === activeTab) ?? TOOLS[0];
+  const hue = SERVICE_HUES[tool.hue];
+  const onHero = color.onHero;
+  const inputStyle = [styles.textInput, { borderColor: tokens.rule, color: tokens.text, backgroundColor: tokens.surface }];
+  const sleepDebtHours = Math.round(((sleepReport.sleepDebtMinutes ?? 0) / 60) * 10) / 10;
 
-  const inputStyle = [styles.textInput, { borderColor: tokens.rule, color: tokens.text, backgroundColor: tokens.canvas }];
+  const field = (label: MessageKey, spoken: MessageKey, value: string, onChange: (next: string) => void, pad: 'decimal-pad' | 'number-pad') => (
+    <View style={styles.inputCol}>
+      <Text style={[styles.inputLabel, { color: tokens.text2 }]}>{t(label)}</Text>
+      <TextInput style={inputStyle} value={value} onChangeText={onChange} keyboardType={pad} accessibilityLabel={t(spoken)} />
+    </View>
+  );
+  const toggle = (label: MessageKey, spoken: MessageKey, on: boolean, flip: () => void, onText: MessageKey, offText: MessageKey) => (
+    <View style={styles.inputCol}>
+      <Text style={[styles.inputLabel, { color: tokens.text2 }]}>{t(label)}</Text>
+      <TouchableOpacity
+        style={[styles.toggleBtn, on ? { backgroundColor: hue.soft, borderColor: hue.ink } : { backgroundColor: tokens.surface, borderColor: tokens.rule }]}
+        onPress={flip}
+        accessibilityRole="switch"
+        aria-checked={on}
+        accessibilityLabel={t(spoken)}
+      >
+        <Text style={[styles.toggleBtnText, { color: on ? hue.ink : tokens.text }]}>{t(on ? onText : offText)}</Text>
+      </TouchableOpacity>
+    </View>
+  );
   const errorBox = (raw: string | undefined) => (
     <View style={[styles.alertBox, { backgroundColor: tokens.attentionBg, borderColor: tokens.attention }]}>
-      <AlertCircle size={14} color={tokens.attention} />
+      <Icon name="alert-triangle" size={16} color={tokens.attention} />
       <Text style={[styles.alertText, { color: tokens.attention }]} accessibilityRole="alert">{calcError(t, raw)}</Text>
     </View>
   );
-  const header = (Icon: typeof Scale, title: MessageKey, subtitle: MessageKey) => (
-    <View style={styles.headerRow}>
-      <View style={[styles.iconCircle, { backgroundColor: tokens.surface2 }]}>
-        <Icon size={20} color={tokens.action} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.title, { color: tokens.text }]}>{t(title)}</Text>
-        <Text style={[styles.subtitle, { color: tokens.text2 }]}>{t(subtitle)}</Text>
-      </View>
+  /** The inputs card: title, fields, and an error only once something has been typed. */
+  const inputsCard = (title: MessageKey, subtitle: MessageKey, fields: React.ReactNode, nothingTyped: boolean, valid: boolean, error: string | undefined, extra?: React.ReactNode) => (
+    <View style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.rule }]}>
+      <Text style={[styles.title, { color: tokens.text }]}>{t(title)}</Text>
+      <Text style={[styles.subtitle, { color: tokens.text2 }]}>{t(subtitle)}</Text>
+      <View style={styles.inputsGrid}>{fields}</View>
+      {!nothingTyped && !valid && errorBox(error)}
+      {extra}
     </View>
   );
-  const sleepDebtHours = Math.round(((sleepReport.sleepDebtMinutes ?? 0) / 60) * 10) / 10;
+  /** The answer panel: always there, so the person sees what they will get; a hint until the numbers are valid. */
+  const answer = (label: MessageKey, ready: boolean, value: React.ReactNode, chip: string | null, context: string | null, more?: React.ReactNode) => (
+    <View style={[styles.answer, beside && styles.answerWide, { backgroundColor: hue.deep }]} testID="calc-answer">
+      <View style={[styles.answerBlob, { backgroundColor: hue.light }]} />
+      <Text style={[styles.metricLabel, { color: onHero }]}>{t(label)}</Text>
+      {ready ? (
+        <>
+          <Text style={[styles.bigVal, { color: onHero }]}>{value}</Text>
+          {chip ? (
+            <View style={[styles.chip, { borderColor: onHero }]}>
+              <Text style={[styles.chipText, { color: onHero }]}>{chip}</Text>
+            </View>
+          ) : null}
+          {context ? <Text style={[styles.contextNote, { color: onHero }]}>{context}</Text> : null}
+          {more}
+        </>
+      ) : (
+        <View style={styles.answerEmpty}>
+          <Icon name={tool.icon} size={28} color={onHero} />
+          <Text style={[styles.contextNote, { color: onHero }]}>{t('assist.calc.empty')}</Text>
+        </View>
+      )}
+    </View>
+  );
+
+  const sleepReady = Boolean(sleepReport.isPhysiologicallyValid && sleepReport.efficiencyBand);
+  const cardioReady = Boolean(cardioReport.isPhysiologicallyValid && cardioReport.bpCategory);
+  const visionReady = Boolean(visionReport.isPhysiologicallyValid && visionReport.riskBand);
+  const hydrationReady = Boolean(hydrationReport.isPhysiologicallyValid);
 
   return (
-    <View style={styles.wrapper}>
-      {/* Tab Navigation */}
-      <View style={styles.tabBar} accessibilityRole="tablist">
-        {TABS.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <TouchableOpacity
-              key={tab.id}
-              style={[
-                styles.tabBtn,
-                isActive
-                  ? { backgroundColor: tokens.action, borderColor: tokens.action }
-                  : { backgroundColor: tokens.surface, borderColor: tokens.rule },
-              ]}
-              onPress={() => setActiveTab(tab.id)}
-              accessibilityRole="tab"
-              aria-selected={isActive}
-              accessibilityLabel={t(tab.label)}
-            >
-              <Icon size={16} color={isActive ? tokens.onAction : tokens.text2} />
-              <Text style={[styles.tabBtnText, { color: isActive ? tokens.onAction : tokens.text }]}>
-                {t(tab.label)}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {activeTab === 'BODY_BMI' && <BodyMetricsCalculator />}
-
-      {activeTab === 'SLEEP' && (
-        <Card variant="surface" style={styles.container}>
-          {header(Moon, 'assist.calc.sleep.title', 'assist.calc.sleep.subtitle')}
-
-          <View style={styles.inputsGrid}>
-            <View style={styles.inputCol}>
-              <Text style={[styles.inputLabel, { color: tokens.text2 }]}>{t('assist.calc.sleep.bed')}</Text>
-              <TextInput style={inputStyle} value={bedHours} onChangeText={setBedHours} keyboardType="decimal-pad" accessibilityLabel={t('assist.calc.sleep.bed')} />
-            </View>
-            <View style={styles.inputCol}>
-              <Text style={[styles.inputLabel, { color: tokens.text2 }]}>{t('assist.calc.sleep.asleep')}</Text>
-              <TextInput style={inputStyle} value={sleepHours} onChangeText={setSleepHours} keyboardType="decimal-pad" accessibilityLabel={t('assist.calc.sleep.asleep')} />
-            </View>
-          </View>
-
-          {sleepReport.isPhysiologicallyValid && sleepReport.efficiencyBand && (
-            <View style={styles.resultsContainer}>
-              <View style={[styles.primaryCard, { backgroundColor: tokens.surface2, borderColor: tokens.rule }]}>
-                <View style={styles.metricHeader}>
-                  <View>
-                    <Text style={[styles.metricLabel, { color: tokens.text2 }]}>{t('assist.calc.sleep.label')}</Text>
-                    <Text style={[styles.bigVal, { color: tokens.text }]}>{sleepReport.sleepEfficiencyPct}%</Text>
-                  </View>
-                  <Badge
-                    label={t(SLEEP_LABEL[sleepReport.efficiencyBand])}
-                    variant={sleepReport.efficiencyBand === 'optimal' ? 'positive' : 'attention'}
-                  />
+    <View style={styles.wrapper} onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}>
+      <View style={[styles.frame, wide && styles.frameWide]}>
+        {/* The tool list */}
+        <View style={[styles.rail, wide && styles.railWide, { backgroundColor: tokens.surface2 }]} accessibilityRole="tablist">
+          {TOOLS.map((entry) => {
+            const isActive = activeTab === entry.id;
+            const entryHue = SERVICE_HUES[entry.hue];
+            return (
+              <TouchableOpacity
+                key={entry.id}
+                style={[
+                  styles.railBtn,
+                  wide && styles.railBtnWide,
+                  isActive ? { backgroundColor: tokens.surface, borderColor: entryHue.ink } : { borderColor: 'transparent' },
+                ]}
+                onPress={() => setActiveTab(entry.id)}
+                accessibilityRole="tab"
+                aria-selected={isActive}
+                accessibilityLabel={t(entry.label)}
+              >
+                <View style={[styles.orb, { backgroundColor: entryHue.deep }]}>
+                  <Icon name={entry.icon} size={20} color={onHero} />
                 </View>
-                <Text style={[styles.contextNote, { color: tokens.text2 }]}>{t(SLEEP_CONTEXT[sleepReport.efficiencyBand])}</Text>
-              </View>
+                <View style={styles.railText}>
+                  <Text style={[styles.railLabel, { color: tokens.text }]}>{t(entry.label)}</Text>
+                  {wide ? <Text style={[styles.railSub, { color: tokens.text2 }]} numberOfLines={2}>{t(entry.sub)}</Text> : null}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-              <View style={styles.miniGrid}>
-                <View style={[styles.miniCard, { backgroundColor: tokens.canvas, borderColor: tokens.rule }]}>
-                  <Text style={[styles.miniTitle, { color: tokens.text2 }]}>{t('assist.calc.sleep.short')}</Text>
-                  <Text style={[styles.miniVal, { color: tokens.text }]}>
+        {/* The chosen tool */}
+        <View style={styles.stage}>
+          {activeTab === 'BODY_BMI' && <BodyMetricsCalculator />}
+
+          {activeTab === 'SLEEP' && (
+            <View style={[styles.pair, beside && styles.pairWide]}>
+              {inputsCard('assist.calc.sleep.title', 'assist.calc.sleep.subtitle', (
+                <>
+                  {field('assist.calc.sleep.bed', 'assist.calc.sleep.bed', bedHours, setBedHours, 'decimal-pad')}
+                  {field('assist.calc.sleep.asleep', 'assist.calc.sleep.asleep', sleepHours, setSleepHours, 'decimal-pad')}
+                </>
+              ), blank(bedHours, sleepHours), sleepReady, sleepReport.validationError)}
+              {answer(
+                'assist.calc.sleep.label',
+                sleepReady,
+                `${sleepReport.sleepEfficiencyPct}%`,
+                sleepReport.efficiencyBand ? t(SLEEP_LABEL[sleepReport.efficiencyBand]) : null,
+                sleepReport.efficiencyBand ? t(SLEEP_CONTEXT[sleepReport.efficiencyBand]) : null,
+                <View style={[styles.subPanel, { borderColor: onHero }]}>
+                  <Text style={[styles.miniTitle, { color: onHero }]}>{t('assist.calc.sleep.short')}</Text>
+                  <Text style={[styles.miniVal, { color: onHero }]}>
                     {sleepDebtHours > 0 ? t('assist.calc.sleep.shortBy', { hours: sleepDebtHours }) : t('assist.calc.sleep.notShort')}
                   </Text>
-                  <Text style={[styles.microText, { color: tokens.text3 }]}>{t('assist.calc.sleep.shortNote')}</Text>
-                </View>
-              </View>
+                  <Text style={[styles.microText, { color: onHero }]}>{t('assist.calc.sleep.shortNote')}</Text>
+                </View>,
+              )}
             </View>
           )}
 
-          {!sleepReport.isPhysiologicallyValid && errorBox(sleepReport.validationError)}
-        </Card>
-      )}
-
-      {activeTab === 'CARDIO' && (
-        <Card variant="surface" style={styles.container}>
-          {header(Heart, 'assist.calc.bp.title', 'assist.calc.bp.subtitle')}
-
-          <View style={styles.inputsGrid}>
-            <View style={styles.inputCol}>
-              <Text style={[styles.inputLabel, { color: tokens.text2 }]}>{t('assist.calc.bp.systolic')}</Text>
-              <TextInput style={inputStyle} value={sbpStr} onChangeText={setSbpStr} keyboardType="number-pad" accessibilityLabel={t('assist.calc.bp.systolicSpoken')} />
-            </View>
-            <View style={styles.inputCol}>
-              <Text style={[styles.inputLabel, { color: tokens.text2 }]}>{t('assist.calc.bp.diastolic')}</Text>
-              <TextInput style={inputStyle} value={dbpStr} onChangeText={setDbpStr} keyboardType="number-pad" accessibilityLabel={t('assist.calc.bp.diastolicSpoken')} />
-            </View>
-            <View style={styles.inputCol}>
-              <Text style={[styles.inputLabel, { color: tokens.text2 }]}>{t('assist.calc.bp.heartRate')}</Text>
-              <TextInput style={inputStyle} value={hrStr} onChangeText={setHrStr} keyboardType="number-pad" accessibilityLabel={t('assist.calc.bp.heartRateSpoken')} />
-            </View>
-            <View style={styles.inputCol}>
-              <Text style={[styles.inputLabel, { color: tokens.text2 }]}>{t('assist.calc.age')}</Text>
-              <TextInput style={inputStyle} value={cardioAgeStr} onChangeText={setCardioAgeStr} keyboardType="number-pad" accessibilityLabel={t('assist.calc.ageSpoken')} />
-            </View>
-          </View>
-
-          {cardioReport.isPhysiologicallyValid && cardioReport.bpCategory && (
-            <View style={styles.resultsContainer}>
-              <View style={[styles.primaryCard, { backgroundColor: tokens.surface2, borderColor: tokens.rule }]}>
-                <View style={styles.metricHeader}>
-                  <View>
-                    <Text style={[styles.metricLabel, { color: tokens.text2 }]}>{t('assist.calc.bp.label')}</Text>
-                    <Text style={[styles.bigVal, { color: tokens.text }]}>
-                      {cardioReport.meanArterialPressureMmHg} <Text style={{ fontSize: 14 }}>mmHg</Text>
-                    </Text>
+          {activeTab === 'CARDIO' && (
+            <View style={[styles.pair, beside && styles.pairWide]}>
+              {inputsCard('assist.calc.bp.title', 'assist.calc.bp.subtitle', (
+                <>
+                  {field('assist.calc.bp.systolic', 'assist.calc.bp.systolicSpoken', sbpStr, setSbpStr, 'number-pad')}
+                  {field('assist.calc.bp.diastolic', 'assist.calc.bp.diastolicSpoken', dbpStr, setDbpStr, 'number-pad')}
+                  {field('assist.calc.bp.heartRate', 'assist.calc.bp.heartRateSpoken', hrStr, setHrStr, 'number-pad')}
+                  {field('assist.calc.age', 'assist.calc.ageSpoken', cardioAgeStr, setCardioAgeStr, 'number-pad')}
+                </>
+              ), blank(sbpStr, dbpStr, hrStr, cardioAgeStr), cardioReady, cardioReport.validationError, // Zones use the person's own age and resting heart rate; the library's stand-in values are never shown.
+              cardioReady && cardioAgeStr.trim() && hrStr.trim() && cardioReport.heartRateZones?.length ? (
+                <View>
+                  <Text style={[styles.sectionSubtitle, { color: tokens.text }]}>{t('assist.calc.zone.heading', { age: cardioAgeStr })}</Text>
+                  <View style={styles.zonesGrid}>
+                    {cardioReport.heartRateZones.map((z, index) => {
+                      const words = ZONES[index];
+                      return (
+                        <View key={z.name} style={[styles.zoneItem, { backgroundColor: tokens.canvas, borderColor: tokens.rule }]}>
+                          <Text style={[styles.zoneName, { color: tokens.text }]}>{words ? t(words.name) : z.name}</Text>
+                          <Text style={[styles.zoneBpm, { color: hue.ink }]}>{z.bpmRange.min} – {z.bpmRange.max} bpm</Text>
+                          <Text style={[styles.microText, { color: tokens.text3 }]}>{words ? t(words.purpose) : z.purpose}</Text>
+                        </View>
+                      );
+                    })}
                   </View>
-                  <Badge
-                    label={t(BP_LABEL[cardioReport.bpCategory])}
-                    variant={cardioReport.bpCategory === 'optimal' ? 'positive' : 'attention'}
-                  />
+                  <Text style={[styles.microText, { color: tokens.text3 }]}>{t('assist.calc.zone.note')}</Text>
                 </View>
-                <Text style={[styles.contextNote, { color: tokens.text2 }]}>
-                  {t(BP_CONTEXT[cardioReport.bpCategory])} {t('assist.calc.bp.pulsePressure', { value: cardioReport.pulsePressureMmHg ?? '' })}
-                </Text>
-              </View>
-
-              <Text style={[styles.sectionSubtitle, { color: tokens.text }]}>
-                {t('assist.calc.zone.heading', { age: cardioAgeStr })}
-              </Text>
-              <View style={styles.zonesGrid}>
-                {cardioReport.heartRateZones?.map((z, index) => {
-                  const words = ZONES[index];
-                  return (
-                    <View key={z.name} style={[styles.zoneItem, { backgroundColor: tokens.canvas, borderColor: tokens.rule }]}>
-                      <Text style={[styles.zoneName, { color: tokens.text }]}>{words ? t(words.name) : z.name}</Text>
-                      <Text style={[styles.zoneBpm, { color: tokens.action }]}>
-                        {z.bpmRange.min} – {z.bpmRange.max} bpm
-                      </Text>
-                      <Text style={[styles.microText, { color: tokens.text3 }]}>{words ? t(words.purpose) : z.purpose}</Text>
-                    </View>
-                  );
-                })}
-              </View>
-              <Text style={[styles.microText, { color: tokens.text3 }]}>{t('assist.calc.zone.note')}</Text>
+              ) : null)}
+              {answer(
+                'assist.calc.bp.label',
+                cardioReady,
+                <>{cardioReport.meanArterialPressureMmHg} <Text style={styles.unit}>mmHg</Text></>,
+                cardioReport.bpCategory ? t(BP_LABEL[cardioReport.bpCategory]) : null,
+                cardioReport.bpCategory
+                  ? `${t(BP_CONTEXT[cardioReport.bpCategory])} ${t('assist.calc.bp.pulsePressure', { value: cardioReport.pulsePressureMmHg ?? '' })}`
+                  : null,
+              )}
             </View>
           )}
 
-          {!cardioReport.isPhysiologicallyValid && errorBox(cardioReport.validationError)}
-        </Card>
-      )}
-
-      {activeTab === 'VISION' && (
-        <Card variant="surface" style={styles.container}>
-          {header(Eye, 'assist.calc.eyes.title', 'assist.calc.eyes.subtitle')}
-
-          <View style={styles.inputsGrid}>
-            <View style={styles.inputCol}>
-              <Text style={[styles.inputLabel, { color: tokens.text2 }]}>{t('assist.calc.eyes.screenHours')}</Text>
-              <TextInput style={inputStyle} value={screenHoursStr} onChangeText={setScreenHoursStr} keyboardType="decimal-pad" accessibilityLabel={t('assist.calc.eyes.screenHours')} />
-            </View>
-            <View style={styles.inputCol}>
-              <Text style={[styles.inputLabel, { color: tokens.text2 }]}>{t('assist.calc.eyes.breaks')}</Text>
-              <TextInput style={inputStyle} value={breakMinsStr} onChangeText={setBreakMinsStr} keyboardType="number-pad" accessibilityLabel={t('assist.calc.eyes.breaks')} />
-            </View>
-            <View style={styles.inputCol}>
-              <Text style={[styles.inputLabel, { color: tokens.text2 }]}>{t('assist.calc.eyes.symptoms')}</Text>
-              <TouchableOpacity
-                style={[
-                  styles.toggleBtn,
-                  hasDryEyes
-                    ? { backgroundColor: tokens.action, borderColor: tokens.action }
-                    : { backgroundColor: tokens.canvas, borderColor: tokens.rule },
-                ]}
-                onPress={() => setHasDryEyes((prev) => !prev)}
-                accessibilityRole="switch"
-                aria-checked={hasDryEyes}
-                accessibilityLabel={t('assist.calc.eyes.symptomsSpoken')}
-              >
-                <Text style={[styles.toggleBtnText, { color: hasDryEyes ? tokens.onAction : tokens.text }]}>
-                  {hasDryEyes ? t('assist.calc.eyes.yes') : t('assist.calc.eyes.no')}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {visionReport.isPhysiologicallyValid && visionReport.riskBand && (
-            <View style={styles.resultsContainer}>
-              <View style={[styles.primaryCard, { backgroundColor: tokens.surface2, borderColor: tokens.rule }]}>
-                <View style={styles.metricHeader}>
-                  <View>
-                    <Text style={[styles.metricLabel, { color: tokens.text2 }]}>{t('assist.calc.eyes.label')}</Text>
-                    <Text style={[styles.bigVal, { color: tokens.text }]}>{t(EYE_LABEL[visionReport.riskBand])}</Text>
-                  </View>
-                  <Badge
-                    label={visionReport.riskBand === 'low' ? t('assist.calc.eyes.breaksOk') : t('assist.calc.eyes.moreBreaks')}
-                    variant={visionReport.riskBand === 'low' ? 'positive' : 'attention'}
-                  />
+          {activeTab === 'VISION' && (
+            <View style={[styles.pair, beside && styles.pairWide]}>
+              {inputsCard('assist.calc.eyes.title', 'assist.calc.eyes.subtitle', (
+                <>
+                  {field('assist.calc.eyes.screenHours', 'assist.calc.eyes.screenHours', screenHoursStr, setScreenHoursStr, 'decimal-pad')}
+                  {field('assist.calc.eyes.breaks', 'assist.calc.eyes.breaks', breakMinsStr, setBreakMinsStr, 'number-pad')}
+                  {toggle('assist.calc.eyes.symptoms', 'assist.calc.eyes.symptomsSpoken', hasDryEyes, () => setHasDryEyes((prev) => !prev), 'assist.calc.eyes.yes', 'assist.calc.eyes.no')}
+                </>
+              ), blank(screenHoursStr, breakMinsStr), visionReady, visionReport.validationError, (
+                <View style={[styles.adviceBox, { backgroundColor: tokens.canvas, borderColor: tokens.rule }]}>
+                  <Icon name="check-circle" size={18} color={tokens.positive} />
+                  <Text style={[styles.adviceText, { color: tokens.text }]}>
+                    <Text style={styles.strong}>{t('assist.calc.eyes.ruleTitle')} </Text>
+                    {t('assist.calc.eyes.rule')}
+                  </Text>
                 </View>
-                <Text style={[styles.contextNote, { color: tokens.text2 }]}>{t(EYE_CONTEXT[visionReport.riskBand])}</Text>
-              </View>
-
-              <View style={[styles.adviceBox, { backgroundColor: tokens.canvas, borderColor: tokens.rule }]}>
-                <CheckCircle2 size={16} color={tokens.positive} />
-                <Text style={[styles.adviceText, { color: tokens.text }]}>
-                  <Text style={{ fontWeight: '700' }}>{t('assist.calc.eyes.ruleTitle')} </Text>
-                  {t('assist.calc.eyes.rule')}
-                </Text>
-              </View>
+              ))}
+              {answer(
+                'assist.calc.eyes.label',
+                visionReady,
+                visionReport.riskBand ? t(EYE_LABEL[visionReport.riskBand]) : '',
+                visionReport.riskBand ? t(visionReport.riskBand === 'low' ? 'assist.calc.eyes.breaksOk' : 'assist.calc.eyes.moreBreaks') : null,
+                visionReport.riskBand ? t(EYE_CONTEXT[visionReport.riskBand]) : null,
+              )}
             </View>
           )}
 
-          {!visionReport.isPhysiologicallyValid && errorBox(visionReport.validationError)}
-        </Card>
-      )}
-
-      {activeTab === 'HYDRATION' && (
-        <Card variant="surface" style={styles.container}>
-          {header(Droplets, 'assist.calc.fluid.title', 'assist.calc.fluid.subtitle')}
-
-          <View style={styles.inputsGrid}>
-            <View style={styles.inputCol}>
-              <Text style={[styles.inputLabel, { color: tokens.text2 }]}>{t('assist.calc.weight')}</Text>
-              <TextInput style={inputStyle} value={hydroWeightStr} onChangeText={setHydroWeightStr} keyboardType="decimal-pad" accessibilityLabel={t('assist.calc.weightSpoken')} />
-            </View>
-            <View style={styles.inputCol}>
-              <Text style={[styles.inputLabel, { color: tokens.text2 }]}>{t('assist.calc.fluid.exercise')}</Text>
-              <TextInput style={inputStyle} value={activityMinsStr} onChangeText={setActivityMinsStr} keyboardType="number-pad" accessibilityLabel={t('assist.calc.fluid.exercise')} />
-            </View>
-            <View style={styles.inputCol}>
-              <Text style={[styles.inputLabel, { color: tokens.text2 }]}>{t('assist.calc.fluid.heat')}</Text>
-              <TouchableOpacity
-                style={[
-                  styles.toggleBtn,
-                  isHotClimate
-                    ? { backgroundColor: tokens.action, borderColor: tokens.action }
-                    : { backgroundColor: tokens.canvas, borderColor: tokens.rule },
-                ]}
-                onPress={() => setIsHotClimate((prev) => !prev)}
-                accessibilityRole="switch"
-                aria-checked={isHotClimate}
-                accessibilityLabel={t('assist.calc.fluid.heatSpoken')}
-              >
-                <Text style={[styles.toggleBtnText, { color: isHotClimate ? tokens.onAction : tokens.text }]}>
-                  {isHotClimate ? t('assist.calc.fluid.hot') : t('assist.calc.fluid.mild')}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {hydrationReport.isPhysiologicallyValid && (
-            <View style={styles.resultsContainer}>
-              <View style={[styles.primaryCard, { backgroundColor: tokens.surface2, borderColor: tokens.rule }]}>
-                <View style={styles.metricHeader}>
-                  <View>
-                    <Text style={[styles.metricLabel, { color: tokens.text2 }]}>{t('assist.calc.fluid.label')}</Text>
-                    <Text style={[styles.bigVal, { color: tokens.text }]}>
-                      {hydrationReport.recommendedDailyLiters} <Text style={{ fontSize: 16 }}>{t('assist.calc.fluid.unit')}</Text>
-                    </Text>
-                  </View>
-                  <Badge label={t('assist.calc.fluid.glasses', { count: hydrationReport.glassCount8Oz ?? 0 })} variant="mono" />
-                </View>
-                <Text style={[styles.contextNote, { color: tokens.text2 }]}>{t('assist.calc.fluid.ctx')}</Text>
-              </View>
+          {activeTab === 'HYDRATION' && (
+            <View style={[styles.pair, beside && styles.pairWide]}>
+              {inputsCard('assist.calc.fluid.title', 'assist.calc.fluid.subtitle', (
+                <>
+                  {field('assist.calc.weight', 'assist.calc.weightSpoken', hydroWeightStr, setHydroWeightStr, 'decimal-pad')}
+                  {field('assist.calc.fluid.exercise', 'assist.calc.fluid.exercise', activityMinsStr, setActivityMinsStr, 'number-pad')}
+                  {toggle('assist.calc.fluid.heat', 'assist.calc.fluid.heatSpoken', isHotClimate, () => setIsHotClimate((prev) => !prev), 'assist.calc.fluid.hot', 'assist.calc.fluid.mild')}
+                </>
+              ), blank(hydroWeightStr, activityMinsStr), hydrationReady, hydrationReport.validationError)}
+              {answer(
+                'assist.calc.fluid.label',
+                hydrationReady,
+                <>{hydrationReport.recommendedDailyLiters} <Text style={styles.unit}>{t('assist.calc.fluid.unit')}</Text></>,
+                t('assist.calc.fluid.glasses', { count: hydrationReport.glassCount8Oz ?? 0 }),
+                t('assist.calc.fluid.ctx'),
+              )}
             </View>
           )}
-
-          {!hydrationReport.isPhysiologicallyValid && errorBox(hydrationReport.validationError)}
-        </Card>
-      )}
+        </View>
+      </View>
 
       {/* Footer Medical Disclaimer */}
       <View style={[styles.globalDisclaimer, { backgroundColor: tokens.canvas, borderColor: tokens.ruleSoft }]}>
-        <Info size={14} color={tokens.text3} />
+        <Icon name="info" size={16} color={tokens.text3} />
         <Text style={[styles.globalDisclaimerText, { color: tokens.text3 }]}>{t('assist.calc.disclaimer')}</Text>
       </View>
     </View>
@@ -443,211 +380,53 @@ export function ComprehensiveHealthCalculators(): React.ReactElement {
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    marginVertical: 12,
-  },
-  tabBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 12,
-  },
-  tabBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 44,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  tabBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  container: {
-    padding: 18,
-    borderRadius: 12,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 16,
-    flexWrap: 'wrap',
-  },
-  iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  subtitle: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  inputsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 12,
-  },
-  inputCol: {
-    flex: 1,
-    minWidth: 120,
-  },
-  inputLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 6,
-  },
-  textInput: {
-    height: 44,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    fontSize: 15,
-  },
-  toggleBtn: {
-    height: 44,
-    borderWidth: 1,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-  },
-  toggleBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  resultsContainer: {
-    marginTop: 6,
-    marginBottom: 10,
-  },
-  primaryCard: {
-    padding: 16,
-    borderRadius: 10,
-    borderWidth: 1,
-    marginBottom: 10,
-  },
-  metricHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  metricLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-  },
-  bigVal: {
-    fontSize: 26,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  contextNote: {
-    fontSize: 12,
-    fontStyle: 'italic',
-    marginTop: 4,
-  },
-  miniGrid: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  miniCard: {
-    flex: 1,
-    padding: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  miniTitle: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  miniVal: {
-    fontSize: 16,
-    fontWeight: '700',
-    marginVertical: 4,
-  },
-  microText: {
-    fontSize: 10,
-    lineHeight: 14,
-  },
-  sectionSubtitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    marginTop: 10,
-    marginBottom: 8,
-  },
-  zonesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  zoneItem: {
-    flex: 1,
-    minWidth: 130,
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  zoneName: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  zoneBpm: {
-    fontSize: 14,
-    fontWeight: '700',
-    marginVertical: 2,
-  },
-  adviceBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    marginTop: 6,
-  },
-  adviceText: {
-    fontSize: 12,
-    lineHeight: 16,
-    flex: 1,
-  },
-  alertBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    marginTop: 6,
-  },
-  alertText: {
-    fontSize: 12,
-    flex: 1,
-  },
-  globalDisclaimer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    marginTop: 8,
-  },
-  globalDisclaimerText: {
-    fontSize: 11,
-    lineHeight: 15,
-    flex: 1,
-  },
+  wrapper: { marginVertical: 12 },
+  frame: { gap: 14 },
+  frameWide: { flexDirection: 'row', alignItems: 'flex-start' },
+  rail: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 8, borderRadius: 24 },
+  railWide: { flexDirection: 'column', flexWrap: 'nowrap', width: 250 },
+  railBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 18, borderWidth: 1.5 },
+  railBtnWide: { minHeight: 60, paddingHorizontal: 12 },
+  orb: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  railText: { flexShrink: 1 },
+  railLabel: { fontSize: 14, fontWeight: '800' },
+  railSub: { fontSize: 12, marginTop: 1 },
+  stage: { flex: 1, minWidth: 0 },
+  pair: { gap: 14 },
+  pairWide: { flexDirection: 'row', alignItems: 'stretch' },
+  card: { flex: 1, minWidth: 0, padding: 20, borderRadius: 24, borderWidth: 1 },
+  title: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
+  subtitle: { fontSize: 13, marginTop: 2, marginBottom: 16 },
+  inputsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 12 },
+  inputCol: { flex: 1, minWidth: 140 },
+  inputLabel: { fontSize: 12.5, fontWeight: '700', marginBottom: 6 },
+  textInput: { height: 48, borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 14, fontSize: 15, fontWeight: '700' },
+  toggleBtn: { height: 48, borderWidth: 1.5, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  toggleBtnText: { fontSize: 13, fontWeight: '800' },
+  answer: { overflow: 'hidden', padding: 22, borderRadius: 24, gap: 10 },
+  answerWide: { width: 300 },
+  answerBlob: { position: 'absolute', right: -50, top: -50, width: 190, height: 190, borderRadius: 95, opacity: 0.28 },
+  answerEmpty: { gap: 10, paddingVertical: 12 },
+  metricLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 1.1 },
+  bigVal: { fontSize: 44, lineHeight: 50, fontWeight: '800', letterSpacing: -1 },
+  unit: { fontSize: 16, fontWeight: '700' },
+  chip: { alignSelf: 'flex-start', minHeight: 30, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
+  chipText: { fontSize: 12.5, fontWeight: '800' },
+  contextNote: { fontSize: 13, lineHeight: 19, fontWeight: '500' },
+  subPanel: { borderWidth: 1, borderRadius: 16, padding: 12, marginTop: 4 },
+  miniTitle: { fontSize: 11, fontWeight: '700' },
+  miniVal: { fontSize: 16, fontWeight: '800', marginVertical: 4 },
+  microText: { fontSize: 11, lineHeight: 15 },
+  sectionSubtitle: { fontSize: 13, fontWeight: '700', marginTop: 6, marginBottom: 8 },
+  zonesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
+  zoneItem: { flex: 1, minWidth: 130, padding: 10, borderRadius: 12, borderWidth: 1 },
+  zoneName: { fontSize: 11, fontWeight: '700' },
+  zoneBpm: { fontSize: 14, fontWeight: '800', marginVertical: 2 },
+  adviceBox: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 14, borderWidth: 1 },
+  adviceText: { fontSize: 12.5, lineHeight: 18, flex: 1 },
+  strong: { fontWeight: '800' },
+  alertBox: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12, borderWidth: 1, marginBottom: 8 },
+  alertText: { fontSize: 12.5, flex: 1 },
+  globalDisclaimer: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 16, borderWidth: 1, marginTop: 12 },
+  globalDisclaimerText: { fontSize: 12, lineHeight: 17, flex: 1 },
 });

@@ -84,9 +84,9 @@ export function calcError(t: (key: MessageKey) => string, raw: string | undefine
 }
 
 export function BodyMetricsCalculator({
-  initialHeightCm = 170,
-  initialWeightKg = 65,
-  initialAge = 20,
+  initialHeightCm,
+  initialWeightKg,
+  initialAge,
   initialSex = 'female',
   onMetricsCalculated,
   compact: _compact = false,
@@ -94,9 +94,11 @@ export function BodyMetricsCalculator({
   const { tokens, typography } = useTheme();
   const t = useT();
 
-  const [heightStr, setHeightStr] = useState(String(initialHeightCm));
-  const [weightStr, setWeightStr] = useState(String(initialWeightKg));
-  const [ageStr, setAgeStr] = useState(String(initialAge));
+  // Nothing is filled in unless the caller passes the person's own numbers: a result
+  // must come from what they typed, never from a sample.
+  const [heightStr, setHeightStr] = useState(initialHeightCm === undefined ? '' : String(initialHeightCm));
+  const [weightStr, setWeightStr] = useState(initialWeightKg === undefined ? '' : String(initialWeightKg));
+  const [ageStr, setAgeStr] = useState(initialAge === undefined ? '' : String(initialAge));
   const [sex, setSex] = useState<BiologicalSex>(initialSex);
   const [waistStr, setWaistStr] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -127,6 +129,8 @@ export function BodyMetricsCalculator({
     }
     return res;
   }, [parsedHeight, parsedWeight, parsedAge, sex, parsedWaist, onMetricsCalculated]);
+
+  const nothingEntered = !heightStr.trim() && !weightStr.trim();
 
   const inputStyle = [
     styles.textInput,
@@ -247,8 +251,16 @@ export function BodyMetricsCalculator({
         </View>
       )}
 
+      {/* Nothing typed yet: say what to do, show no result and no error. */}
+      {nothingEntered && (
+        <View style={[styles.noticeBox, { backgroundColor: tokens.canvas, borderColor: tokens.rule, flexWrap: 'wrap' }]}>
+          <Text style={[styles.metricLabel, { color: tokens.text2 }]}>{t('assist.calc.bmi.label')}</Text>
+          <Text style={[styles.noticeText, { color: tokens.text2 }]}>{t('assist.calc.empty')}</Text>
+        </View>
+      )}
+
       {/* Error Banner */}
-      {!report.isPhysiologicallyValid && (
+      {!nothingEntered && !report.isPhysiologicallyValid && (
         <View
           style={[
             styles.noticeBox,
