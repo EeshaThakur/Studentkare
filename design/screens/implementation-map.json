@@ -218,6 +218,8 @@
     "RecordsVault": [
       "src/features/vault/views/HealthVaultView.tsx",
       "src/features/vault/views/HealthVaultRoute.tsx",
+      "src/features/vault/views/VaultImportSheet.tsx",
+      "src/features/vault/viewmodel/VaultImportViewModel.ts",
       "src/features/vault/views/HealthVaultNativeView.tsx",
       "src/features/vault/views/PrescriptionsTab.tsx",
       "src/features/vault/views/recordsArt.ts",

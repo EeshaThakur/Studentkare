@@ -263,7 +263,12 @@ const VaultBody = observer(function VaultBody({ viewModel: vm, online, links, ta
                   <Text style={m2TableText.strong} numberOfLines={2}>{doc.title}</Text>
                 </View>
               ) },
-              { key: 'type', header: t('swt.vault.col.type'), flex: 1.1, cell: (doc) => <Text style={m2TableText.cell}>{typeLine(doc)}</Text> },
+              { key: 'type', header: t('swt.vault.col.type'), flex: 1.1, cell: (doc) => (
+                <View style={styles.typeCell}>
+                  <Text style={m2TableText.cell}>{typeLine(doc)}</Text>
+                  {doc.filedForYou ? <M2Pill label={t('swt.vault.import.badge')} tone="action" icon="sparkles" testID={`vault-filed-${doc.id}`} /> : null}
+                </View>
+              ) },
               { key: 'date', header: t('swt.vault.col.date'), flex: 0.9, cell: (doc) => <Text style={m2TableText.mono}>{day(doc.createdAt)}</Text> },
               { key: 'shared', header: t('swt.vault.col.shared'), flex: 0.9, cell: (doc) => <SharedPill count={vm.activeSharesOf(doc.id).length} /> },
               { key: 'actions', header: t('swt.vault.col.actions'), align: 'right', flex: 3, cell: (doc) => (
@@ -284,7 +289,7 @@ const VaultBody = observer(function VaultBody({ viewModel: vm, online, links, ta
           <View style={styles.rows} testID="vault-rows">
             {shown.map((doc) => (
               <M2ListRow key={doc.id} icon={KIND[vaultKindOf(doc.category)].icon} hue={KIND[vaultKindOf(doc.category)].hue} tile="gloss" title={doc.title}
-                meta={`${typeLine(doc)} · ${day(doc.createdAt)}`} onPress={() => setActionsFor(doc)}
+                meta={`${typeLine(doc)} · ${day(doc.createdAt)}${doc.filedForYou ? ` · ${t('swt.vault.import.badge')}` : ''}`} onPress={() => setActionsFor(doc)}
                 trailing={<View style={styles.trailing}><SharedPill count={vm.activeSharesOf(doc.id).length} /><Icon name="chevron-right" size={16} color={color.text3} strokeWidth={2.6} /></View>}
                 testID={`vault-row-${doc.id}`} />
             ))}
@@ -507,6 +512,7 @@ const RevokeSheet = observer(function RevokeSheet({ doc, vm, onClose }: { doc: V
 const styles = StyleSheet.create({
   gutter: { paddingHorizontal: space.gutterPhone },
   stack: { gap: space.s12 },
+  typeCell: { gap: space.s4, alignItems: 'flex-start' },
   rows: { gap: space.s8 },
   centre: { textAlign: 'center' },
   heroReason: { fontFamily: font.family.sans, fontSize: font.size.caption, fontWeight: fontWeight(font.weight.strong), color: color.onHero2, alignSelf: 'center' },
