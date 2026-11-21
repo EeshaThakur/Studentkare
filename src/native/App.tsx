@@ -168,7 +168,7 @@ export type RootStackParamList = {
   VerifyGate: undefined;
   VisitSummaries: undefined;
   Water: undefined;
-  Wellness: undefined;
+  Wellness: { tool?: 'hydration' | 'vision' | 'body' | 'vitals' | 'sleep' } | undefined;
   YourCare: undefined;
   // keep-sorted end
 };

@@ -33,6 +33,8 @@ export interface LandingDestinations {
   programs?: () => void;
   plans?: () => void;
   wellness?: () => void;
+  /** Opens the wellness page on one calculator (hydration, vision, body, vitals or sleep). */
+  wellnessTool?: (tool: 'hydration' | 'vision' | 'body' | 'vitals' | 'sleep') => void;
   signUp?: () => void;
   signIn?: () => void;
   lostPhone?: () => void;

@@ -94,14 +94,15 @@ const THREE_COLUMNS_FROM = 980;
 const SIDE_BY_SIDE_FROM = 620;
 const blank = (...values: string[]) => values.every((value) => !value.trim());
 
-export function ComprehensiveHealthCalculators(): React.ReactElement {
+export function ComprehensiveHealthCalculators({ initialTool }: { /** The tool to open on (the phone app passes it; the web reads `?tool=`). */ initialTool?: string } = {}): React.ReactElement {
   const { tokens } = useTheme();
   const [width, setWidth] = useState(0);
   const wide = width >= THREE_COLUMNS_FROM;
   const beside = width >= SIDE_BY_SIDE_FROM;
   const t = useT();
   const [activeTab, setActiveTab] = useState<HealthToolTab>(() =>
-    toolTabFromSearch(typeof window !== 'undefined' && window.location ? window.location.search ?? '' : ''),
+    (initialTool && TOOL_TABS[initialTool.toLowerCase()])
+      || toolTabFromSearch(typeof window !== 'undefined' && window.location ? window.location.search ?? '' : ''),
   );
 
   // Sleep State

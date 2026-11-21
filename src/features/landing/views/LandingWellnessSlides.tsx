@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
-import type { MessageKey } from '@/i18n';
-import { Icon, Illustration, type SkIllustrationName } from '@/design-system/icons';
+import { Icon, Illustration } from '@/design-system/icons';
 
 /**
  * "Check in on yourself": one banner with five slides on the public home page
@@ -11,27 +10,9 @@ import { Icon, Illustration, type SkIllustrationName } from '@/design-system/ico
  * someone is pointing at it, has keyboard focus in it, has pressed pause, or
  * has asked their device for reduced motion.
  */
-type SlideHue = 'blue' | 'teal' | 'orange' | 'rose' | 'indigo';
-type WellnessTool = 'hydration' | 'vision' | 'body' | 'vitals' | 'sleep';
+import { WELLNESS_SLIDES } from './wellnessSlides';
 
-interface WellnessSlide {
-  id: WellnessTool;
-  href: string;
-  art: SkIllustrationName;
-  hue: SlideHue;
-  label: MessageKey;
-  title: MessageKey;
-  body: MessageKey;
-  cta: MessageKey;
-}
-
-export const WELLNESS_SLIDES: ReadonlyArray<WellnessSlide> = [
-  { id: 'hydration', href: '/calculators?tool=hydration', art: 'illustration-wellness-hydration', hue: 'blue', label: 'landing.home.check.hydration.label', title: 'landing.home.check.hydration.title', body: 'landing.home.check.hydration.body', cta: 'landing.home.check.hydration.cta' },
-  { id: 'vision', href: '/calculators?tool=vision', art: 'illustration-wellness-vision', hue: 'teal', label: 'landing.home.check.vision.label', title: 'landing.home.check.vision.title', body: 'landing.home.check.vision.body', cta: 'landing.home.check.vision.cta' },
-  { id: 'body', href: '/calculators?tool=body', art: 'illustration-wellness-body', hue: 'orange', label: 'landing.home.check.body.label', title: 'landing.home.check.body.title', body: 'landing.home.check.body.body', cta: 'landing.home.check.body.cta' },
-  { id: 'vitals', href: '/calculators?tool=vitals', art: 'illustration-wellness-vitals', hue: 'rose', label: 'landing.home.check.vitals.label', title: 'landing.home.check.vitals.title', body: 'landing.home.check.vitals.body', cta: 'landing.home.check.vitals.cta' },
-  { id: 'sleep', href: '/calculators?tool=sleep', art: 'illustration-wellness-sleep', hue: 'indigo', label: 'landing.home.check.sleep.label', title: 'landing.home.check.sleep.title', body: 'landing.home.check.sleep.body', cta: 'landing.home.check.sleep.cta' },
-];
+export { WELLNESS_SLIDES };
 
 /** How long one slide stays before the banner moves on. */
 export const SLIDE_MS = 6000;

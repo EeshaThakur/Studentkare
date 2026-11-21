@@ -43,4 +43,5 @@ Krishna asked on 2026-11-16 for the wellness tools to be shown on the home page 
 
 - Icons, all in the manifest: `arrow-right`, `chevron-left`, `chevron-right`, `pause`, `play`.
 - Illustrations, new on 2026-11-16 and added to `design/illustrations/`: `illustration-wellness-hydration`, `illustration-wellness-vision`, `illustration-wellness-body`, `illustration-wellness-vitals`, `illustration-wellness-sleep`.
-- Not built: the Expo app's home screen (`LandingNativeView.tsx`) does not have the slides. The redesigned calculator widget on the same artboard is Tier 1 and is a separate ticket.
+- Phone app (added 2026-11-21): the Expo home screen shows the same five tools as one row to swipe (`LandingWellnessRowNative.tsx`). It does not move by itself. A tap opens the wellness screen with that calculator selected.
+- The redesigned calculator widget on the same artboard was built separately (#415).

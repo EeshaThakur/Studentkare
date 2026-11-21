@@ -4,11 +4,10 @@ import { useT } from '@/i18n';
 import type { MessageKey } from '@/i18n';
 import type { LandingViewModel } from '../viewmodel/LandingViewModel';
 import {
-  Actions, CatalogSection, EmergencyCard, Footer, Hero, Meta, Page, PrimaryAction, PromiseCard, SecondaryAction, Section,
+  Actions, CatalogSection, EmergencyCard, Footer, Hero, Meta, Page, Paragraph, PrimaryAction, PromiseCard, SecondaryAction, Section,
 } from './landingNativeKit';
 import type { LandingDestinations } from './landingNativeKit';
-
-;
+import { LandingWellnessRowNative } from './LandingWellnessRowNative';
 
 interface LandingNativeViewProps {
   viewModel: LandingViewModel;
@@ -58,6 +57,13 @@ export const LandingNativeView: React.FC<LandingNativeViewProps> = observer(({ v
       <Section title={t('landing.home.promisesTitle')}>
         {PROMISES.map(promise => <PromiseCard key={promise.title} title={t(promise.title)} body={t(promise.body)} />)}
       </Section>
+
+      {to.wellnessTool ? (
+        <Section title={t('landing.home.check.heading')}>
+          <Paragraph>{t('landing.home.check.sub')} {t('landing.home.check.trust')}</Paragraph>
+          <LandingWellnessRowNative onOpen={to.wellnessTool} />
+        </Section>
+      ) : null}
 
       <CatalogSection
         viewModel={viewModel}
