@@ -18164,7 +18164,15 @@
    "page": "2 · Student app (mobile)",
    "size": "390x844",
    "icons": [
-    "arrow-left"
+    "alert-triangle",
+    "arrow-left",
+    "check-circle",
+    "clock",
+    "copy",
+    "file-text",
+    "sparkles",
+    "upload",
+    "x"
    ],
    "icons3d": [
     "vault-alt--p4"

@@ -18,6 +18,8 @@ export interface VaultDocument {
   matchedVia?: string | null;
   /** The student chose the subfolder themselves; no rule changes it afterwards. */
   kindVerified?: boolean;
+  /** True while the folder is one the system chose ("Choose for me") and the student has not confirmed or moved it. */
+  filedForYou?: boolean;
 }
 
 /** A record in no subfolder: the server's `unfiled`, and records from before auto-filing. */
