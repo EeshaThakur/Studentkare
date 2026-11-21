@@ -33,6 +33,26 @@ function renderWith(routes: Record<string, unknown>, lang: Lang = 'en') {
 }
 
 describe('PayStepView', () => {
+  it.each<Lang>(['en', 'te', 'hi'])('keeps unknown payment results pending through failed rechecks in %s', async lang => {
+    const { vm } = renderWith({
+      [`POST ${base}`]: MOCK_START,
+      [`POST ${base}/mock-checkout`]: { providerOrderId: 'mock_order_1', providerPaymentId: 'attempt', signature: 'sig', outcome: 'captured', errorCode: '', testMode: true },
+      [`POST ${base}/verify`]: new ApiError('Synthetic lost acknowledgement', 0),
+      [`GET ${base}`]: new ApiError('Synthetic unavailable status', 0),
+    }, lang);
+    fireEvent.click(await screen.findByRole('button', { name: translate(lang, 'pay.ctaTest', { amount: '₹450' }) }));
+    await screen.findByTestId('pay-pending');
+    for (let check = 0; check < 2; check += 1) {
+      fireEvent.click(screen.getByRole('button', { name: translate(lang, 'pay.pending.check') }));
+      expect(await screen.findByText(translate(lang, 'pay.error.status'))).toBeInTheDocument();
+      await vi.waitFor(() => expect(vm.checkingStatus).toBe(false));
+      expect(vm.phase).toBe('pending');
+      expect(screen.queryByTestId('pay-cta')).toBeNull();
+      expect(screen.queryByTestId('pay-retry')).toBeNull();
+      expect(screen.queryByText(translate(lang, 'pay.error.start'))).toBeNull();
+    }
+  });
+
   it('selects payment methods with Space and arrows, skips unavailable choices, and does not start checkout', async () => {
     const { vm } = renderWith({ [`POST ${base}`]: RZP_START });
     const card = await screen.findByTestId('pay-method-card');
