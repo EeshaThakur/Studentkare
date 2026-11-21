@@ -107,6 +107,7 @@ function useDestinations(): LandingDestinations {
     programs: () => navigate('Programs'),
     plans: () => navigate('Plans'),
     wellness: () => navigate('Wellness'),
+    wellnessTool: (tool) => navigate('Wellness', { tool }),
     vaccines: () => navigate('PreventiveCare'),
     shop: () => navigate('Marketplace'),
     signIn: () => navigate('SignIn'),
@@ -161,8 +162,8 @@ export function LandingPlansScreen() {
   return <LandingPlansNativeView destinations={useDestinations()} />;
 }
 
-export function LandingWellnessScreen() {
-  return <LandingWellnessNativeView destinations={useDestinations()} />;
+export function LandingWellnessScreen({ route }: { route?: { params?: { tool?: string } } } = {}) {
+  return <LandingWellnessNativeView destinations={useDestinations()} initialTool={route?.params?.tool} />;
 }
 
 export function LandingLabListScreen() {
