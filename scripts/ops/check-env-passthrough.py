@@ -240,7 +240,9 @@ def helm_env_rendered(values: dict) -> dict[str, set[str]] | None:
     configmaps = {d["metadata"]["name"]: set((d.get("data") or {})) for d in docs if d.get("kind") == "ConfigMap"}
     result: dict[str, set[str]] = {}
     for d in docs:
-        if d.get("kind") != "Deployment" or d["metadata"]["name"] not in {"studentkare-backend", "studentkare-worker"}:
+        if d.get("kind") != "Deployment" or d["metadata"]["name"] not in {
+            "studentkare-backend", "studentkare-worker", "studentkare-document-worker",
+        }:
             continue
         container = d["spec"]["template"]["spec"]["containers"][0]
         names = {e["name"] for e in container.get("env") or []}
@@ -295,8 +297,8 @@ def main() -> int:
     if rendered is None:
         print("note: helm not on PATH; checking Helm values keys instead of the rendered chart")
         static = helm_env_static(values)
-        rendered = {"studentkare-backend": static, "studentkare-worker": static}
-    for deployment in ("studentkare-backend", "studentkare-worker"):
+        rendered = {name: static for name in ("studentkare-backend", "studentkare-worker", "studentkare-document-worker")}
+    for deployment in ("studentkare-backend", "studentkare-worker", "studentkare-document-worker"):
         if deployment not in rendered:
             problems.append(f"Helm: Deployment {deployment} not rendered")
 
@@ -304,7 +306,7 @@ def main() -> int:
         if name in backend_exempt:
             continue
         where = backend_reads[name][0]
-        for service in ("backend", "worker"):
+        for service in ("backend", "worker", "document-worker"):
             if name not in compose_env(compose, service):
                 problems.append(f"{name} (read at {where}) missing from docker-compose.prod.yml services.{service}.environment")
         for deployment, names in rendered.items():

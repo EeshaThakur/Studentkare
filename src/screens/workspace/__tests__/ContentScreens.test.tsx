@@ -13,6 +13,8 @@ vi.mock('../../../data/services/http', async importOriginal => ({ ...(await impo
 
 import { IntakeView } from '../../../features/admin/views/IntakeView';
 import { KnowledgeView } from '../../../features/admin/views/KnowledgeView';
+import { LanguageProvider, translate, type Lang } from '@/i18n';
+import { when } from '@/features/admin/model/format';
 
 beforeEach(() => {
   Object.keys(apiAnswers).forEach(key => delete apiAnswers[key]);
@@ -52,6 +54,36 @@ describe('Intake & OCR', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button', { name: /confirm|reject/i })).toBeNull();
     expect(apiRequest.mock.calls.every(([path, init]) => path === QUEUE && !init?.method)).toBe(true);
+  });
+
+  it.each<Lang>(['en', 'te', 'hi'])('distinguishes active reads, finished reads and attempts in %s', async lang => {
+    const timestamp = 1_760_000_100;
+    apiAnswers[QUEUE] = () => Promise.resolve({ items: [
+      intake('active', 'LAB', 'READING', timestamp),
+      intake('finished', 'LAB', 'DRAFT', timestamp),
+      intake('failed', 'LAB', 'FAILED', timestamp),
+      intake('retry', 'LAB', 'QUEUED', timestamp),
+      intake('waiting', 'LAB', 'QUEUED'),
+      intake('unknown', 'LAB', 'NEW_STATE', timestamp),
+    ] });
+    render(<LanguageProvider initial={lang}><IntakeView /></LanguageProvider>);
+    const table = await screen.findByRole('table', { name: translate(lang, 'admin.intake.title') });
+    const rows = within(table).getAllByRole('row').slice(1);
+    const time = when(timestamp);
+    const read = translate(lang, 'admin.intake.time.read', { time });
+    expect(within(table).getByRole('columnheader', { name: translate(lang, 'admin.intake.col.read') })).toBeInTheDocument();
+    expect(rows[0]).toHaveTextContent(translate(lang, 'admin.intake.status.READING'));
+    expect(rows[0]).toHaveTextContent(translate(lang, 'admin.intake.time.started', { time }));
+    expect(rows[0]).not.toHaveTextContent(read);
+    expect(rows[1]).toHaveTextContent(read);
+    for (const row of rows.slice(2, 4)) {
+      expect(row).toHaveTextContent(translate(lang, 'admin.intake.time.attempt', { time }));
+      expect(row).not.toHaveTextContent(read);
+    }
+    const waitingCells = within(rows[4]).getAllByRole('cell');
+    expect(waitingCells[waitingCells.length - 1]).toHaveTextContent('—');
+    expect(rows[5]).toHaveTextContent(time);
+    expect(rows[5]).not.toHaveTextContent(read);
   });
 
   it('shows empty and error states, and Retry requests the queue again', async () => {

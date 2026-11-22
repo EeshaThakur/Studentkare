@@ -90,31 +90,6 @@ spec:
   selector:
     app: clamav
 ---
-# The namespace-wide policy (03-monitoring.yaml) admits only the ingress and
-# monitoring namespaces. Policies add up, so this one lets the API pods reach clamd.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: clamav-from-backend
-  namespace: {{ .Release.Namespace }}
-spec:
-  podSelector:
-    matchLabels:
-      app: clamav
-  policyTypes:
-    - Ingress
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              app: studentkare-backend
-        - podSelector:
-            matchLabels:
-              app: studentkare-worker
-      ports:
-        - protocol: TCP
-          port: {{ .Values.clamav.port }}
----
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:

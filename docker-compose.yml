@@ -68,11 +68,11 @@ services:
   # Runs the periodic jobs (outbox delivery incl. BLOOD_SOS and SOS updates,
   # account erasure, ...) on a timer. Same image, env and secrets as backend.
   # Safe to scale: each job run takes a lease on its care_scheduled_jobs row.
-  worker:
+  worker: &workflow-worker
     build:
       context: backend
       dockerfile: Dockerfile
-    command: ["python", "-m", "scripts.workflow_worker", "--loop", "--heartbeat-file", "/tmp/workflow-worker.heartbeat"]
+    command: ["python", "-m", "scripts.workflow_worker", "--loop", "--role", "general", "--heartbeat-file", "/tmp/workflow-worker.heartbeat"]
     restart: unless-stopped
     stop_grace_period: 120s
     env_file:
@@ -93,12 +93,16 @@ services:
       backend:
         condition: service_healthy
     healthcheck:
-      # Replaces the image's HTTP healthcheck: healthy while a pass completed in the last 2 minutes.
+      # The watchdog refreshes this during permitted long passes; a stuck pass exits.
       test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/workflow-worker.heartbeat') < 120 else 1)"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 60s
+
+  document-worker:
+    <<: *workflow-worker
+    command: ["python", "-m", "scripts.workflow_worker", "--loop", "--role", "documents", "--heartbeat-file", "/tmp/workflow-worker.heartbeat"]
 
   pgbouncer:
     image: edoburu/pgbouncer:v1.25.2-p0

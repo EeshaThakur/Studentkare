@@ -143,4 +143,13 @@ describe('LabBookingViewModel', () => {
     await vm.load();
     expect(vm.phase).toBe('error');
   });
+
+  it.each(['UNPAID', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'])('prioritizes cancellation over %s payment', async status => {
+    const cancelled = booking(status);
+    cancelled.order.status = 'CANCELLED';
+    const { vm } = setup({ ...base, 'GET /lab-bookings/order-abcdef12': cancelled });
+    vm.result = cancelled;
+    await vm.showResult();
+    expect(vm.outcome).toBe('cancelled');
+  });
 });

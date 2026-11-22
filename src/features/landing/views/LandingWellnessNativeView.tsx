@@ -21,6 +21,8 @@ const { radius, space } = skTokens;
 
 interface LandingWellnessNativeViewProps {
   destinations: LandingDestinations;
+  /** The calculator to open on, when the home screen's row sent the person here. */
+  initialTool?: string;
 }
 
 /**
@@ -30,6 +32,7 @@ interface LandingWellnessNativeViewProps {
  */
 export const LandingWellnessNativeView: React.FC<LandingWellnessNativeViewProps> = function LandingWellnessNativeView({
   destinations: to,
+  initialTool,
 }) {
   const t = useT();
   return (
@@ -53,7 +56,7 @@ export const LandingWellnessNativeView: React.FC<LandingWellnessNativeViewProps>
       </Section>
 
       <Section title={t('landing.wellness.calculatorsLabel')}>
-        <ComprehensiveHealthCalculators />
+        <ComprehensiveHealthCalculators initialTool={initialTool} />
       </Section>
 
       <Section title={t('landing.wellness.judgmentTitle')}>

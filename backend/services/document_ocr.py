@@ -12,6 +12,8 @@ module is the only place that talks to it, and it is honest about what it is:
   photos of a page are routinely sideways;
 * a document is sent only when the caller says the student has consented to their
   documents being analysed (``allow_service``); without it, nothing leaves this process;
+* the persisted admin off switch is read afresh for every request, including rotations.
+  An unreadable control denies the request; startup configuration is not used as a cache;
 * the file's own name is never sent (the service gets ``document.<ext>``), and neither
   the bytes nor the text are written to disk or logged here. Every attempt is reported
   back as an ``Attempt`` carrying an engine, a duration and an error *code* — never the
@@ -35,6 +37,8 @@ from __future__ import annotations
 import io
 import time
 import zipfile
+from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from xml.etree.ElementTree import ParseError
 
@@ -46,6 +50,7 @@ from services import upload_files
 from services.integration_config import document_ocr_config
 
 PROVIDER = "document_ocr"
+ServiceGuard = Callable[[float], AbstractContextManager[None]]
 NOT_CONFIGURED = "NOT_CONFIGURED"
 UNAVAILABLE = "UNAVAILABLE"
 READY = "READY"
@@ -188,22 +193,31 @@ def docx_text(content: bytes) -> tuple[str, Attempt]:
                          error_code="" if text else ERROR_NO_TEXT)
 
 
-def _call_service(content: bytes, mime: str, timeout: float, rotation: int = 0) -> tuple[str, Attempt]:
-    """One request to the OCR service. Never raises; a failure is an Attempt with a code."""
+def _call_service(content: bytes, mime: str, timeout: float, rotation: int = 0,
+                  service_guard: ServiceGuard | None = None) -> tuple[str, Attempt]:
+    """One request; transport failures return a coded Attempt, authorization denials raise."""
     cfg = _config()
+    if not cfg.get("enabled"):
+        raise ReaderUnavailable(NOT_CONFIGURED)
+    if not cfg.get("url") or not cfg.get("api_key"):
+        raise ReaderUnavailable(UNAVAILABLE)
     started = time.monotonic()
 
     def failed(code: str) -> tuple[str, Attempt]:
         return "", Attempt(ENGINE_SERVICE, ok=False, ms=_elapsed_ms(started), rotation=rotation, error_code=code)
 
     try:
-        response = httpx.post(
-            str(cfg.get("url")),
-            files={"file": (_GENERIC_NAMES.get(mime, "document"), content, mime)},
-            data={"text_layers": str(cfg.get("text_layers") or "auto")},
-            headers={"X-OCR-Key": str(cfg.get("api_key"))},
-            timeout=httpx.Timeout(timeout, connect=min(CONNECT_TIMEOUT_SECONDS, timeout)),
-        )
+        with service_guard(timeout) if service_guard else nullcontext():
+            remaining = timeout - (time.monotonic() - started) if service_guard else timeout
+            if remaining <= 0:
+                return failed(ERROR_TIMEOUT)
+            response = httpx.post(
+                str(cfg.get("url")),
+                files={"file": (_GENERIC_NAMES.get(mime, "document"), content, mime)},
+                data={"text_layers": str(cfg.get("text_layers") or "auto")},
+                headers={"X-OCR-Key": str(cfg.get("api_key"))},
+                timeout=httpx.Timeout(remaining, connect=min(CONNECT_TIMEOUT_SECONDS, remaining)),
+            )
     except httpx.TimeoutException:
         return failed(ERROR_TIMEOUT)
     except httpx.HTTPError:
@@ -239,14 +253,15 @@ def _rotated(content: bytes, mime: str, degrees: int) -> bytes | None:
         return None
 
 
-def _read_with_service(content: bytes, mime: str, min_chars: int, timeout: float, result: ReadResult) -> None:
+def _read_with_service(content: bytes, mime: str, min_chars: int, timeout: float, result: ReadResult,
+                       service_guard: ServiceGuard | None = None) -> None:
     """Fill ``result`` from the service, turning an image that reads as nearly empty.
 
     The whole ladder shares one time budget (``timeout``), so an upload never waits
     four full timeouts on a service that is slow.
     """
     deadline = time.monotonic() + timeout
-    text, attempt = _call_service(content, mime, timeout)
+    text, attempt = _call_service(content, mime, timeout, service_guard=service_guard)
     result.attempts.append(attempt)
     best = text
     if len(best) < min_chars and mime in IMAGE_MIME_TYPES and attempt.error_code in ("", ERROR_NO_TEXT):
@@ -257,7 +272,15 @@ def _read_with_service(content: bytes, mime: str, min_chars: int, timeout: float
             turned = _rotated(content, mime, degrees)
             if turned is None:
                 break
-            text, attempt = _call_service(turned, mime, remaining, rotation=degrees)
+            try:
+                text, attempt = _call_service(turned, mime, remaining, rotation=degrees, service_guard=service_guard)
+            except ReaderUnavailable as exc:
+                # A sent request may finish, but each unsent rotation needs fresh
+                # permission. Keep real text from the earlier permitted request.
+                if best:
+                    break
+                exc.attempts = list(result.attempts)
+                raise
             result.attempts.append(attempt)
             if len(text) > len(best):
                 best = text
@@ -268,7 +291,8 @@ def _read_with_service(content: bytes, mime: str, min_chars: int, timeout: float
 
 
 def read_document(content: bytes, mime_type: str, *, min_chars: int = DEFAULT_MIN_TEXT_CHARS,
-                  timeout: float = DEFAULT_TIMEOUT_SECONDS, allow_service: bool = True) -> ReadResult:
+                  timeout: float = DEFAULT_TIMEOUT_SECONDS, allow_service: bool = True,
+                  service_guard: ServiceGuard | None = None) -> ReadResult:
     """The printed text of the document, with every attempt made to get it.
 
     ``allow_service=False`` keeps the document inside this process: only a PDF's own text
@@ -313,7 +337,7 @@ def read_document(content: bytes, mime_type: str, *, min_chars: int = DEFAULT_MI
         # A scan, and nothing to read it with (yet): not the document's fault.
         raise ReaderUnavailable(current if current != READY else NOT_PERMITTED, result.attempts)
 
-    _read_with_service(content, mime, min_chars, timeout, result)
+    _read_with_service(content, mime, min_chars, timeout, result, service_guard)
     if not result.text and result.embedded_text:
         result.text, result.engine = result.embedded_text, ENGINE_PDF_TEXT
         result.embedded_text = ""

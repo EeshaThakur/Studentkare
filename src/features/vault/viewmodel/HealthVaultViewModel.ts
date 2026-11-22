@@ -1,6 +1,8 @@
 import { makeAutoObservable, runInAction } from 'mobx';
 import { apiRequest } from '@/data/services/http';
 import type { ViewModel } from '@/core/store/ViewModel';
+import { exportRecords } from '@/data/repositories/RecordsExportRepository';
+import type { RecordsExport } from '@/data/repositories/RecordsExportRepository';
 
 /** GET /api/health/documents, items[] (filename and mimeType since the one vault view). */
 export interface VaultDocument {
@@ -16,6 +18,8 @@ export interface VaultDocument {
   matchedVia?: string | null;
   /** The student chose the subfolder themselves; no rule changes it afterwards. */
   kindVerified?: boolean;
+  /** True while the folder is one the system chose ("Choose for me") and the student has not confirmed or moved it. */
+  filedForYou?: boolean;
 }
 
 /** A record in no subfolder: the server's `unfiled`, and records from before auto-filing. */
@@ -82,9 +86,10 @@ export class HealthVaultViewModel implements ViewModel {
   movingId: string | null = null;
   moveFailed = false;
   private disposed = false;
+  private exportGeneration = 0;
 
   constructor(private readonly request: typeof apiRequest = apiRequest) {
-    makeAutoObservable<HealthVaultViewModel, 'disposed' | 'request'>(this, { disposed: false, request: false }, { autoBind: true });
+    makeAutoObservable<HealthVaultViewModel, 'disposed' | 'request' | 'exportGeneration'>(this, { disposed: false, request: false, exportGeneration: false }, { autoBind: true });
   }
 
   get loading(): boolean {
@@ -254,25 +259,30 @@ export class HealthVaultViewModel implements ViewModel {
   }
 
   /** GET /records/export: everything the student owns, for the caller to save as a file. */
-  async exportAll(): Promise<unknown | null> {
-    if (this.exporting) return null;
+  async exportAll(): Promise<RecordsExport | null> {
+    if (this.exporting || this.disposed) return null;
+    const generation = this.exportGeneration;
     this.exporting = true;
     this.exportFailed = false;
     try {
-      const data = await this.request<unknown>('/records/export');
-      if (!this.disposed) runInAction(() => { this.exporting = false; });
+      const data = await exportRecords(this.request);
+      if (this.disposed || generation !== this.exportGeneration) return null;
+      runInAction(() => { this.exporting = false; });
       return data;
     } catch {
-      if (!this.disposed) runInAction(() => { this.exporting = false; this.exportFailed = true; });
+      if (!this.disposed && generation === this.exportGeneration) runInAction(() => { this.exporting = false; this.exportFailed = true; });
       return null;
     }
   }
 
   dispose(): void {
+    this.exportGeneration += 1;
+    this.exporting = false;
     this.disposed = true;
   }
 
   reset(): void {
+    this.exportGeneration += 1;
     this.documents = null;
     this.total = 0;
     this.shares = null;

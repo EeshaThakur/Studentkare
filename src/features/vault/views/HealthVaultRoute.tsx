@@ -17,12 +17,15 @@ import { HealthVaultView } from './HealthVaultView';
 import type { VaultTab } from './HealthVaultView';
 import type { LabOrder } from './PrescriptionsTab';
 import { recordsArt } from './recordsArt';
+import { VaultImportSheet } from './VaultImportSheet';
+import { canPickVaultFiles, pickVaultFiles } from './pickVaultFiles';
+import type { RecordsExport } from '@/data/repositories/RecordsExportRepository';
 
 const TABS: readonly VaultTab[] = ['documents', 'prescriptions', 'who', 'family'];
 const tabOf = (value: string | null): VaultTab => (TABS.includes(value as VaultTab) ? (value as VaultTab) : 'documents');
 
 /** Saves the export as a file on this device. Nothing is kept anywhere else. */
-function saveExport(data: unknown): void {
+function saveExport(data: RecordsExport): void {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -52,6 +55,7 @@ export function HealthVaultRoute({ wide = false }: { wide?: boolean } = {}): Rea
   const locale = dateLocale(useLanguage().lang);
   const [scheduling, setScheduling] = useState<LabOrder | null>(null);
   const [rxVersion, setRxVersion] = useState(0);
+  const [importing, setImporting] = useState(false);
   useEffect(() => { void vm.load(); return () => vm.dispose(); }, [vm]);
   const setTab = useCallback((next: VaultTab) => {
     routerNavigate(next === 'documents' ? '/records' : `/records?tab=${next}`, { replace: true });
@@ -69,7 +73,8 @@ export function HealthVaultRoute({ wide = false }: { wide?: boolean } = {}): Rea
         art={{ hero: recordsArt.vaultRecords, empty: recordsArt.vaultEmptyDoctor, rx: recordsArt.rxPills }}
         links={{
           back: () => navigate(STUDENT_NAV_ROUTES.profile),
-          addDocument: () => navigate('health/report-upload'),
+          // Several records at once where the browser can pick files; the lab report upload stays one tap away inside it.
+          addDocument: () => (canPickVaultFiles ? setImporting(true) : navigate('health/report-upload')),
           saveExport,
           download: (documentId) => void Linking.openURL(apiFileUrl(documentId)),
           visitSummaries: () => navigate('visit-summaries'),
@@ -84,6 +89,13 @@ export function HealthVaultRoute({ wide = false }: { wide?: boolean } = {}): Rea
           who: <ConsentInboxBoard embedded links={{ records: () => setTab('documents') }} />,
           family: <FamilyCircleBoard embedded links={{ emergencyCard: () => navigate('emergency-card'), consent: () => setTab('who') }} />,
         }}
+      />
+      <VaultImportSheet
+        visible={importing}
+        onClose={() => setImporting(false)}
+        onAdded={() => void vm.load()}
+        onLabReport={() => navigate('health/report-upload')}
+        pick={pickVaultFiles}
       />
       {scheduling ? (
         <LabSlotPickerModal

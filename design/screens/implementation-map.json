@@ -218,6 +218,8 @@
     "RecordsVault": [
       "src/features/vault/views/HealthVaultView.tsx",
       "src/features/vault/views/HealthVaultRoute.tsx",
+      "src/features/vault/views/VaultImportSheet.tsx",
+      "src/features/vault/viewmodel/VaultImportViewModel.ts",
       "src/features/vault/views/HealthVaultNativeView.tsx",
       "src/features/vault/views/PrescriptionsTab.tsx",
       "src/features/vault/views/recordsArt.ts",
@@ -431,6 +433,8 @@
       "src/features/landing/views/LandingView.tsx",
       "src/features/landing/views/LandingFeatureBanners.tsx",
       "src/features/landing/views/LandingWellnessSlides.tsx",
+      "src/features/landing/views/LandingWellnessRowNative.tsx",
+      "src/features/landing/views/wellnessSlides.ts",
       "src/features/landing/views/LandingNativeView.tsx",
       "src/design-system/public-site/PublicSitePage.tsx",
       "src/design-system/public-site/PublicSiteHeader.tsx",

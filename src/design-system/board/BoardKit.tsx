@@ -95,17 +95,19 @@ export function Pill({ label, tone = 'action', dot = false, testID }: { label: s
 }
 
 /** A text button in the action colour, with a 44 px hit area (canvas: "Book", "New claim", "Change"). */
-export function TextLink({ label, onPress, tone = 'action', accessibilityLabel, testID }: { label: string; onPress: () => void; tone?: 'action' | 'danger'; accessibilityLabel?: string; testID?: string }): React.ReactElement {
+export function TextLink({ label, onPress, tone = 'action', accessibilityLabel, testID, disabled = false }: { label: string; onPress: () => void; tone?: 'action' | 'danger'; accessibilityLabel?: string; testID?: string; disabled?: boolean }): React.ReactElement {
   return (
     <Pressable
       testID={testID}
       role="link"
       accessibilityRole="link"
       accessibilityLabel={accessibilityLabel ?? label}
-      onPress={onPress}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={() => { if (!disabled) onPress(); }}
       style={({ focused }: PressState) => [styles.textLink, focused ? focusRing : null]}
     >
-      <Text style={[styles.textLinkLabel, { color: tone === 'danger' ? color.danger : color.action }]}>{label}</Text>
+      <Text style={[styles.textLinkLabel, { color: disabled ? color.text2 : tone === 'danger' ? color.danger : color.action }]}>{label}</Text>
     </Pressable>
   );
 }

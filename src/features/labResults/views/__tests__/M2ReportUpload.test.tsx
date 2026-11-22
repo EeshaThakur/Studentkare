@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { LanguageProvider } from '@/i18n';
 import { ApiError } from '@/data/services/http';
 import { axeViolations, describeViolations } from '@/test/axe';
@@ -133,6 +134,23 @@ describe('M2ReportUpload · Check and Saved', () => {
     return mounted;
   }
 
+  it('toggles the actual value checkbox once with Space and retains Enter selection', async () => {
+    const { vm, request } = await toCheck();
+    fireEvent.click(screen.getByRole('button', { name: 'Add the first value' }));
+    const tick = screen.getByRole('checkbox', { name: 'Save Value 1' });
+    tick.focus();
+    await userEvent.keyboard(' ');
+    expect(tick).toHaveAttribute('aria-checked', 'true');
+    expect(vm.check?.rows[0]?.ticked).toBe(true);
+    const repeated = new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, cancelable: true });
+    tick.dispatchEvent(repeated);
+    expect(repeated.defaultPrevented).toBe(true);
+    expect(tick).toHaveAttribute('aria-checked', 'true');
+    await userEvent.keyboard('{Enter}');
+    expect(tick).toHaveAttribute('aria-checked', 'false');
+    expect(calls(request, `POST /health/documents/${DOC}/lab-results/confirm`)).toHaveLength(0);
+  });
+
   it('starts with no rows, and a typed row starts unticked; nothing saves until a row is ticked', async () => {
     const { request } = await toCheck();
     expect(screen.getByTestId('m2-upload-no-rows')).toBeInTheDocument();
@@ -241,6 +259,8 @@ describe('M2ReportUpload · Check and Saved', () => {
       screen.getByRole('button', { name: 'Use HbA1c from the list' })]) {
       expect(action).toHaveAttribute('aria-disabled', 'true');
       fireEvent.click(action);
+      fireEvent.keyDown(action, { key: ' ' });
+      fireEvent.keyDown(action, { key: 'Enter' });
     }
     type('m2-upload-value-0', '99');
     expect(vm.check?.rows[0]).toMatchObject({ ticked: true, value: '5.2', testCode: null });

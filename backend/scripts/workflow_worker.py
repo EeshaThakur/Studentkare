@@ -3,7 +3,7 @@
 Finite:        python -m scripts.workflow_worker --once | --max-cycles N
 Long-running:  python -m scripts.workflow_worker --loop [--poll-seconds 15]
 
---loop runs until SIGTERM/SIGINT, finishing the current pass before it exits.
+--loop runs until SIGTERM/SIGINT, finishing the current job/read before it exits.
 Every job run takes a lease on its ScheduledJob row, so several workers or
 backend replicas may run side by side without running the same job twice.
 """
@@ -25,6 +25,8 @@ from sqlalchemy.orm import Session
 from services.workflow_scheduler import (
     LEASE_SECONDS,
     WORKER_POLL_SECONDS,
+    WORKER_ROLES,
+    document_step_budget,
     ensure_scheduled_jobs,
     run_worker_loop,
     workflow_scheduler,
@@ -48,14 +50,14 @@ def _validate_poll(poll_seconds: float) -> None:
 
 
 def run_cycles(session_factory: Callable[[], Session], *, max_cycles: int,
-               sleep_seconds: float = DEFAULT_SLEEP_SECONDS) -> list[dict]:
+               sleep_seconds: float = DEFAULT_SLEEP_SECONDS, role: str = "general") -> list[dict]:
     """Run a fixed number of passes, closing each session before sleeping."""
     _validate_bounds(max_cycles, sleep_seconds)
     results = []
     for cycle in range(max_cycles):
         with session_factory() as db:
             ensure_scheduled_jobs(db)
-            outcome = workflow_scheduler.run_due_jobs(db)
+            outcome = workflow_scheduler.run_due_jobs(db, role=role)
         results.append(outcome)
         print(json.dumps({"cycle": cycle + 1, "results": outcome}), flush=True)
         if cycle + 1 < max_cycles:
@@ -64,8 +66,8 @@ def run_cycles(session_factory: Callable[[], Session], *, max_cycles: int,
 
 
 def start_watchdog(stop: threading.Event, last_pass: list[float], limit_seconds: float,
-                   exit_process: Callable[[int], None] = os._exit) -> threading.Thread:
-    """Exit the process when no pass has completed for ``limit_seconds`` (audit JOB-05).
+                   exit_process: Callable[[int], None] = os._exit, heartbeat_file: str = "") -> threading.Thread:
+    """Exit when neither a pass nor a document completes within its bounded budget.
 
     Docker Compose restarts a container that exits, not one that is only
     "unhealthy", so a hung pass would otherwise stall every job until someone
@@ -75,9 +77,16 @@ def start_watchdog(stop: threading.Event, last_pass: list[float], limit_seconds:
     def watch() -> None:
         while not stop.wait(min(limit_seconds / 10, 30)):
             if time.monotonic() - last_pass[0] > limit_seconds:
-                logger.error("No worker pass completed in %ss; exiting for a restart", int(limit_seconds))
+                logger.error("No worker progress in %ss; exiting for a restart", int(limit_seconds))
                 exit_process(1)
                 return
+            if heartbeat_file:
+                try:
+                    Path(heartbeat_file).touch()
+                except OSError as exc:
+                    logger.error("Worker heartbeat unavailable (%s)", type(exc).__name__)
+                    exit_process(1)
+                    return
 
     thread = threading.Thread(target=watch, name="workflow-watchdog", daemon=True)
     thread.start()
@@ -86,11 +95,14 @@ def start_watchdog(stop: threading.Event, last_pass: list[float], limit_seconds:
 
 def run_loop(session_factory: Callable[[], Session], stop: threading.Event, *,
              poll_seconds: float = WORKER_POLL_SECONDS, heartbeat_file: str = "",
-             watchdog_seconds: float = LEASE_SECONDS + WORKER_POLL_SECONDS) -> int:
+             watchdog_seconds: float | None = None, role: str = "general") -> int:
     """Poll until ``stop`` is set. Prints only passes that ran something and
-    touches ``heartbeat_file`` after every completed pass (for healthchecks).
-    Exits the process if no pass completes within ``watchdog_seconds``."""
+    refreshes ``heartbeat_file`` while the watchdog permits the current work.
+    Exits if no pass or document completes within ``watchdog_seconds``."""
     _validate_poll(poll_seconds)
+    if watchdog_seconds is None:
+        watchdog_seconds = (max(LEASE_SECONDS, document_step_budget()) if role == "documents"
+                            else LEASE_SECONDS) + poll_seconds
     last_pass = [time.monotonic()]
 
     def on_pass(outcome: dict) -> None:
@@ -101,8 +113,13 @@ def run_loop(session_factory: Callable[[], Session], stop: threading.Event, *,
             Path(heartbeat_file).touch()
 
     if watchdog_seconds:
-        start_watchdog(stop, last_pass, watchdog_seconds)
-    return run_worker_loop(session_factory, stop, poll_seconds=poll_seconds, on_pass=on_pass)
+        start_watchdog(stop, last_pass, watchdog_seconds, heartbeat_file=heartbeat_file)
+
+    def on_progress() -> None:
+        last_pass[0] = time.monotonic()
+
+    return run_worker_loop(session_factory, stop, poll_seconds=poll_seconds, on_pass=on_pass,
+                           role=role, on_progress=on_progress)
 
 
 def install_stop_handlers(stop: threading.Event) -> None:
@@ -125,7 +142,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--poll-seconds", type=float, default=float(WORKER_POLL_SECONDS),
                         help=f"--loop: delay between passes (1–300 seconds; default: {WORKER_POLL_SECONDS})")
     parser.add_argument("--heartbeat-file", default="",
-                        help="--loop: file touched after each completed pass")
+                        help="--loop: heartbeat refreshed while work stays within the watchdog budget")
+    parser.add_argument("--role", choices=WORKER_ROLES, default="general",
+                        help="general: urgent deliveries and other jobs; documents: queued document reads only")
     args = parser.parse_args(argv)
     max_cycles = 1 if args.once else args.max_cycles
     try:
@@ -153,13 +172,13 @@ def main(argv: list[str] | None = None) -> int:
             logger.error("Could not load integration config (%s); exiting", type(exc).__name__)
             return 1
         passes = run_loop(SessionLocal, stop, poll_seconds=args.poll_seconds,
-                          heartbeat_file=args.heartbeat_file)
+                          heartbeat_file=args.heartbeat_file, role=args.role)
         print(json.dumps({"stopped": True, "passes": passes}), flush=True)
         return 0
 
     try:
         load_from_db()
-        results = run_cycles(SessionLocal, max_cycles=max_cycles, sleep_seconds=args.sleep_seconds)
+        results = run_cycles(SessionLocal, max_cycles=max_cycles, sleep_seconds=args.sleep_seconds, role=args.role)
     except KeyboardInterrupt:
         return 130
     except Exception:

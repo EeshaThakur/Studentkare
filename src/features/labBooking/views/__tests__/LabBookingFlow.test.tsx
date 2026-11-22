@@ -52,6 +52,23 @@ async function bookThroughSheet() {
 }
 
 describe('LabBookingFlow', () => {
+  it.each(['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'])('shows a cancelled %s booking without success or calendar actions', async status => {
+    const cancelled = booking(status);
+    cancelled.order.status = 'CANCELLED';
+    const { links } = renderFlow({ ...routes, 'GET /lab-bookings/order-abcdef12': cancelled });
+    await bookThroughSheet();
+    fireEvent.click(await screen.findByRole('button', { name: 'Pay ₹649 · test' }));
+    const result = await screen.findByTestId('lab-result-cancelled');
+    expect(result).toHaveTextContent('Lab booking cancelled');
+    expect(result).toHaveTextContent('payment and refund details');
+    expect(result).not.toHaveTextContent('Nothing was charged');
+    expect(screen.queryByTestId('lab-result-booked')).toBeNull();
+    expect(screen.queryByTestId('result-confetti')).toBeNull();
+    expect(screen.queryByTestId('lab-calendar')).toBeNull();
+    expect(screen.queryByTestId('lab-copy')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'View booking' }));
+    expect(links.onViewBooking).toHaveBeenCalledOnce();
+  });
   it('lists each test with its price, fasting tag and test count, never a value', async () => {
     renderFlow(routes);
     const row = await screen.findByTestId('lab-package-pkg');

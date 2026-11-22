@@ -37,6 +37,7 @@ describe('ComprehensiveHealthCalculators Component Suite', () => {
     render(<ThemeProvider><ComprehensiveHealthCalculators /></ThemeProvider>);
     fireEvent.click(screen.getByText(/Cardio & Vitals/i));
     fireEvent.change(screen.getByLabelText(/Systolic blood pressure/i), { target: { value: '150' } });
+    fireEvent.change(screen.getByLabelText(/Diastolic blood pressure/i), { target: { value: '95' } });
     const text = document.body.textContent ?? '';
     expect(text).toMatch(/Well above the usual range/);
     expect(text).not.toMatch(/hypertension|stage 2/i);
@@ -47,5 +48,45 @@ describe('ComprehensiveHealthCalculators Component Suite', () => {
     render(<ThemeProvider><ComprehensiveHealthCalculators /></ThemeProvider>);
     fireEvent.click(screen.getByText(/Hydration/i));
     expect(document.body.textContent).not.toMatch(/ICMR/);
+  });
+
+  it('starts empty: no result and no error until the person types their own numbers', () => {
+    render(<ThemeProvider><ComprehensiveHealthCalculators /></ThemeProvider>);
+    for (const tab of [/Body & BMI/i, /Sleep & Recovery/i, /Cardio & Vitals/i, /Vision & Screen/i, /Hydration/i]) {
+      fireEvent.click(screen.getByText(tab));
+      for (const input of Array.from(document.querySelectorAll('input'))) expect((input as HTMLInputElement).value).toBe('');
+      expect(screen.getByText(/Enter your details to see the result/i)).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(document.body.textContent).not.toMatch(/\d+%|In the usual range/);
+      // The answer panel shows its label and the hint, and no number at all.
+      for (const panel of screen.queryAllByTestId('calc-answer')) expect(panel.textContent).not.toMatch(/\d/);
+    }
+  });
+
+  it('works the answer out from what is typed, and shows an error only for a wrong entry', () => {
+    render(<ThemeProvider><ComprehensiveHealthCalculators /></ThemeProvider>);
+    fireEvent.click(screen.getByText(/Hydration/i));
+    fireEvent.change(screen.getByLabelText(/Weight in kilograms/i), { target: { value: '62' } });
+    // 62 kg and no exercise typed yet: an error, not a guess.
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Exercise/i), { target: { value: '30' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    // 62 × 35 ml + 30 min × 12 ml (no heat) = 2.53 L
+    expect(screen.getByTestId('calc-answer').textContent).toMatch(/2\.5/);
+    fireEvent.change(screen.getByLabelText(/Weight in kilograms/i), { target: { value: '400' } });
+    expect(screen.getByRole('alert').textContent).toMatch(/Weight must be between/i);
+    expect(screen.getByTestId('calc-answer').textContent).not.toMatch(/litres/);
+  });
+
+  it('shows heart-rate zones only from the age and resting heart rate the person typed', () => {
+    render(<ThemeProvider><ComprehensiveHealthCalculators /></ThemeProvider>);
+    fireEvent.click(screen.getByText(/Cardio & Vitals/i));
+    fireEvent.change(screen.getByLabelText(/Systolic blood pressure/i), { target: { value: '118' } });
+    fireEvent.change(screen.getByLabelText(/Diastolic blood pressure/i), { target: { value: '76' } });
+    expect(document.body.textContent).not.toMatch(/\d bpm/);
+    fireEvent.change(screen.getByLabelText(/Age in years/i), { target: { value: '30' } });
+    expect(document.body.textContent).not.toMatch(/\d bpm/);
+    fireEvent.change(screen.getByLabelText(/Resting heart rate/i), { target: { value: '70' } });
+    expect(document.body.textContent).toMatch(/\d bpm/);
   });
 });

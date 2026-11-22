@@ -4,6 +4,7 @@ import { observer } from 'mobx-react-lite';
 import { Icon } from '@/design-system/icons';
 import type { SkIconName } from '@/design-system/icons';
 import { Banner, Button, ErrorState, OfflineBanner, Rise, Skeleton, TextField } from '@/design-system';
+import { spaceSelection } from '@/design-system/controlKeyboard';
 import {
   Gradient, LiftCard, M2Card, M2Heading, M2_NAV_CLEARANCE, RoundButton, heroStops, m2Text, tileStops, useM2Layout, useOwnPhoneChrome, webAttrs,
   M2HeaderSos, M2WideColumn,
@@ -230,7 +231,8 @@ const LabsStep = observer(function LabsStep({ vm }: { vm: ReportUploadViewModel 
 function Checkbox({ checked, label, onChange, testID, disabled }: { checked: boolean; label: string; onChange: (next: boolean) => void; testID: string; disabled: boolean }) {
   return (
     <Pressable role="checkbox" accessibilityRole="checkbox" accessibilityLabel={label} aria-label={label} aria-checked={checked}
-      accessibilityState={{ checked, disabled }} disabled={disabled} onPress={() => onChange(!checked)} testID={testID}
+      accessibilityState={{ checked, disabled }} disabled={disabled} onPress={() => { if (!disabled) onChange(!checked); }} testID={testID}
+      {...spaceSelection(() => onChange(!checked), disabled)}
       style={({ focused }: PressState) => [styles.checkHit, focused ? focusRing : null]}>
       <View style={[styles.checkBox, checked ? styles.checkBoxOn : null]}>
         {checked ? <Icon name="check" size={16} color={color.onAction} strokeWidth={3} /> : null}

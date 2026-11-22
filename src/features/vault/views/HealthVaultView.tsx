@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { observer } from 'mobx-react-lite';
 import { useT } from '@/i18n';
+import { useAsyncOwner } from '@/core/session/useAsyncOwner';
+import type { RecordsExport } from '@/data/repositories/RecordsExportRepository';
 import type { MessageKey } from '@/i18n';
 import { Button, Chip, ErrorState, OfflineBanner, Sheet, Skeleton, TextField } from '@/design-system';
 import { Icon, Icon3d } from '@/design-system/icons';
@@ -26,7 +28,7 @@ export interface HealthVaultLinks {
   /** Add a document: the report upload (web) or the camera capture (app). Omitted: no Add. */
   addDocument?: () => void;
   /** Save the export the server returned as a file (web). Omitted: no Export. */
-  saveExport?: (data: unknown) => void;
+  saveExport?: (data: RecordsExport) => void;
   /** Open a document's file by its id. Omitted: no Download. */
   download?: (documentId: string) => void;
   visitSummaries?: () => void;
@@ -164,10 +166,14 @@ const VaultBody = observer(function VaultBody({ viewModel: vm, online, links, ta
   const canWrite = online;
   const reason = t('m2v.up.needsConnection');
   const revokeOutcome = vm.revokeOutcome;
+  const captureOwner = useAsyncOwner();
 
   const exportAll = async () => {
+    const current = captureOwner();
+    if (!current()) return;
     setExportFailed(false);
     const data = await vm.exportAll();
+    if (!current()) return;
     if (data === null) { setExportFailed(true); return; }
     links.saveExport?.(data);
   };
@@ -257,7 +263,12 @@ const VaultBody = observer(function VaultBody({ viewModel: vm, online, links, ta
                   <Text style={m2TableText.strong} numberOfLines={2}>{doc.title}</Text>
                 </View>
               ) },
-              { key: 'type', header: t('swt.vault.col.type'), flex: 1.1, cell: (doc) => <Text style={m2TableText.cell}>{typeLine(doc)}</Text> },
+              { key: 'type', header: t('swt.vault.col.type'), flex: 1.1, cell: (doc) => (
+                <View style={styles.typeCell}>
+                  <Text style={m2TableText.cell}>{typeLine(doc)}</Text>
+                  {doc.filedForYou ? <M2Pill label={t('swt.vault.import.badge')} tone="action" icon="sparkles" testID={`vault-filed-${doc.id}`} /> : null}
+                </View>
+              ) },
               { key: 'date', header: t('swt.vault.col.date'), flex: 0.9, cell: (doc) => <Text style={m2TableText.mono}>{day(doc.createdAt)}</Text> },
               { key: 'shared', header: t('swt.vault.col.shared'), flex: 0.9, cell: (doc) => <SharedPill count={vm.activeSharesOf(doc.id).length} /> },
               { key: 'actions', header: t('swt.vault.col.actions'), align: 'right', flex: 3, cell: (doc) => (
@@ -278,7 +289,7 @@ const VaultBody = observer(function VaultBody({ viewModel: vm, online, links, ta
           <View style={styles.rows} testID="vault-rows">
             {shown.map((doc) => (
               <M2ListRow key={doc.id} icon={KIND[vaultKindOf(doc.category)].icon} hue={KIND[vaultKindOf(doc.category)].hue} tile="gloss" title={doc.title}
-                meta={`${typeLine(doc)} · ${day(doc.createdAt)}`} onPress={() => setActionsFor(doc)}
+                meta={`${typeLine(doc)} · ${day(doc.createdAt)}${doc.filedForYou ? ` · ${t('swt.vault.import.badge')}` : ''}`} onPress={() => setActionsFor(doc)}
                 trailing={<View style={styles.trailing}><SharedPill count={vm.activeSharesOf(doc.id).length} /><Icon name="chevron-right" size={16} color={color.text3} strokeWidth={2.6} /></View>}
                 testID={`vault-row-${doc.id}`} />
             ))}
@@ -501,6 +512,7 @@ const RevokeSheet = observer(function RevokeSheet({ doc, vm, onClose }: { doc: V
 const styles = StyleSheet.create({
   gutter: { paddingHorizontal: space.gutterPhone },
   stack: { gap: space.s12 },
+  typeCell: { gap: space.s4, alignItems: 'flex-start' },
   rows: { gap: space.s8 },
   centre: { textAlign: 'center' },
   heroReason: { fontFamily: font.family.sans, fontSize: font.size.caption, fontWeight: fontWeight(font.weight.strong), color: color.onHero2, alignSelf: 'center' },

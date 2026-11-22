@@ -9,7 +9,7 @@ from core import workflow_models as M
 from services import clinical_api as api
 
 
-def proposal(client, ctx, generic="Alternative fixture"):
+def proposal(client, ctx, generic="Azithromycin"):
     response = client.post(f"/api/dispenses/{ctx['dispense']['id']}/substitutions",
                            headers=ctx["pharm_headers"], json={
                                "prescriptionItemId": ctx["prescription"]["items"][0]["id"],
@@ -96,13 +96,13 @@ def test_approved_medicine_and_provenance_reach_quote_queue_and_register_only(ha
     assert priced.status_code == 200, priced.text
     patient_quote = ctx["student"].get(f"/api/dispenses/{did}/quote").json()["quote"]
     swapped = next(item for item in patient_quote["items"] if item["prescriptionItemId"] == original["id"])
-    assert swapped["genericName"] == "Alternative fixture"
+    assert swapped["genericName"] == "Azithromycin"
     assert swapped["brandName"] == "Alternative brand"
     assert swapped["originalGenericName"] == original["genericName"]
     assert swapped["substitution"] == {"id": pid, "status": "APPROVED", "decidedBy": "doc",
                                         "decidedAt": approval.json()["decidedAt"]}
     queue = client.get("/api/work/dispenses", headers=ctx["pharm_headers"]).json()["items"][0]
-    assert queue["prescription"]["items"][0]["genericName"] == "Alternative fixture"
+    assert queue["prescription"]["items"][0]["brandName"] == "Alternative brand"
     with factory() as db:
         assert db.get(M.PrescriptionItem, original["id"]).generic_name == original["genericName"]
         # The register test uses a fixture H1 classification/delivered state;
@@ -110,9 +110,9 @@ def test_approved_medicine_and_provenance_reach_quote_queue_and_register_only(ha
         db.get(M.PrescriptionItem, original["id"]).schedule_class = "H1"
         db.get(M.Dispense, did).status = "DELIVERED"
         db.commit()
-        assert "Alternative fixture" not in str(db.get(M.DispenseQuote, patient_quote["id"]).__dict__)
+        assert "Alternative brand" not in str(db.get(M.DispenseQuote, patient_quote["id"]).__dict__)
     register = client.get("/api/ops/dispense-register", headers=ctx["pharm_headers"]).json()["items"][0]
-    assert register["items"][0]["genericName"] == "Alternative fixture"
+    assert register["items"][0]["brandName"] == "Alternative brand"
     assert register["items"][0]["substitution"]["id"] == pid
 
 

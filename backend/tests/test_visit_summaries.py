@@ -6,7 +6,8 @@ from core import workflow_models as M
 
 NOTE = {"subjective": "Sore throat two days.", "objective": "Tonsils inflamed.",
         "assessment": "Pharyngitis.", "plan": "Warm fluids; review in 3 days."}
-RX_ITEM = {"genericName": "Paracetamol", "strength": "500 mg", "form": "tablet", "dose": "1",
+# Match the published 650 mg tablet seeded by put_in_care.
+RX_ITEM = {"genericName": "Paracetamol", "strength": "650 mg", "form": "tablet", "dose": "1",
            "frequency": "TDS", "durationDays": 3, "quantity": 9, "scheduleClass": "OTC"}
 
 

@@ -320,6 +320,25 @@ def test_without_history_consent_the_words_are_not_kept(harness):
         assert agent_ayush.quality(db)["turns"] == 1
 
 
+def test_history_read_denies_existing_words_when_consent_is_off(harness):
+    client, factory, codes = harness
+    student, headers = register(client, codes, "ayush-stale-words@example.test")
+    with factory() as db:
+        db.add(M.AgentTurn(id="stale-turn", account_id=student["id"], conversation_id="c",
+                           question="Synthetic old words", answer="Synthetic answer",
+                           outcome="ANSWERED", created_at=time.time()))
+        db.commit()
+    assert client.get("/api/agents/ayush/history", headers=headers).json() == {"items": [], "total": 0}
+
+
+def test_history_gate_denies_on_storage_failure(monkeypatch):
+    def fail(*args, **kwargs):
+        raise RuntimeError("Synthetic database failure")
+
+    monkeypatch.setattr(agent_ayush.consent_ledger, "lock_history_account", fail)
+    assert agent_ayush.history_kept(object(), "synthetic-owner") is False
+
+
 def test_turning_history_off_erases_what_was_kept(harness):
     client, factory, codes = harness
     student, headers = register(client, codes, "ayush-erase@example.test")
