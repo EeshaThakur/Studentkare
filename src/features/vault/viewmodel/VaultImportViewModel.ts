@@ -35,9 +35,9 @@ export interface PickedVaultFile {
   append: (form: FormData) => void;
 }
 
-export type ImportState = 'waiting' | 'sending' | 'added' | 'duplicate' | 'refused';
+export type ImportState = 'waiting' | 'sending' | 'added' | 'duplicate' | 'refused' | 'unconfirmed';
 /** Why a file was refused: a code the screen turns into words, never the server's free text. */
-export type ImportRefusal = 'tooLarge' | 'type' | 'title' | 'virus' | 'offline' | 'failed';
+export type ImportRefusal = 'tooLarge' | 'type' | 'title' | 'virus' | 'failed';
 
 export interface ImportItem {
   key: string;
@@ -75,12 +75,12 @@ const looksAccepted = (file: PickedVaultFile): boolean => {
   return ACCEPTED_TYPES.has(file.type) || ACCEPTED_EXTENSIONS.some((ext) => lower.endsWith(ext));
 };
 
-const refusalOf = (error: unknown): ImportRefusal => {
-  if (!(error instanceof ApiError)) return 'offline';
+const refusalOf = (error: unknown): ImportRefusal | null => {
+  if (!(error instanceof ApiError) || error.status === 0 || error.status === 408 || error.status >= 500) return null;
   if (error.status === 413) return 'tooLarge';
   if (error.status === 422) return 'type';
   if (error.status === 400) return 'virus';
-  return error.status === 0 ? 'offline' : 'failed';
+  return 'failed';
 };
 
 export class VaultImportViewModel implements ViewModel {
@@ -103,7 +103,7 @@ export class VaultImportViewModel implements ViewModel {
   }
 
   get count(): Record<ImportState, number> {
-    const out: Record<ImportState, number> = { waiting: 0, sending: 0, added: 0, duplicate: 0, refused: 0 };
+    const out: Record<ImportState, number> = { waiting: 0, sending: 0, added: 0, duplicate: 0, refused: 0, unconfirmed: 0 };
     for (const item of this.items) out[item.state] += 1;
     return out;
   }
@@ -114,7 +114,7 @@ export class VaultImportViewModel implements ViewModel {
     return !this.running && waiting.length > 0 && waiting.every((item) => item.title.trim() !== '');
   }
 
-  /** Every chosen file has an answer: added, already there, or refused. */
+  /** No chosen file is still waiting or sending. */
   get finished(): boolean {
     return this.items.length > 0 && !this.running && this.count.waiting === 0 && this.count.sending === 0;
   }
@@ -148,14 +148,14 @@ export class VaultImportViewModel implements ViewModel {
     if (item && item.state !== 'sending') this.items = this.items.filter((entry) => entry.key !== key);
   }
 
-  /** Sends the waiting files, a few at a time. Each file's result is its own. */
-  async start(): Promise<void> {
-    if (!this.canStart) return;
+  /** Sends the waiting files. Returns whether the current account's vault should reload. */
+  async start(): Promise<boolean> {
+    if (!this.canStart) return false;
     // The batch belongs to whoever is signed in when it starts (the sheet may have been mounted
     // before sign-in finished, or remounted in development). A sign-out afterwards stops it.
     this.owner = captureSessionScope();
     this.disposed = false;
-    if (!this.active()) return;
+    if (!this.active()) return false;
     this.running = true;
     const folder = this.folder;
     const queue = this.items.filter((item) => item.state === 'waiting').map((item) => item.key);
@@ -167,7 +167,10 @@ export class VaultImportViewModel implements ViewModel {
       }
     };
     await Promise.all(Array.from({ length: Math.min(IMPORT_PARALLEL, queue.length) }, worker));
-    if (this.active()) runInAction(() => { this.running = false; });
+    if (!this.active()) return false;
+    runInAction(() => { this.running = false; });
+    const { added, duplicate, unconfirmed } = this.count;
+    return added + duplicate + unconfirmed > 0;
   }
 
   private async send(key: string, folder: ImportFolder): Promise<void> {
@@ -191,7 +194,10 @@ export class VaultImportViewModel implements ViewModel {
       });
     } catch (error) {
       if (!this.active()) return;
-      runInAction(() => { item.state = 'refused'; item.refusal = refusalOf(error); });
+      runInAction(() => {
+        item.refusal = refusalOf(error);
+        item.state = item.refusal ? 'refused' : 'unconfirmed';
+      });
     }
   }
 

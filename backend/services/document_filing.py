@@ -81,7 +81,7 @@ def checksum(content: bytes) -> str:
 
 
 def find_duplicate(db: DBSession, account_id: str, digest: str, category: str) -> str | None:
-    """The id of this account's document with exactly these bytes in this category, if any.
+    """Check for a duplicate while holding the upload lock until the transaction ends.
 
     Per category on purpose: flows such as sending a prescription to a pharmacist key on
     the category, so the same file filed again under another category is a new record.
@@ -90,6 +90,11 @@ def find_duplicate(db: DBSession, account_id: str, digest: str, category: str) -
     """
     if not digest:
         return None
+    if db.get_bind().dialect.name == "postgresql":
+        # AUTO can match any category, so all uploads of these bytes for this
+        # account share a lock. Different files can still upload in parallel.
+        key = hashlib.blake2b(f"{account_id}:{digest}".encode(), digest_size=8, person=b"sk-vault-upload").digest()
+        db.execute(select(func.pg_advisory_xact_lock(int.from_bytes(key, byteorder="big", signed=True))))
     stmt = select(M.Document.id).where(M.Document.account_id == account_id, M.Document.checksum_sha256 == digest)
     if category != classifier.AUTO:
         stmt = stmt.where(M.Document.category == category)

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { signUp } from './support/journeys';
@@ -18,7 +19,8 @@ test('a student adds several records at once, sees each result, and nothing is a
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
 
-  await signUp(page, 'importer@example.test', 'Record Importer');
+  // A failed attempt can leave the account in the shared fixture database.
+  await signUp(page, `importer-${randomUUID()}@example.test`, 'Record Importer');
   await expect(page).toHaveURL(/\/health$/);
   await page.goto('/records');
   await page.getByRole('button', { name: /Upload a document|Add a document/ }).first().click();
@@ -51,14 +53,20 @@ test('a student adds several records at once, sees each result, and nothing is a
   await expect(sheet.getByTestId('vault-import-summary')).toHaveText('0 added · 1 already in your vault · 0 not added');
   await sheet.getByRole('button', { name: 'Add more records' }).click();
 
-  // "Choose for me" is scanned with no offline bypass. This test server has no scanner,
-  // so the file is refused and nothing is stored: fail closed, in plain words.
+  // Without a scanner, "Choose for me" fails closed with a 500. The sheet treats
+  // this response as unconfirmed, and a fresh vault read verifies nothing was stored.
   await sheet.getByRole('button', { name: 'Choose for me', exact: true }).click();
   await choose(page, [pdf('prescription-from-clinic.pdf')]);
+  const scanResponse = page.waitForResponse(response =>
+    response.request().method() === 'POST' && response.url().endsWith('/api/health/documents'),
+  );
   await sheet.getByRole('button', { name: 'Add 1 records' }).click();
-  await expect(sheet.getByTestId('vault-import-summary')).toHaveText('0 added · 0 already in your vault · 1 not added');
-  await expect(sheet.getByRole('alert')).toHaveText("This file wasn't saved. This is on our side. Add it again in a while.");
+  expect((await scanResponse).status()).toBe(500);
+  await expect(sheet.getByTestId('vault-import-summary')).toHaveText('0 added · 0 already in your vault · 0 not added · 1 unconfirmed');
+  await expect(sheet.getByRole('alert')).toHaveText("We couldn't confirm whether this file was saved. Check your vault before adding it again.");
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.reload();
+  await expect(row).toBeVisible();
   await expect(page.getByRole('row', { name: /prescription-from-clinic/ })).toHaveCount(0);
 
   expect(errors).toEqual([]);
