@@ -307,6 +307,8 @@ def embed(text: str, *, rule_id: str = EMBEDDING_RULE, timeout: Optional[float] 
     """Embed text with the on-prem model under the constitution. Returns floats or raises."""
     if not verify_constitution_loaded():
         raise ConstitutionError("AI constitution failed to load; embedding blocked (fail-closed).")
+    if kill_switch_active():
+        raise KillSwitchActive("AI kill switch is on")
     if rule_id not in CONSTITUTION_RULES:
         raise ValueError(f"[AI CONSTITUTION VIOLATION]: Invalid rule ID '{rule_id}'.")
 
