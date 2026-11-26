@@ -94,6 +94,12 @@ const THREE_COLUMNS_FROM = 980;
 const SIDE_BY_SIDE_FROM = 620;
 const blank = (...values: string[]) => values.every((value) => !value.trim());
 
+function optionalCardioNumber(value: string): number | undefined {
+  const typed = value.trim();
+  if (!typed) return undefined;
+  return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(typed) ? Number(typed) : Number.NaN;
+}
+
 export function ComprehensiveHealthCalculators({ initialTool }: { /** The tool to open on (the phone app passes it; the web reads `?tool=`). */ initialTool?: string } = {}): React.ReactElement {
   const { tokens } = useTheme();
   const [width, setWidth] = useState(0);
@@ -131,10 +137,10 @@ export function ComprehensiveHealthCalculators({ initialTool }: { /** The tool t
   });
 
   const cardioReport = calculateCardioMetrics({
-    systolicBp: parseFloat(sbpStr),
-    diastolicBp: parseFloat(dbpStr),
-    restingHeartRateBpm: parseFloat(hrStr) || undefined,
-    ageYears: parseFloat(cardioAgeStr) || undefined,
+    systolicBp: optionalCardioNumber(sbpStr) ?? Number.NaN,
+    diastolicBp: optionalCardioNumber(dbpStr) ?? Number.NaN,
+    restingHeartRateBpm: optionalCardioNumber(hrStr),
+    ageYears: optionalCardioNumber(cardioAgeStr),
   });
 
   const visionReport = calculateVisionErgonomics({

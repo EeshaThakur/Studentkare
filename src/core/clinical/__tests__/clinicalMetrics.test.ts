@@ -63,6 +63,12 @@ describe('Expanded Clinical Metrics Suite', () => {
       expect(res.bpCategory).toBe('stage1'); // DBP 80 is Stage 1 threshold
     });
 
+    it.each([[140, 85], [135, 90], [140, 59]])(
+      'prioritizes the higher band when either value meets the Stage 2 threshold (%s/%s)', (systolicBp, diastolicBp) => {
+        expect(calculateCardioMetrics({ systolicBp, diastolicBp }).bpCategory).toBe('stage2');
+      },
+    );
+
     it('classifies optimal blood pressure (<120 / <80)', () => {
       const res = calculateCardioMetrics({
         systolicBp: 115,

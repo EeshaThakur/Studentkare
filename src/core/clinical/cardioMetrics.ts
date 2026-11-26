@@ -15,6 +15,9 @@ export interface CardioInput {
   ageYears?: number;
 }
 
+const STAGE2_SYSTOLIC_MIN_MMHG = 140;
+const STAGE2_DIASTOLIC_MIN_MMHG = 90;
+
 export type BloodPressureCategory = 'optimal' | 'elevated' | 'stage1' | 'stage2' | 'hypotensive';
 
 interface HeartRateZone {
@@ -84,7 +87,11 @@ export function calculateCardioMetrics(input: CardioInput): CardioMetricsReport 
   let bpCategoryDisplay: string;
   let clinicalContext: string;
 
-  if (systolicBp < 90 || diastolicBp < 60) {
+  if (systolicBp >= STAGE2_SYSTOLIC_MIN_MMHG || diastolicBp >= STAGE2_DIASTOLIC_MIN_MMHG) {
+    bpCategory = 'stage2';
+    bpCategoryDisplay = `Stage 2 Hypertension (≥${STAGE2_SYSTOLIC_MIN_MMHG} or ≥${STAGE2_DIASTOLIC_MIN_MMHG} mmHg)`;
+    clinicalContext = 'Significantly elevated resting pressure. Campus clinic evaluation advised.';
+  } else if (systolicBp < 90 || diastolicBp < 60) {
     bpCategory = 'hypotensive';
     bpCategoryDisplay = 'Low Blood Pressure (Hypotension)';
     clinicalContext = 'Sub-typical perfusion pressure. Hydrate and check posture/dizziness symptoms.';
@@ -96,14 +103,10 @@ export function calculateCardioMetrics(input: CardioInput): CardioMetricsReport 
     bpCategory = 'elevated';
     bpCategoryDisplay = 'Elevated Blood Pressure (120–129/<80 mmHg)';
     clinicalContext = 'Pre-hypertensive range. Periodic campus health station follow-up recommended.';
-  } else if (systolicBp <= 139 || (diastolicBp >= 80 && diastolicBp <= 89)) {
+  } else {
     bpCategory = 'stage1';
     bpCategoryDisplay = 'Stage 1 Hypertension (130–139 or 80–89 mmHg)';
     clinicalContext = 'Outside typical range. Flagged for verification with manual clinic sphygmomanometer.';
-  } else {
-    bpCategory = 'stage2';
-    bpCategoryDisplay = 'Stage 2 Hypertension (≥140 or ≥90 mmHg)';
-    clinicalContext = 'Significantly elevated resting pressure. Campus clinic evaluation advised.';
   }
 
   // Karvonen Heart Rate Zones
