@@ -55,12 +55,21 @@ python -m scripts.team_accounts rotate campus      # new PIN, printed once; sign
 python -m scripts.team_accounts unlock campus      # clear a lockout
 python -m scripts.team_accounts disable campus     # turn it off and sign it out; 'rotate' turns it back on
 python -m scripts.team_accounts set-password superadmin   # asks for a password twice; signs it out everywhere
+python -m scripts.team_accounts set-password all          # the same password on every active team account, asked once
+python -m scripts.team_accounts set-pin campus            # a PIN you choose, asked twice; 'all' sets it on every active account
 ```
 
 `set-password` never shows or logs the password: it is typed in (not echoed) and stored only as the same
 salted scrypt hash as the PIN. It must be at least `auth.password_min_length` (10) characters and not a
 common word, a run or the account's own name. `list` says which accounts have one. `unlock` clears a
 password lockout as well as a PIN lockout.
+
+`set-pin` is for an owner who has to hand accounts out with a PIN they chose. It is typed at the prompt like
+a password, never given as an argument, an environment variable or a file, and never printed. It keeps the rules
+of `rotate`: easy PINs are refused (a repeat such as 121212, a run such as 123456), the account's sessions end,
+a retired shared super admin stays retired, and the audit row `TEAM_ACCOUNT_PIN_CHOSEN` records that a PIN was
+chosen, not the PIN. A random PIN from `rotate` is still the safer default, and one PIN or password shared by
+every account means one leak opens every dashboard: prefer a different one per account.
 
 The argument is the short name (`campus`), the sign-in ID (`campus@studentkare.co`) or the account id
 (`team-campus`). Every command is written to the audit log as `cli:team_accounts`.

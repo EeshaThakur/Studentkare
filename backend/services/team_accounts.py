@@ -35,6 +35,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import re
 import secrets
 import time
 import uuid
@@ -230,8 +231,8 @@ def team_account(db: DBSession, key: str) -> M.Account | None:
     return next((row for row in rows if row.is_team_account), None)
 
 
-def _set_pin(db: DBSession, account: M.Account, now: float) -> str:
-    pin = generate_pin()
+def _set_pin(db: DBSession, account: M.Account, now: float, chosen: str = "") -> str:
+    pin = chosen or generate_pin()
     credential = db.get(M.StaffPinCredential, account.id)
     if credential is None:
         db.add(M.StaffPinCredential(account_id=account.id, pin_hash=hash_pin(pin), failed_attempts=0,
@@ -323,6 +324,30 @@ def rotate(db: DBSession, account: M.Account, actor_id: str, keep_token_hash: st
     audit(db, actor_id, "TEAM_ACCOUNT_PIN_ROTATED", account.id)
     db.commit()
     return pin
+
+
+class PinRefused(Exception):
+    """A chosen PIN that is not six digits, or is one of the weak shapes."""
+
+
+def set_chosen_pin(db: DBSession, account: M.Account, pin: str, actor_id: str) -> None:
+    """Sets a PIN the operator typed, from the server's command line only.
+
+    The random PIN stays the default. This exists for an owner who has to hand
+    accounts out with a PIN they can say out loud; it keeps every other rule of
+    `rotate`: the weak shapes are refused, the lock is cleared, the account's
+    sessions end, a retired shared super admin stays retired, and the audit row
+    records that the PIN was chosen, never the PIN.
+    """
+    if is_retired(db, account):
+        raise RetiredAccount(account.id)
+    if not re.fullmatch(PIN_PATTERN, pin) or is_weak_pin(pin):
+        raise PinRefused(account.id)
+    _set_pin(db, account, time.time(), chosen=pin)
+    account.active = True
+    end_sessions(db, account.id)
+    audit(db, actor_id, "TEAM_ACCOUNT_PIN_CHOSEN", account.id)
+    db.commit()
 
 
 def unlock(db: DBSession, account: M.Account, actor_id: str) -> None:

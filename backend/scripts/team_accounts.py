@@ -32,14 +32,19 @@ from services.account_password import PasswordRefused, refusal, set_password  # 
 from services.db_sql import SessionLocal, create_all_tables  # noqa: E402
 from services.team_accounts import (  # noqa: E402
     CLI_ACTOR,
+    PinRefused,
     RetiredAccount,
     account_row,
     create_missing,
     disable,
     rotate,
+    set_chosen_pin,
     team_account,
     unlock,
 )
+
+# `set-password all` and `set-pin all`: every team account that is switched on.
+ALL = "all"
 
 
 def _when(value: float | None) -> str:
@@ -106,22 +111,71 @@ def cmd_disable(db, key: str) -> int:
     return 0
 
 
-def cmd_set_password(db, key: str) -> int:
-    account = _resolve(db, key)
-    if account is None:
-        return 1
-    ask = getpass.getpass   # never echoed
-    password = ask(f"New password for {account.identifier}: ")
-    if ask("Type it again: ") != password:
+def _targets(db, key: str) -> list[M.Account]:
+    """One account, or with `all` every team account that is switched on."""
+    if key != ALL:
+        account = _resolve(db, key)
+        return [account] if account is not None else []
+    rows = db.scalars(select(M.Account).where(M.Account.is_team_account.is_(True), M.Account.active.is_(True))
+                      .order_by(M.Account.identifier)).all()
+    if not rows:
+        print("No active team accounts. Run 'create' first.", file=sys.stderr)
+    return list(rows)
+
+
+def _ask_twice(what: str) -> str | None:
+    """Typed at the prompt, never echoed, never an argument or a file: nothing to leak into history or logs."""
+    ask = getpass.getpass
+    value = ask(f"New {what}: ")
+    if ask("Type it again: ") != value:
         print("The two don't match. Nothing was changed.", file=sys.stderr)
+        return None
+    return value
+
+
+def cmd_set_password(db, key: str) -> int:
+    accounts = _targets(db, key)
+    if not accounts:
         return 1
-    try:
-        set_password(db, account, password, CLI_ACTOR)
-    except PasswordRefused as error:
-        print(refusal(error, setting("auth.password_min_length", db)).detail["message"], file=sys.stderr)
+    who = "every active team account" if key == ALL else accounts[0].identifier
+    password = _ask_twice(f"password for {who}")
+    if password is None:
         return 1
-    print(f"{account.identifier} password set. Its sessions were signed out.")
-    return 0
+    failed = 0
+    for account in accounts:
+        try:
+            set_password(db, account, password, CLI_ACTOR)
+        except PasswordRefused as error:
+            db.rollback()
+            failed += 1
+            print(f"{account.identifier}: {refusal(error, setting('auth.password_min_length', db)).detail['message']}", file=sys.stderr)
+            continue
+        print(f"{account.identifier} password set. Its sessions were signed out.")
+    return 1 if failed else 0
+
+
+def cmd_set_pin(db, key: str) -> int:
+    accounts = _targets(db, key)
+    if not accounts:
+        return 1
+    who = "every active team account" if key == ALL else accounts[0].identifier
+    pin = _ask_twice(f"6-digit PIN for {who}")
+    if pin is None:
+        return 1
+    failed = 0
+    for account in accounts:
+        try:
+            set_chosen_pin(db, account, pin, CLI_ACTOR)
+        except RetiredAccount:
+            failed += 1
+            print(f"{account.identifier} was retired for named super admins and stays off.", file=sys.stderr)
+        except PinRefused:
+            print("That PIN was refused: it must be six digits and not an easy one "
+                  "(a repeat such as 121212, or a run such as 123456). Nothing was changed.", file=sys.stderr)
+            return 1
+        else:
+            print(f"{account.identifier} PIN set. Its sessions were signed out.")
+    return 1 if failed else 0
 
 
 def cmd_list(db) -> int:
@@ -148,9 +202,11 @@ def main(argv: list[str] | None = None) -> int:
     for name, text in (("rotate", "Give one account a new PIN (printed once) and sign out its sessions."),
                        ("unlock", "Clear a lockout after too many wrong PINs."),
                        ("disable", "Turn one account off and end its sessions."),
-                       ("set-password", "Set or replace one account's password (typed in, never shown).")):
+                       ("set-password", "Set or replace a password (typed in, never shown). 'all' sets it on every active team account."),
+                       ("set-pin", "Set a PIN you choose (typed in, never shown). 'all' sets it on every active team account.")):
         command = sub.add_parser(name, help=text)
-        command.add_argument("id", help="Account id, sign-in ID (campus@…) or short name (campus).")
+        command.add_argument("id", help="Account id, sign-in ID (campus@…) or short name (campus). "
+                                        "set-password and set-pin also take 'all'.")
     args = parser.parse_args(argv)
     create_all_tables()
     with SessionLocal() as db:
@@ -159,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "list":
             return cmd_list(db)
         handler = {"rotate": cmd_rotate, "unlock": cmd_unlock, "disable": cmd_disable,
-                   "set-password": cmd_set_password}[args.command]
+                   "set-password": cmd_set_password, "set-pin": cmd_set_pin}[args.command]
         return handler(db, args.id)
 
 
