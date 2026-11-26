@@ -74,11 +74,12 @@ describe('adding several records at once', () => {
     const request = answering((form) => outcomes[String(form.get('title'))]());
     const vm = new VaultImportViewModel(request);
     vm.addFiles(Object.keys(outcomes).map((name) => file(`${name}.pdf`)));
-    await vm.start();
+    expect(await vm.start()).toBe(true);
     expect(vm.items.map((item) => [item.state, item.refusal])).toEqual([
-      ['added', null], ['refused', 'type'], ['duplicate', null], ['refused', 'virus'], ['refused', 'offline'], ['refused', 'failed'], ['refused', 'failed'],
+      ['added', null], ['refused', 'type'], ['duplicate', null], ['refused', 'virus'],
+      ['unconfirmed', null], ['unconfirmed', null], ['unconfirmed', null],
     ]);
-    expect(vm.count).toEqual({ waiting: 0, sending: 0, added: 1, duplicate: 1, refused: 5 });
+    expect(vm.count).toEqual({ waiting: 0, sending: 0, added: 1, duplicate: 1, refused: 2, unconfirmed: 3 });
     expect(request).toHaveBeenCalledTimes(7);   // nothing is retried
     // The server's free text is never kept: a refusal is a code the screen words itself.
     expect(JSON.stringify(vm.items.map(({ file: _file, ...rest }) => rest))).not.toMatch(/Security|Cannot connect|Upload a valid/);
@@ -126,7 +127,7 @@ describe('adding several records at once', () => {
     const run = vm.start();
     vm.dispose();
     release({ id: 'doc', category: 'LAB' });
-    await run;
+    expect(await run).toBe(false);
     expect(vm.items[0].state).toBe('sending');
   });
 

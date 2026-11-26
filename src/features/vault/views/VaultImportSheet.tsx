@@ -33,7 +33,6 @@ const REFUSAL: Record<ImportRefusal, MessageKey> = {
   type: 'swt.vault.import.refused.type',
   title: 'swt.vault.import.refused.title',
   virus: 'swt.vault.import.refused.virus',
-  offline: 'swt.vault.import.refused.offline',
   failed: 'swt.vault.import.refused.failed',
 };
 const STATE: Record<ImportState, { label: MessageKey; tone: M2PillTone; icon: SkIconName }> = {
@@ -42,14 +41,15 @@ const STATE: Record<ImportState, { label: MessageKey; tone: M2PillTone; icon: Sk
   added: { label: 'swt.vault.import.state.added', tone: 'positive', icon: 'check-circle' },
   duplicate: { label: 'swt.vault.import.state.duplicate', tone: 'neutral', icon: 'copy' },
   refused: { label: 'swt.vault.import.state.refused', tone: 'attention', icon: 'alert-triangle' },
+  unconfirmed: { label: 'swt.vault.import.state.unconfirmed', tone: 'attention', icon: 'alert-triangle' },
 };
 const isFolder = (value: string): value is ImportFolder => (IMPORT_FOLDERS as readonly string[]).includes(value);
 
 export interface VaultImportSheetProps {
   visible: boolean;
   onClose: () => void;
-  /** Called once a batch has finished and at least one record was added, so the vault can reload. */
-  onAdded?: () => void;
+  /** Reloads the vault after confirmed records or an uncertain upload outcome. */
+  onRefresh?: () => void;
   /** "Adding a lab report to type its values?": the existing report upload. Omitted: no link. */
   onLabReport?: () => void;
   /** Chooses the files (the browser's picker). Tests pass their own. */
@@ -58,7 +58,7 @@ export interface VaultImportSheetProps {
   viewModel?: VaultImportViewModel;
 }
 
-export const VaultImportSheet = observer(function VaultImportSheet({ visible, onClose, onAdded, onLabReport, pick, viewModel }: VaultImportSheetProps) {
+export const VaultImportSheet = observer(function VaultImportSheet({ visible, onClose, onRefresh, onLabReport, pick, viewModel }: VaultImportSheetProps) {
   const t = useT();
   const [vm] = useState(() => viewModel ?? new VaultImportViewModel());
   useEffect(() => () => vm.dispose(), [vm]);
@@ -66,13 +66,13 @@ export const VaultImportSheet = observer(function VaultImportSheet({ visible, on
   const waiting = count.waiting;
   const choose = async () => vm.addFiles(await pick());
   const start = async () => {
-    await vm.start();
-    if (vm.count.added > 0) onAdded?.();
+    if (await vm.start()) onRefresh?.();
   };
   const close = () => { vm.reset(); onClose(); };
 
   const resultLine = (item: ImportItem): string | null => {
     if (item.state === 'refused' && item.refusal) return t(REFUSAL[item.refusal]);
+    if (item.state === 'unconfirmed') return t('swt.vault.import.unconfirmedHelp');
     if ((item.state === 'added' || item.state === 'duplicate') && isFolder(item.category)) {
       return t(item.filedForYou ? 'swt.vault.import.filedForYou' : 'swt.vault.import.addedTo', { folder: t(FOLDER_LABEL[item.category]) });
     }
@@ -103,6 +103,7 @@ export const VaultImportSheet = observer(function VaultImportSheet({ visible, on
             {vm.items.map((item) => {
               const state = STATE[item.state];
               const line = resultLine(item);
+              const attention = item.state === 'refused' || item.state === 'unconfirmed';
               return (
                 <View key={item.key} style={styles.row} testID={`vault-import-row-${item.key}`}>
                   <View style={styles.rowHead}>
@@ -121,7 +122,7 @@ export const VaultImportSheet = observer(function VaultImportSheet({ visible, on
                     <TextField label={t('swt.vault.import.titleLabel')} value={item.title} onChangeText={(next) => vm.setTitle(item.key, next)}
                       maxLength={160} disabled={vm.running} error={item.title.trim() ? undefined : t('swt.vault.import.refused.title')} testID={`vault-import-title-${item.key}`} />
                   ) : null}
-                  {line ? <Text style={[styles.result, item.state === 'refused' && styles.resultRefused]} role={item.state === 'refused' ? 'alert' : undefined}>{line}</Text> : null}
+                  {line ? <Text style={[styles.result, attention && styles.resultRefused]} role={attention ? 'alert' : undefined}>{line}</Text> : null}
                 </View>
               );
             })}
@@ -131,7 +132,9 @@ export const VaultImportSheet = observer(function VaultImportSheet({ visible, on
         {vm.finished ? (
           <View style={styles.stack}>
             <Text style={styles.summary} role="status" testID="vault-import-summary">
-              {t('swt.vault.import.summary', { added: count.added, duplicate: count.duplicate, refused: count.refused })}
+              {t(count.unconfirmed ? 'swt.vault.import.summaryUnconfirmed' : 'swt.vault.import.summary', {
+                added: count.added, duplicate: count.duplicate, refused: count.refused, unconfirmed: count.unconfirmed,
+              })}
             </Text>
             <Button label={t('swt.vault.import.done')} fullWidth onPress={close} testID="vault-import-done" />
             <Button label={t('swt.vault.import.another')} variant="secondary" fullWidth onPress={() => vm.reset()} testID="vault-import-another" />

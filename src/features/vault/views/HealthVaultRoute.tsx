@@ -93,7 +93,7 @@ export function HealthVaultRoute({ wide = false }: { wide?: boolean } = {}): Rea
       <VaultImportSheet
         visible={importing}
         onClose={() => setImporting(false)}
-        onAdded={() => void vm.load()}
+        onRefresh={() => void vm.load()}
         onLabReport={() => navigate('health/report-upload')}
         pick={pickVaultFiles}
       />
