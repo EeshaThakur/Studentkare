@@ -15,6 +15,7 @@ import {
 import type { LandingDestinations } from './landingNativeKit';
 import { skTokens } from '@/theme/tokens/generated/skTokens';
 import { useT } from '@/i18n';
+import { ThemeProvider } from '@/theme/tokens/theme';
 import { ComprehensiveHealthCalculators } from '../../../components/clinical/ComprehensiveHealthCalculators';
 
 const { radius, space } = skTokens;
@@ -56,7 +57,9 @@ export const LandingWellnessNativeView: React.FC<LandingWellnessNativeViewProps>
       </Section>
 
       <Section title={t('landing.wellness.calculatorsLabel')}>
-        <ComprehensiveHealthCalculators initialTool={initialTool} />
+        <ThemeProvider>
+          <ComprehensiveHealthCalculators initialTool={initialTool} />
+        </ThemeProvider>
       </Section>
 
       <Section title={t('landing.wellness.judgmentTitle')}>

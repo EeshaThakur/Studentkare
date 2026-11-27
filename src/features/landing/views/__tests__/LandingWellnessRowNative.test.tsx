@@ -2,8 +2,8 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { translate } from '@/i18n';
-import { ThemeProvider } from '@/theme/tokens/theme';
-import { ComprehensiveHealthCalculators } from '@/components/clinical/ComprehensiveHealthCalculators';
+import { Platform } from 'react-native';
+import { LandingWellnessNativeView } from '../LandingWellnessNativeView';
 import { LandingWellnessRowNative } from '../LandingWellnessRowNative';
 import { WELLNESS_SLIDES } from '../wellnessSlides';
 
@@ -21,14 +21,24 @@ describe('"Check in on yourself" row in the phone app', () => {
   });
 
   it('opens the calculators on the tool that was tapped, with nothing filled in', () => {
-    render(<ThemeProvider><ComprehensiveHealthCalculators initialTool="hydration" /></ThemeProvider>);
+    render(<LandingWellnessNativeView destinations={{}} initialTool="hydration" />);
     expect(screen.getByText(translate('en', 'assist.calc.fluid.title'))).toBeInTheDocument();
     expect(screen.getByText(translate('en', 'assist.calc.empty'))).toBeInTheDocument();
     for (const input of Array.from(document.querySelectorAll('input'))) expect((input as HTMLInputElement).value).toBe('');
   });
 
-  it('falls back to Body and BMI for a tool name it does not know', () => {
-    render(<ThemeProvider><ComprehensiveHealthCalculators initialTool="nonsense" /></ThemeProvider>);
-    expect(screen.getByText(/BODY MASS INDEX \(BMI\)/i)).toBeInTheDocument();
+  it.each([undefined, 'nonsense', 'constructor'])('opens the Android default without browser query parsing (%s)', (initialTool) => {
+    const platform = Object.getOwnPropertyDescriptor(Platform, 'OS');
+    const query = vi.spyOn(URLSearchParams.prototype, 'get').mockImplementation(() => { throw new Error('Not implemented'); });
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+    try {
+      const { unmount } = render(<LandingWellnessNativeView destinations={{}} initialTool={initialTool} />);
+      expect(screen.getByText(/BODY MASS INDEX \(BMI\)/i)).toBeInTheDocument();
+      unmount();
+      expect(query).not.toHaveBeenCalled();
+    } finally {
+      query.mockRestore();
+      if (platform) Object.defineProperty(Platform, 'OS', platform);
+    }
   });
 });

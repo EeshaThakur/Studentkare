@@ -89,6 +89,13 @@ describe('Expanded Clinical Metrics Suite', () => {
       expect(res.heartRateZones?.[0].bpmRange.min).toBe(130); // 60 + 140*0.5 = 130
     });
 
+    it.each([139.9, 140, 160])('preserves the blood-pressure result and suppresses zones for pulse %s at age 80', (restingHeartRateBpm) => {
+      const res = calculateCardioMetrics({ systolicBp: 118, diastolicBp: 76, ageYears: 80, restingHeartRateBpm });
+      expect(res.bpCategory).toBe('optimal');
+      expect(res.isPhysiologicallyValid).toBe(false);
+      expect(res.heartRateZones).toBeUndefined();
+    });
+
     it('fails closed if systolic is less than diastolic', () => {
       const res = calculateCardioMetrics({
         systolicBp: 70,

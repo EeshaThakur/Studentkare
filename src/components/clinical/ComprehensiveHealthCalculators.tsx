@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import { Platform, View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import { useTheme } from '../../theme/tokens/theme';
 import { BodyMetricsCalculator, calcError } from './BodyMetricsCalculator';
+import { parseCalculatorNumber } from './parseCalculatorNumber';
 import {
   calculateSleepMetrics,
   calculateCardioMetrics,
@@ -76,8 +77,12 @@ const TOOL_TABS: Record<string, HealthToolTab> = {
 
 /** The tab a link asked for (`/calculators?tool=hydration`); Body and BMI when it names none. */
 export function toolTabFromSearch(search: string): HealthToolTab {
-  const asked = new URLSearchParams(search).get('tool');
-  return (asked && TOOL_TABS[asked.toLowerCase()]) || 'BODY_BMI';
+  return tabForTool(new URLSearchParams(search).get('tool')) ?? 'BODY_BMI';
+}
+
+function tabForTool(tool: string | null | undefined): HealthToolTab | undefined {
+  const key = tool?.toLowerCase();
+  return key && Object.prototype.hasOwnProperty.call(TOOL_TABS, key) ? TOOL_TABS[key] : undefined;
 }
 
 /** Each tool: its tab, the line under it in the list, its icon (design/icons manifest) and its colour. */
@@ -94,22 +99,19 @@ const THREE_COLUMNS_FROM = 980;
 const SIDE_BY_SIDE_FROM = 620;
 const blank = (...values: string[]) => values.every((value) => !value.trim());
 
-function optionalCardioNumber(value: string): number | undefined {
-  const typed = value.trim();
-  if (!typed) return undefined;
-  return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(typed) ? Number(typed) : Number.NaN;
-}
-
 export function ComprehensiveHealthCalculators({ initialTool }: { /** The tool to open on (the phone app passes it; the web reads `?tool=`). */ initialTool?: string } = {}): React.ReactElement {
   const { tokens } = useTheme();
   const [width, setWidth] = useState(0);
   const wide = width >= THREE_COLUMNS_FROM;
   const beside = width >= SIDE_BY_SIDE_FROM;
   const t = useT();
-  const [activeTab, setActiveTab] = useState<HealthToolTab>(() =>
-    (initialTool && TOOL_TABS[initialTool.toLowerCase()])
-      || toolTabFromSearch(typeof window !== 'undefined' && window.location ? window.location.search ?? '' : ''),
-  );
+  const [activeTab, setActiveTab] = useState<HealthToolTab>(() => {
+    const explicitTab = tabForTool(initialTool);
+    if (explicitTab) return explicitTab;
+    return Platform.OS === 'web' && typeof window !== 'undefined'
+      ? toolTabFromSearch(window.location.search)
+      : 'BODY_BMI';
+  });
 
   // Sleep State
   const [bedHours, setBedHours] = useState('');
@@ -132,26 +134,26 @@ export function ComprehensiveHealthCalculators({ initialTool }: { /** The tool t
   const [isHotClimate, setIsHotClimate] = useState(false);
 
   const sleepReport = calculateSleepMetrics({
-    timeInBedMinutes: parseFloat(bedHours) * 60,
-    totalSleepMinutes: parseFloat(sleepHours) * 60,
+    timeInBedMinutes: (parseCalculatorNumber(bedHours) ?? Number.NaN) * 60,
+    totalSleepMinutes: (parseCalculatorNumber(sleepHours) ?? Number.NaN) * 60,
   });
 
   const cardioReport = calculateCardioMetrics({
-    systolicBp: optionalCardioNumber(sbpStr) ?? Number.NaN,
-    diastolicBp: optionalCardioNumber(dbpStr) ?? Number.NaN,
-    restingHeartRateBpm: optionalCardioNumber(hrStr),
-    ageYears: optionalCardioNumber(cardioAgeStr),
+    systolicBp: parseCalculatorNumber(sbpStr) ?? Number.NaN,
+    diastolicBp: parseCalculatorNumber(dbpStr) ?? Number.NaN,
+    restingHeartRateBpm: parseCalculatorNumber(hrStr),
+    ageYears: parseCalculatorNumber(cardioAgeStr),
   });
 
   const visionReport = calculateVisionErgonomics({
-    dailyScreenHours: parseFloat(screenHoursStr),
-    breakIntervalMinutes: parseFloat(breakMinsStr),
+    dailyScreenHours: parseCalculatorNumber(screenHoursStr) ?? Number.NaN,
+    breakIntervalMinutes: parseCalculatorNumber(breakMinsStr) ?? Number.NaN,
     hasDryEyesOrBlur: hasDryEyes,
   });
 
   const hydrationReport = calculateHydration({
-    weightKg: parseFloat(hydroWeightStr),
-    activityMinutesDaily: parseFloat(activityMinsStr),
+    weightKg: parseCalculatorNumber(hydroWeightStr) ?? Number.NaN,
+    activityMinutesDaily: parseCalculatorNumber(activityMinsStr) ?? Number.NaN,
     isHotClimate,
   });
 
@@ -223,7 +225,7 @@ export function ComprehensiveHealthCalculators({ initialTool }: { /** The tool t
   );
 
   const sleepReady = Boolean(sleepReport.isPhysiologicallyValid && sleepReport.efficiencyBand);
-  const cardioReady = Boolean(cardioReport.isPhysiologicallyValid && cardioReport.bpCategory);
+  const cardioReady = Boolean(cardioReport.bpCategory);
   const visionReady = Boolean(visionReport.isPhysiologicallyValid && visionReport.riskBand);
   const hydrationReady = Boolean(hydrationReport.isPhysiologicallyValid);
 
@@ -298,8 +300,8 @@ export function ComprehensiveHealthCalculators({ initialTool }: { /** The tool t
                   {field('assist.calc.bp.heartRate', 'assist.calc.bp.heartRateSpoken', hrStr, setHrStr, 'number-pad')}
                   {field('assist.calc.age', 'assist.calc.ageSpoken', cardioAgeStr, setCardioAgeStr, 'number-pad')}
                 </>
-              ), blank(sbpStr, dbpStr, hrStr, cardioAgeStr), cardioReady, cardioReport.validationError, // Zones use the person's own age and resting heart rate; the library's stand-in values are never shown.
-              cardioReady && cardioAgeStr.trim() && hrStr.trim() && cardioReport.heartRateZones?.length ? (
+              ), blank(sbpStr, dbpStr, hrStr, cardioAgeStr), cardioReport.isPhysiologicallyValid, cardioReport.validationError,
+              cardioReport.heartRateZones?.length ? (
                 <View>
                   <Text style={[styles.sectionSubtitle, { color: tokens.text }]}>{t('assist.calc.zone.heading', { age: cardioAgeStr })}</Text>
                   <View style={styles.zonesGrid}>

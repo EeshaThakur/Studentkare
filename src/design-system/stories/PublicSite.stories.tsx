@@ -1,4 +1,5 @@
 import React from 'react';
+import { LandingWellnessNativeView } from '@/features/landing/views/LandingWellnessNativeView';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { NewsletterBand, PublicAppBand, PublicAudienceHeader, PublicSiteFooter, PublicSiteHeader, PublicSitePage, PublicTrustBand } from '../public-site';
 
@@ -29,4 +30,11 @@ export const PageFrame: Story = {
       <div style={{ height: 240 }} />
     </PublicSitePage>
   ),
+};
+
+export const WellnessCalculatorAt320: Story = {
+  render: () => <div style={{ maxWidth: 320 }}><LandingWellnessNativeView destinations={{}} /></div>,
+};
+export const WellnessHydrationLink: Story = {
+  render: () => <div style={{ maxWidth: 390 }}><LandingWellnessNativeView destinations={{}} initialTool="hydration" /></div>,
 };
