@@ -10,5 +10,7 @@ export { PublicAppBand } from './PublicAppBand';
 ;
 export { PublicSitePage } from './PublicSitePage';
 ;
+export { PublicSiteSession, usePublicSignedIn } from './PublicSiteSession';
+;
 export {    publishedUrl } from './publicSiteNav';
 ;

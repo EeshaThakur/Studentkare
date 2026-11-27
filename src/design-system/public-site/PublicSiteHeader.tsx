@@ -12,6 +12,7 @@ import {
   type PublicLink,
   type PublicNavId,
 } from './publicSiteNav';
+import { usePublicSignedIn } from './PublicSiteSession';
 import './public-site.css';
 
 /** "Student Kare", with "Kare" in the serif italic (DESIGN.md §3, Type). */
@@ -66,6 +67,10 @@ function NavLinks({ items, current, label }: { items: ReadonlyArray<PublicLink &
  */
 export function PublicSiteHeader({ current, variant = 'full' }: PublicSiteHeaderProps): React.ReactElement {
   const t = useT();
+  // A signed-in student gets a way back into the app, never "Sign in".
+  const signedIn = usePublicSignedIn();
+  const entryHref = signedIn ? PUBLIC_ROUTES.app : PUBLIC_ROUTES.signIn;
+  const entryLabel = t(signedIn ? 'landing.home.openApp' : 'landing.home.signIn');
   if (variant === 'compact') {
     return (
       <div className="sk-psite">
@@ -74,8 +79,8 @@ export function PublicSiteHeader({ current, variant = 'full' }: PublicSiteHeader
             <BrandLink size={30} />
             <NavLinks items={PUBLIC_NAV} current={current} label={t('landing.home.navAria')} />
             <span className="sk-psite-spacer" />
-            <a className="sk-psite-textlink" href={PUBLIC_ROUTES.signIn}>
-              {t('landing.home.signIn')}
+            <a className="sk-psite-textlink" href={entryHref}>
+              {entryLabel}
             </a>
           </div>
         </header>
@@ -103,9 +108,9 @@ export function PublicSiteHeader({ current, variant = 'full' }: PublicSiteHeader
 
           <span className="sk-psite-spacer" />
 
-          <a className="sk-psite-btn" href={PUBLIC_ROUTES.signIn}>
+          <a className="sk-psite-btn" href={entryHref}>
             <Icon name="user-6" size={16} />
-            <span className="sk-psite-btn__label">{t('landing.home.signIn')}</span>
+            <span className="sk-psite-btn__label">{entryLabel}</span>
           </a>
           <a className="sk-psite-iconbtn" href={PUBLIC_ROUTES.cart} aria-label={t('landing.home.cart')}>
             <Icon name="shopping-bag" size={17} />

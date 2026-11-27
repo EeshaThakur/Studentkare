@@ -5,7 +5,7 @@ import { AccessibilityInfo } from 'react-native';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyPublicConfig, resetPublicConfig } from '@/data/services/config';
-import { NewsletterBand, PublicSiteFooter, PublicSiteHeader, newsletterAddress, publishedUrl } from '..';
+import { NewsletterBand, PublicSiteFooter, PublicSiteHeader, PublicSiteSession, newsletterAddress, publishedUrl } from '..';
 import { CanvasImage, CanvasVideo } from '../../art';
 import { ART_CREDIT } from '../publicSiteNav';
 
@@ -35,6 +35,16 @@ afterEach(() => {
 });
 
 describe('PublicSiteHeader', () => {
+  it('offers "Sign in" to a visitor and "Open my app" to a signed-in student', () => {
+    const { unmount } = render(<PublicSiteHeader current="training" variant="compact" />);
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    expect(screen.queryByRole('link', { name: 'Open my app' })).toBeNull();
+    unmount();
+    render(<PublicSiteSession signedIn><PublicSiteHeader current="training" variant="compact" /></PublicSiteSession>);
+    expect(screen.getByRole('link', { name: 'Open my app' })).toHaveAttribute('href', '/health');
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+  });
+
   it('marks only the current page in the ten-item nav', () => {
     render(<PublicSiteHeader current="labTests" />);
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
