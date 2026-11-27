@@ -3,6 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-nativ
 import { useTheme } from '../../theme/tokens/theme';
 import { Card } from '../Card';
 import { Badge } from '../Badge';
+import { parseCalculatorNumber } from './parseCalculatorNumber';
 import {
   calculateBodyMetrics,
   BiologicalSex,
@@ -103,10 +104,10 @@ export function BodyMetricsCalculator({
   const [waistStr, setWaistStr] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const parsedHeight = parseFloat(heightStr);
-  const parsedWeight = parseFloat(weightStr);
-  const parsedAge = ageStr.trim() ? parseFloat(ageStr) : undefined;
-  const parsedWaist = waistStr.trim() ? parseFloat(waistStr) : undefined;
+  const parsedHeight = parseCalculatorNumber(heightStr) ?? Number.NaN;
+  const parsedWeight = parseCalculatorNumber(weightStr) ?? Number.NaN;
+  const parsedAge = parseCalculatorNumber(ageStr);
+  const parsedWaist = parseCalculatorNumber(waistStr);
 
   const report: BodyMetricsReport = useMemo(() => {
     if (!Number.isFinite(parsedHeight) || !Number.isFinite(parsedWeight)) {

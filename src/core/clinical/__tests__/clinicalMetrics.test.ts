@@ -63,6 +63,12 @@ describe('Expanded Clinical Metrics Suite', () => {
       expect(res.bpCategory).toBe('stage1'); // DBP 80 is Stage 1 threshold
     });
 
+    it.each([[140, 85], [135, 90], [140, 59]])(
+      'prioritizes the higher band when either value meets the Stage 2 threshold (%s/%s)', (systolicBp, diastolicBp) => {
+        expect(calculateCardioMetrics({ systolicBp, diastolicBp }).bpCategory).toBe('stage2');
+      },
+    );
+
     it('classifies optimal blood pressure (<120 / <80)', () => {
       const res = calculateCardioMetrics({
         systolicBp: 115,
@@ -81,6 +87,13 @@ describe('Expanded Clinical Metrics Suite', () => {
       expect(res.maxHeartRateBpm).toBe(200);
       expect(res.heartRateZones).toHaveLength(4);
       expect(res.heartRateZones?.[0].bpmRange.min).toBe(130); // 60 + 140*0.5 = 130
+    });
+
+    it.each([139.9, 140, 160])('preserves the blood-pressure result and suppresses zones for pulse %s at age 80', (restingHeartRateBpm) => {
+      const res = calculateCardioMetrics({ systolicBp: 118, diastolicBp: 76, ageYears: 80, restingHeartRateBpm });
+      expect(res.bpCategory).toBe('optimal');
+      expect(res.isPhysiologicallyValid).toBe(false);
+      expect(res.heartRateZones).toBeUndefined();
     });
 
     it('fails closed if systolic is less than diastolic', () => {

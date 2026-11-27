@@ -186,9 +186,10 @@
 /* "Check in on yourself": one banner, five slides (LandingWellnessSlides.tsx). */
 .lh-check__head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sk-space-20); flex-wrap: wrap; }
 .sk-psite-page .lh-check__sub { margin: 0; font-size: 14.5px; line-height: 21px; font-weight: 500; color: var(--sk-color-text-2); }
-.lh-check__controls { display: flex; align-items: center; gap: var(--sk-space-10); }
+.lh-check__controls { display: flex; align-items: center; gap: var(--sk-space-10); flex-wrap: wrap; }
+.lh-check__arrows { display: flex; gap: var(--sk-space-10); }
 .lh-check__dots { display: flex; align-items: center; margin-right: var(--sk-space-6); }
-.sk-psite-page .lh-check__dot { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: var(--sk-size-touch-target); padding: 0 var(--sk-space-4); border: 0; background: transparent; cursor: pointer; }
+.sk-psite-page .lh-check__dot { display: inline-flex; align-items: center; justify-content: center; min-width: var(--sk-size-touch-target); height: var(--sk-size-touch-target); padding: 0 var(--sk-space-4); border: 0; background: transparent; cursor: pointer; }
 .lh-check__dot span { display: block; width: 8px; height: 8px; border-radius: var(--sk-radius-full); background: var(--sk-color-rule); transition: width 0.25s ease, background-color 0.25s ease; }
 .lh-check__dot--on span { width: 26px; background: var(--sk-color-action); }
 .sk-psite-page .lh-check__dot:focus-visible, .sk-psite-page .lh-check__btn:focus-visible { outline: 3px solid var(--sk-color-action); outline-offset: 2px; border-radius: var(--sk-radius-full); }

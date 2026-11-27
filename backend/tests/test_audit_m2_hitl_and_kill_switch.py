@@ -38,8 +38,11 @@ def test_the_super_admin_reads_them(harness):  # noqa: F811
 def test_the_kill_switch_is_persisted_and_stops_every_model_call(harness, monkeypatch):  # noqa: F811
     client, factory, codes = harness
     calls = []
+    embeddings = []
     monkeypatch.setattr(llm_gateway, "_transport", lambda prompt, system, **kw: calls.append(prompt) or "ok")
+    monkeypatch.setattr(llm_gateway, "_embed_transport", lambda text, **kw: embeddings.append(text) or [1.0])
     monkeypatch.setattr(llm_gateway, "is_configured", lambda: True)
+    monkeypatch.setattr(llm_gateway, "embeddings_configured", lambda: True)
     # setting() without a session reads through the app's own session factory.
     monkeypatch.setattr("services.db_sql.SessionLocal", factory)
     R.reset_cache()
@@ -48,6 +51,7 @@ def test_the_kill_switch_is_persisted_and_stops_every_model_call(harness, monkey
 
     rule = next(iter(llm_gateway.CONSTITUTION_RULES))
     assert llm_gateway.invoke("hello there", rule_id=rule) == "ok"
+    assert llm_gateway.embed("hello there") == [1.0]
 
     assert client.post("/api/v1/ops/kill-switch", headers=headers).status_code == 200
     with factory() as db:
@@ -56,11 +60,14 @@ def test_the_kill_switch_is_persisted_and_stops_every_model_call(harness, monkey
         assert db.query(M.SettingOverrideHistory).filter_by(key="ai.kill_switch_active").count() == 1
     # A fresh process (cache emptied) still sees it.
     R.reset_cache()
-    with pytest.raises(llm_gateway.ModelUnavailable):
+    with pytest.raises(llm_gateway.KillSwitchActive):
         llm_gateway.invoke("hello again", rule_id=rule)
-    assert calls == ["hello there"]
+    with pytest.raises(llm_gateway.KillSwitchActive):
+        llm_gateway.embed("hello again")
+    assert calls == embeddings == ["hello there"]
 
     assert client.post("/api/v1/ops/kill-switch/reset", headers=headers).status_code == 200
     R.reset_cache()
     assert llm_gateway.invoke("back", rule_id=rule) == "ok"
+    assert llm_gateway.embed("back") == [1.0]
     R.reset_cache()

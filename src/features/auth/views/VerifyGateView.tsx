@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import { useNavigate } from '@/core/navigation';
 import { usePhoneFrame } from '@/design-system/navigation/usePhoneFrame';
 import { CrisisLinks } from '@/design-system';
+import { useAuth } from '@/data/contexts/AuthContext';
+import { authReturnSearch } from '@/core/routing/returnPath';
 import { VerifyGateRoute } from './VerifyGateCard';
 import './verify-gate.css';
 
@@ -23,6 +25,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [role="button"], [role="link
 export function VerifyGateView({ onClose }: VerifyGateViewProps): React.ReactElement {
   const go = useNavigate();
   const phone = usePhoneFrame();
+  const auth = useAuth();
   const dialog = useRef<HTMLDivElement>(null);
   const close = onClose ?? (() => go('/health'));
 
@@ -51,9 +54,11 @@ export function VerifyGateView({ onClose }: VerifyGateViewProps): React.ReactEle
       <div ref={dialog} className="sk-gate__dialog" role="dialog" aria-modal="true" aria-labelledby="verify-gate-title" tabIndex={-1}>
         {phone ? <span className="sk-gate__grip" aria-hidden="true" /> : null}
         <VerifyGateRoute
+          key={auth.user?.id ?? auth.status}
           wide={!phone}
+          session={{ status: auth.status, retry: auth.refresh }}
           links={{
-            finish: () => go('/verify'),
+            finish: () => go(auth.status === 'anonymous' ? `/login${authReturnSearch('verify', null)}` : '/verify'),
             notNow: close,
             always: {
               crisis: () => go('/crisis'),

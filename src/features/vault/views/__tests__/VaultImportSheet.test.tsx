@@ -17,11 +17,11 @@ type Request = ConstructorParameters<typeof VaultImportViewModel>[0];
 function open(files: PickedVaultFile[], answer: (form: FormData) => Promise<unknown>) {
   const request = vi.fn((_path: string, options?: RequestInit) => answer(options?.body as FormData));
   const vm = new VaultImportViewModel(request as unknown as Request);
-  const onAdded = vi.fn();
+  const onRefresh = vi.fn();
   const onLabReport = vi.fn();
   const onClose = vi.fn();
-  render(<ThemeProvider><VaultImportSheet visible onClose={onClose} onAdded={onAdded} onLabReport={onLabReport} pick={async () => files} viewModel={vm} /></ThemeProvider>);
-  return { vm, request, onAdded, onLabReport, onClose };
+  render(<ThemeProvider><VaultImportSheet visible onClose={onClose} onRefresh={onRefresh} onLabReport={onLabReport} pick={async () => files} viewModel={vm} /></ThemeProvider>);
+  return { vm, request, onRefresh, onLabReport, onClose };
 }
 
 beforeEach(() => { invalidateSessionScope(); setSessionAccount('synthetic-A'); });
@@ -44,7 +44,7 @@ describe('the vault upload sheet', () => {
       'My prescription': async () => ({ id: '2', duplicate: true, category: 'PRESCRIPTION', filedForYou: false }),
       'notes': async () => { throw new ApiError('Upload a valid PDF, PNG, JPEG, or Word (.docx) file.', 422); },
     };
-    const { vm, request, onAdded } = open([file('cbc_march.pdf'), file('IMG_0042.jpg', 900, 'image/jpeg'), file('notes.docx', 800, '')], (form) => answers[String(form.get('title'))]());
+    const { vm, request, onRefresh } = open([file('cbc_march.pdf'), file('IMG_0042.jpg', 900, 'image/jpeg'), file('notes.docx', 800, '')], (form) => answers[String(form.get('title'))]());
     fireEvent.click(screen.getByTestId('vault-import-choose'));
     await waitFor(() => expect(vm.items).toHaveLength(3));
     expect(screen.getAllByText(en('swt.vault.import.state.waiting'))).toHaveLength(3);
@@ -56,19 +56,33 @@ describe('the vault upload sheet', () => {
     expect(screen.getByText(en('swt.vault.import.filedForYou', { folder: en('swt.vault.type.LAB') }))).toBeInTheDocument();
     expect(screen.getByText(en('swt.vault.import.addedTo', { folder: en('swt.vault.type.PRESCRIPTION') }))).toBeInTheDocument();
     expect(screen.getByRole('alert').textContent).toBe(en('swt.vault.import.refused.type'));
-    expect(onAdded).toHaveBeenCalledTimes(1);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
     // The server's own message is never shown.
     expect(document.body.textContent).not.toMatch(/Upload a valid PDF/);
   });
 
-  it('does not reload the vault when nothing was added', async () => {
-    const { vm, onAdded } = open([file('a.pdf')], async () => { throw new ApiError('', 500); });
+  it('does not reload the vault after a confirmed refusal', async () => {
+    const { vm, onRefresh } = open([file('a.pdf')], async () => { throw new ApiError('', 422); });
     fireEvent.click(screen.getByTestId('vault-import-choose'));
     await waitFor(() => expect(vm.items).toHaveLength(1));
     fireEvent.click(screen.getByTestId('vault-import-start'));
     await waitFor(() => expect(vm.finished).toBe(true));
-    expect(onAdded).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toBe(en('swt.vault.import.refused.failed'));
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(en('swt.vault.import.refused.type'));
+  });
+
+  it('refreshes after a lost response even without an acknowledged addition', async () => {
+    const { vm, request, onRefresh } = open([file('a.pdf')], async () => { throw new ApiError('', 0); });
+    fireEvent.click(screen.getByTestId('vault-import-choose'));
+    await waitFor(() => expect(vm.items).toHaveLength(1));
+    fireEvent.click(screen.getByTestId('vault-import-start'));
+    await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(en('swt.vault.import.state.unconfirmed'))).toBeInTheDocument();
+    expect(screen.getByRole('alert').textContent).toBe(en('swt.vault.import.unconfirmedHelp'));
+    expect(screen.getByTestId('vault-import-summary').textContent).toBe(en('swt.vault.import.summaryUnconfirmed', {
+      added: 0, duplicate: 0, refused: 0, unconfirmed: 1,
+    }));
   });
 
   it('lets a waiting file be removed, and keeps the lab report upload one tap away', async () => {
@@ -84,7 +98,7 @@ describe('the vault upload sheet', () => {
 
   it('draws only icons from the kit and has every line in Telugu and Hindi', () => {
     for (const icon of ['upload', 'file-text', 'clock', 'check-circle', 'copy', 'alert-triangle', 'x', 'sparkles']) expect(Object.keys(skIcons)).toContain(icon);
-    const keys = ['title', 'sub', 'auto', 'autoHelp', 'pickHelp', 'choose', 'start', 'summary', 'filedForYou', 'state.added', 'state.duplicate', 'state.refused', 'refused.virus', 'refused.offline', 'badge'] as const;
+    const keys = ['title', 'sub', 'auto', 'autoHelp', 'pickHelp', 'choose', 'start', 'summary', 'filedForYou', 'state.added', 'state.duplicate', 'state.refused', 'refused.virus', 'state.unconfirmed', 'summaryUnconfirmed', 'unconfirmedHelp', 'badge'] as const;
     for (const key of keys) {
       for (const locale of ['te', 'hi'] as const) expect(translate(locale, `swt.vault.import.${key}`)).not.toBe(translate('en', `swt.vault.import.${key}`));
     }

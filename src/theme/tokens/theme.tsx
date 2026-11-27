@@ -1,4 +1,5 @@
 import React, { createContext, useContext, ReactNode } from 'react';
+import { Platform } from 'react-native';
 import { lightTokens, darkTokens, typography, spacing, radius, shadows, ThemeTokens } from './tokens';
 import { InterfaceProvider } from '../providers/InterfaceProvider';
 import type { SkColorScheme } from './generated/skTokens';
@@ -62,13 +63,15 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [preference, setPreference] = React.useState<ThemePreference>(readPreference);
+export const ThemeProvider: React.FC<{ children: ReactNode; nativeMode?: ThemeMode }> = ({ children, nativeMode }) => {
+  const [preference, setPreference] = React.useState<ThemePreference>(() =>
+    Platform.OS === 'web' ? readPreference() : nativeMode ?? DEFAULT_THEME_PREFERENCE,
+  );
   const [systemDark, setSystemDark] = React.useState<boolean>(systemPrefersDark);
 
   // Follow the device setting live while the preference is 'system'.
   React.useEffect(() => {
-    if (preference !== 'system' || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    if (Platform.OS !== 'web' || preference !== 'system' || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
     const query = window.matchMedia('(prefers-color-scheme: dark)');
     const update = () => setSystemDark(query.matches);
     update();
@@ -89,7 +92,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   React.useEffect(() => {
-    if (typeof document !== 'undefined') {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
       const root = document.documentElement;
       root.setAttribute('data-theme', mode);
       root.className = mode;
@@ -139,7 +142,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         isDark,
       }}
     >
-      <InterfaceProvider>{children}</InterfaceProvider>
+      {Platform.OS === 'web' ? <InterfaceProvider>{children}</InterfaceProvider> : children}
     </ThemeContext.Provider>
   );
 };

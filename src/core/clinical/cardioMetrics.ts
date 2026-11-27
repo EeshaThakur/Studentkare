@@ -15,6 +15,9 @@ export interface CardioInput {
   ageYears?: number;
 }
 
+const STAGE2_SYSTOLIC_MIN_MMHG = 140;
+const STAGE2_DIASTOLIC_MIN_MMHG = 90;
+
 export type BloodPressureCategory = 'optimal' | 'elevated' | 'stage1' | 'stage2' | 'hypotensive';
 
 interface HeartRateZone {
@@ -36,8 +39,9 @@ export interface CardioMetricsReport {
   heartRateZones?: HeartRateZone[];
 }
 
-function validateCardioInputs(input: CardioInput): { valid: boolean; error?: string } {
-  const { systolicBp, diastolicBp, restingHeartRateBpm, ageYears } = input;
+type CardioValidation = { valid: true } | { valid: false; error: string };
+
+function validateBloodPressure({ systolicBp, diastolicBp }: CardioInput): CardioValidation {
 
   if (!Number.isFinite(systolicBp) || systolicBp < 60 || systolicBp > 280) {
     return { valid: false, error: 'Systolic blood pressure must be between 60 mmHg and 280 mmHg.' };
@@ -48,6 +52,10 @@ function validateCardioInputs(input: CardioInput): { valid: boolean; error?: str
   if (systolicBp <= diastolicBp) {
     return { valid: false, error: 'Systolic pressure must be greater than diastolic pressure.' };
   }
+  return { valid: true };
+}
+
+function validateExerciseInputs({ restingHeartRateBpm, ageYears }: CardioInput): CardioValidation {
   if (restingHeartRateBpm !== undefined) {
     if (!Number.isFinite(restingHeartRateBpm) || restingHeartRateBpm < 30 || restingHeartRateBpm > 220) {
       return { valid: false, error: 'Resting heart rate must be between 30 bpm and 220 bpm.' };
@@ -62,15 +70,15 @@ function validateCardioInputs(input: CardioInput): { valid: boolean; error?: str
 }
 
 export function calculateCardioMetrics(input: CardioInput): CardioMetricsReport {
-  const validation = validateCardioInputs(input);
+  const validation = validateBloodPressure(input);
   if (!validation.valid) {
     return {
       isPhysiologicallyValid: false,
-      validationError: validation.error ?? 'Invalid cardiovascular inputs.',
+      validationError: validation.error,
     };
   }
 
-  const { systolicBp, diastolicBp, restingHeartRateBpm = 72, ageYears = 20 } = input;
+  const { systolicBp, diastolicBp, restingHeartRateBpm, ageYears } = input;
 
   // MAP = (2 * DBP + SBP) / 3
   const rawMap = (2 * diastolicBp + systolicBp) / 3;
@@ -84,7 +92,11 @@ export function calculateCardioMetrics(input: CardioInput): CardioMetricsReport 
   let bpCategoryDisplay: string;
   let clinicalContext: string;
 
-  if (systolicBp < 90 || diastolicBp < 60) {
+  if (systolicBp >= STAGE2_SYSTOLIC_MIN_MMHG || diastolicBp >= STAGE2_DIASTOLIC_MIN_MMHG) {
+    bpCategory = 'stage2';
+    bpCategoryDisplay = `Stage 2 Hypertension (≥${STAGE2_SYSTOLIC_MIN_MMHG} or ≥${STAGE2_DIASTOLIC_MIN_MMHG} mmHg)`;
+    clinicalContext = 'Significantly elevated resting pressure. Campus clinic evaluation advised.';
+  } else if (systolicBp < 90 || diastolicBp < 60) {
     bpCategory = 'hypotensive';
     bpCategoryDisplay = 'Low Blood Pressure (Hypotension)';
     clinicalContext = 'Sub-typical perfusion pressure. Hydrate and check posture/dizziness symptoms.';
@@ -96,19 +108,33 @@ export function calculateCardioMetrics(input: CardioInput): CardioMetricsReport 
     bpCategory = 'elevated';
     bpCategoryDisplay = 'Elevated Blood Pressure (120–129/<80 mmHg)';
     clinicalContext = 'Pre-hypertensive range. Periodic campus health station follow-up recommended.';
-  } else if (systolicBp <= 139 || (diastolicBp >= 80 && diastolicBp <= 89)) {
+  } else {
     bpCategory = 'stage1';
     bpCategoryDisplay = 'Stage 1 Hypertension (130–139 or 80–89 mmHg)';
     clinicalContext = 'Outside typical range. Flagged for verification with manual clinic sphygmomanometer.';
-  } else {
-    bpCategory = 'stage2';
-    bpCategoryDisplay = 'Stage 2 Hypertension (≥140 or ≥90 mmHg)';
-    clinicalContext = 'Significantly elevated resting pressure. Campus clinic evaluation advised.';
   }
 
-  // Karvonen Heart Rate Zones
+  const bloodPressureReport = {
+    isPhysiologicallyValid: true,
+    meanArterialPressureMmHg,
+    pulsePressureMmHg,
+    bpCategory,
+    bpCategoryDisplay,
+    clinicalContext,
+  };
+
+  const exercise = validateExerciseInputs(input);
+  if (!exercise.valid) {
+    return { ...bloodPressureReport, isPhysiologicallyValid: false, validationError: exercise.error };
+  }
+  if (restingHeartRateBpm === undefined || ageYears === undefined) return bloodPressureReport;
+
+  // Karvonen zones require a positive difference between maximum and resting heart rate.
   const maxHeartRateBpm = 220 - ageYears;
-  const hrReserve = Math.max(0, maxHeartRateBpm - restingHeartRateBpm);
+  const hrReserve = maxHeartRateBpm - restingHeartRateBpm;
+  if (hrReserve <= 0) {
+    return { ...bloodPressureReport, isPhysiologicallyValid: false };
+  }
 
   const calculateZoneBpm = (intensity: number) =>
     Math.round(restingHeartRateBpm + hrReserve * intensity);
@@ -135,19 +161,13 @@ export function calculateCardioMetrics(input: CardioInput): CardioMetricsReport 
     {
       name: 'Zone 4: Anaerobic Peak',
       intensityRange: '85% – 100%',
-      bpmRange: { min: calculateZoneBpm(0.85), max: maxHeartRateBpm },
+      bpmRange: { min: calculateZoneBpm(0.85), max: calculateZoneBpm(1) },
       purpose: 'Maximum exertion interval training (short bursts only).',
     },
   ];
 
-  return {
-    isPhysiologicallyValid: true,
-    meanArterialPressureMmHg,
-    pulsePressureMmHg,
-    bpCategory,
-    bpCategoryDisplay,
-    clinicalContext,
-    maxHeartRateBpm,
-    heartRateZones,
-  };
+  if (heartRateZones.some(({ bpmRange }) => bpmRange.min >= bpmRange.max)) {
+    return { ...bloodPressureReport, isPhysiologicallyValid: false };
+  }
+  return { ...bloodPressureReport, maxHeartRateBpm, heartRateZones };
 }

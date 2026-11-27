@@ -33,15 +33,27 @@ describe('ComprehensiveHealthCalculators Component Suite', () => {
     expect(screen.getAllByText(/ESTIMATED DAILY FLUID/i)[0]).toBeInTheDocument();
   });
 
-  it('never labels a single blood-pressure reading as a diagnosis', () => {
-    render(<ThemeProvider><ComprehensiveHealthCalculators /></ThemeProvider>);
-    fireEvent.click(screen.getByText(/Cardio & Vitals/i));
+  it.each([['150', '95'], ['150', '85'], ['135', '95']])(
+    'shows the very-high guidance for %s/%s without labeling the reading as a diagnosis', (systolic, diastolic) => {
+      render(<ThemeProvider><ComprehensiveHealthCalculators /></ThemeProvider>);
+      fireEvent.click(screen.getByText(/Cardio & Vitals/i));
+      fireEvent.change(screen.getByLabelText(/Systolic blood pressure/i), { target: { value: systolic } });
+      fireEvent.change(screen.getByLabelText(/Diastolic blood pressure/i), { target: { value: diastolic } });
+      const text = document.body.textContent ?? '';
+      expect(text).toMatch(/Well above the usual range/);
+      expect(text).not.toMatch(/hypertension|stage 2/i);
+      expect(text).toMatch(/call 112/i);
+    },
+  );
+
+  it('keeps the entered blood-pressure guidance when pulse validation fails', () => {
+    render(<ThemeProvider><ComprehensiveHealthCalculators initialTool="vitals" /></ThemeProvider>);
     fireEvent.change(screen.getByLabelText(/Systolic blood pressure/i), { target: { value: '150' } });
-    fireEvent.change(screen.getByLabelText(/Diastolic blood pressure/i), { target: { value: '95' } });
-    const text = document.body.textContent ?? '';
-    expect(text).toMatch(/Well above the usual range/);
-    expect(text).not.toMatch(/hypertension|stage 2/i);
-    expect(text).toMatch(/call 112/i);
+    fireEvent.change(screen.getByLabelText(/Diastolic blood pressure/i), { target: { value: '85' } });
+    fireEvent.change(screen.getByLabelText(/Resting heart rate/i), { target: { value: '0' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/Resting heart rate/i);
+    expect(screen.getByTestId('calc-answer')).toHaveTextContent(/Well above the usual range/);
+    expect(screen.getByTestId('calc-answer')).toHaveTextContent(/call 112/i);
   });
 
   it('makes no ICMR attribution it cannot back', () => {
@@ -73,6 +85,16 @@ describe('ComprehensiveHealthCalculators Component Suite', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     // 62 × 35 ml + 30 min × 12 ml (no heat) = 2.53 L
     expect(screen.getByTestId('calc-answer').textContent).toMatch(/2\.5/);
+    for (const [label, invalid, valid] of [
+      [/Weight in kilograms/i, '62xyz', '62'],
+      [/Exercise/i, '30mins', '30'],
+    ] as const) {
+      const input = screen.getByLabelText(label);
+      fireEvent.change(input, { target: { value: invalid } });
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.getByTestId('calc-answer')).not.toHaveTextContent(/litres/);
+      fireEvent.change(input, { target: { value: valid } });
+    }
     fireEvent.change(screen.getByLabelText(/Weight in kilograms/i), { target: { value: '400' } });
     expect(screen.getByRole('alert').textContent).toMatch(/Weight must be between/i);
     expect(screen.getByTestId('calc-answer').textContent).not.toMatch(/litres/);
@@ -83,10 +105,21 @@ describe('ComprehensiveHealthCalculators Component Suite', () => {
     fireEvent.click(screen.getByText(/Cardio & Vitals/i));
     fireEvent.change(screen.getByLabelText(/Systolic blood pressure/i), { target: { value: '118' } });
     fireEvent.change(screen.getByLabelText(/Diastolic blood pressure/i), { target: { value: '76' } });
-    expect(document.body.textContent).not.toMatch(/\d bpm/);
+    expect(screen.queryByText(/heart-rate zones for exercise/i)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Age in years/i), { target: { value: '30' } });
-    expect(document.body.textContent).not.toMatch(/\d bpm/);
+    expect(screen.queryByText(/heart-rate zones for exercise/i)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Resting heart rate/i), { target: { value: '70' } });
-    expect(document.body.textContent).toMatch(/\d bpm/);
+    expect(screen.getByText(/heart-rate zones for exercise/i)).toBeInTheDocument();
+
+    const pulse = screen.getByLabelText(/Resting heart rate/i);
+    for (const value of ['0', '70oops']) {
+      fireEvent.change(pulse, { target: { value } });
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.queryByText(/heart-rate zones for exercise/i)).not.toBeInTheDocument();
+    }
+    fireEvent.change(pulse, { target: { value: '70' } });
+    fireEvent.change(screen.getByLabelText(/Age in years/i), { target: { value: '0' } });
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(/heart-rate zones for exercise/i)).not.toBeInTheDocument();
   });
 });

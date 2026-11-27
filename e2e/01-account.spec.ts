@@ -78,4 +78,16 @@ test.describe('creating an account and signing in', () => {
     await expect(page).toHaveURL(/\/orders$/);
     expect(await sessionUser(page)).toMatchObject({ email: MEMBER });
   });
+
+  test('a signed-out Records link returns to the requested tab after sign-in', async ({ page }) => {
+    const student = 'records-tab-return@example.test';
+    await signUp(page, student, 'Records Return Student');
+    await expect.poll(() => sessionUser(page)).toMatchObject({ email: student });
+    await page.context().clearCookies();
+    await page.goto('/records?tab=prescriptions');
+    await expect(page).toHaveURL(/\/login\?next=records&tab=prescriptions$/);
+    await signIn(page, student, true);
+    await expect(page).toHaveURL(/\/records\?tab=prescriptions$/);
+    await expect(page.getByRole('tab', { name: 'Prescriptions' })).toHaveAttribute('aria-selected', 'true');
+  });
 });

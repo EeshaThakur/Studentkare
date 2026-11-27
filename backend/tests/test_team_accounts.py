@@ -148,6 +148,71 @@ def test_command_line_create_and_rotate(team, capsys, monkeypatch):
     assert new_pin not in capsys.readouterr().out
 
 
+def _typing(monkeypatch, cli, *answers):
+    """Answers the command's hidden prompts in order, the way a person types them."""
+    typed = iter(answers)
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _prompt="": next(typed))
+
+
+def test_command_line_sets_one_chosen_pin_and_password_on_every_account(team, capsys, monkeypatch):
+    client, factory, _codes, pins = team
+    from scripts import team_accounts as cli
+    monkeypatch.setattr(cli, "SessionLocal", factory)
+    monkeypatch.setattr(cli, "create_all_tables", lambda: None)
+    chosen_pin, password = "480915", "Quiet-Harbour-Lamp-42"
+
+    _typing(monkeypatch, cli, chosen_pin, chosen_pin)
+    assert cli.main(["set-pin", "all"]) == 0
+    _typing(monkeypatch, cli, password, password)
+    assert cli.main(["set-password", "all"]) == 0
+    printed = capsys.readouterr()
+    # Neither secret is ever printed, and neither is in an audit row.
+    assert chosen_pin not in printed.out + printed.err and password not in printed.out + printed.err
+    with factory() as db:
+        accounts = db.scalars(select(M.Account).where(M.Account.is_team_account.is_(True))).all()
+        assert len(accounts) == len(pins) >= 8
+        for account in accounts:
+            assert T.verify_pin(chosen_pin, db.get(M.StaffPinCredential, account.id).pin_hash)
+            assert T.verify_pin(password, db.get(M.AccountPassword, account.id).password_hash)
+        chosen = db.scalars(select(M.WorkflowAudit).where(M.WorkflowAudit.action == "TEAM_ACCOUNT_PIN_CHOSEN")).all()
+        assert len(chosen) == len(accounts)
+        assert all(chosen_pin not in str(row.__dict__) for row in chosen)
+    # The old random PIN no longer works; the chosen one does.
+    lab = tid("lab")
+    assert pin_in(client, lab, pins[lab]).status_code in (401, 403)
+    assert pin_in(client, lab, chosen_pin).status_code == 200
+
+
+@pytest.mark.parametrize("pin", ["121212", "123456", "000000", "12345", "abcdef"])
+def test_command_line_refuses_an_easy_or_malformed_chosen_pin(team, capsys, monkeypatch, pin):
+    _client, factory, _codes, pins = team
+    from scripts import team_accounts as cli
+    monkeypatch.setattr(cli, "SessionLocal", factory)
+    monkeypatch.setattr(cli, "create_all_tables", lambda: None)
+    _typing(monkeypatch, cli, pin, pin)
+    assert cli.main(["set-pin", "all"]) == 1
+    assert "refused" in capsys.readouterr().err
+    with factory() as db:
+        lab = T.team_account(db, "lab")
+        assert T.verify_pin(pins[lab.identifier], db.get(M.StaffPinCredential, lab.id).pin_hash)
+
+
+def test_command_line_changes_nothing_when_the_two_entries_differ(team, capsys, monkeypatch):
+    _client, factory, _codes, pins = team
+    from scripts import team_accounts as cli
+    monkeypatch.setattr(cli, "SessionLocal", factory)
+    monkeypatch.setattr(cli, "create_all_tables", lambda: None)
+    _typing(monkeypatch, cli, "480915", "480916")
+    assert cli.main(["set-pin", "lab"]) == 1
+    _typing(monkeypatch, cli, "Quiet-Harbour-Lamp-42", "Quiet-Harbour-Lamp-43")
+    assert cli.main(["set-password", "all"]) == 1
+    assert capsys.readouterr().err.count("don't match") == 2
+    with factory() as db:
+        lab = T.team_account(db, "lab")
+        assert T.verify_pin(pins[lab.identifier], db.get(M.StaffPinCredential, lab.id).pin_hash)
+        assert db.get(M.AccountPassword, lab.id) is None
+
+
 # --- sign-in --------------------------------------------------------------------
 
 def test_pin_signs_in_with_the_role_and_audits_it(team):

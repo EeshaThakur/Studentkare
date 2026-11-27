@@ -235,7 +235,15 @@
 }
 @media (max-width: 560px) {
   .sk-cshell__twofa, .sk-cshell__scope-campus, .sk-cshell__scope-sep { display: none; }
-  .sk-cshell__scope-pop { width: min(300px, calc(100vw - 32px)); }
+  .sk-cshell__topbar { flex-wrap: wrap; }
+  .sk-cshell__scope { position: static; flex: 1 1 auto; min-width: 0; }
+  .sk-cshell__scope-btn { max-width: 100%; text-align: start; white-space: normal; }
+  .sk-cshell__scope-value { min-width: 0; overflow-wrap: anywhere; }
+  .sk-cshell__scope-pop {
+    inset-inline: var(--sk-space-gutter-phone);
+    width: auto;
+  }
+  .sk-cshell__grow { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

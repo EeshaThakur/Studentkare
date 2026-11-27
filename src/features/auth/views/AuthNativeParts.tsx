@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', gap: space.s2, padding: space.s2, borderRadius: radius.full,
     backgroundColor: color.onHeroVeil, borderWidth: 1, borderColor: color.onHeroRule,
   },
-  lang: { minWidth: 40, minHeight: size.touchTarget, paddingHorizontal: space.s4, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full },
+  lang: { minWidth: size.touchTarget, minHeight: size.touchTarget, paddingHorizontal: space.s4, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full },
   langOn: { backgroundColor: color.heroCurrent },
   langText: { fontFamily: font.family.sans, fontSize: font.size.caption, fontWeight: fontWeight(800), color: color.onHero },
   langTextOn: { color: color.onHeroCurrent },
