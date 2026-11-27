@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Animated, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
 import { AnimatedIcon, Icon } from '../icons';
 import type { SkAnimatedName, SkIconName } from '../icons';
 import { color, focusRing, font, fontWeight, motion, radius, shadow, shadowStyle, size, space } from '../theme';
@@ -98,7 +99,7 @@ export function PillNav({ current, onSelect, bottomInset = 0, testID = 'pill-nav
   if (keyboardShown) return null;
   return (
     <View
-      onLayout={({ nativeEvent }) => setDockWidth(nativeEvent.layout.width)}
+      onLayout={({ nativeEvent }: LayoutChangeEvent) => setDockWidth(nativeEvent.layout.width)}
       style={[styles.dock, { paddingBottom: Math.max(bottomInset, space.s16), pointerEvents: 'box-none' }]}
     >
       <Gradient colors={NAVY_STOPS} angle={160} style={styles.bar} testID={testID}>
