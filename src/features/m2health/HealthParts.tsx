@@ -1,27 +1,23 @@
 import React from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { Icon } from '@/design-system/icons';
 import type { SkIconName } from '@/design-system/icons';
-import { Gradient, M2Card, floatTransform, m2Text, useAmbientMotion, useLoop } from '@/design-system/m2';
+import { Gradient, M2Card, m2Text } from '@/design-system/m2';
 import type { PressState } from '@/design-system/m2';
-import { color, focusRing, font, fontWeight, motion, radius, size, space } from '@/design-system/theme';
+import { color, focusRing, font, fontWeight, radius, size, space } from '@/design-system/theme';
 import { useT } from '@/i18n';
 
 /**
  * Pieces the Mobile 2.0 health screens share (M2Insights, M2Profile,
- * M2AskAyush): the navy hero with its slow glow, a card's own "couldn't load"
+ * M2AskAyush): the navy hero, a card's own "couldn't load"
  * line with a retry, and the small source line under a value.
  */
 
-/** The navy hero (`hero-bg-top` to `hero-bg`) with two soft rings that drift while motion is allowed. */
+/** The navy hero (`hero-bg-top` to `hero-bg`) with no rings or circles on it. */
 export function NavyHero({ children, style, testID }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
-  const ambient = useAmbientMotion();
-  const drift = useLoop(ambient, motion.duration.ambient * 2);
   return (
     <Gradient colors={[color.heroBgTop, color.heroBg]} angle={165} style={[styles.hero, style]} testID={testID}>
-      <Animated.View pointerEvents="none" style={[styles.glow, { transform: floatTransform(drift, space.s12) }]} />
-      <View pointerEvents="none" style={styles.ring} />
       {children}
     </Gradient>
   );
@@ -56,19 +52,17 @@ export function HeroStat({ value, label, tone, testID }: { value: string; label:
   );
 }
 
-/** A soft rounded icon tile on a white card. */
-export function TileIcon({ icon, fill, ink, tile = 40 }: { icon: SkIconName; fill: string; ink: string; tile?: number }) {
+/** An icon alone on the card, in its ink. `fill` is kept so callers need no change; no tile is drawn behind the icon. */
+export function TileIcon({ icon, fill: _fill, ink, tile = 40 }: { icon: SkIconName; fill: string; ink: string; tile?: number }) {
   return (
-    <View style={[styles.tile, { width: tile, height: tile, borderRadius: tile / 2.9, backgroundColor: fill }]}>
-      <Icon name={icon} size={20} color={ink} strokeWidth={2.1} />
+    <View style={[styles.tile, { width: tile, height: tile }]}>
+      <Icon name={icon} size={Math.max(20, Math.round(tile * 0.6))} color={ink} strokeWidth={2.1} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   hero: { paddingTop: space.s16, paddingHorizontal: space.gutterPhone, paddingBottom: space.s24, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: 'hidden' },
-  glow: { position: 'absolute', right: -60, top: -60, width: 220, height: 220, borderRadius: radius.full, backgroundColor: color.onHeroVeil },
-  ring: { position: 'absolute', left: -80, bottom: -110, width: 240, height: 240, borderRadius: radius.full, borderWidth: 28, borderColor: color.onHeroRule },
   error: { padding: space.s14, flexDirection: 'row', alignItems: 'center', gap: space.s12, borderRadius: radius.xl },
   errorText: { flex: 1, minWidth: 0, gap: space.s2 },
   retry: { minHeight: size.touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.s6, paddingHorizontal: space.s6 },

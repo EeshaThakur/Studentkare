@@ -174,7 +174,7 @@
 .sk-psite-page .lh-feature--orange { --lh-feature-light: var(--sk-color-service-orange); --lh-feature-deep: var(--sk-color-service-orange-deep); }
 .sk-psite-page .lh-feature--rose { --lh-feature-light: var(--sk-color-service-rose); --lh-feature-deep: var(--sk-color-service-rose-deep); }
 .sk-psite-page .lh-feature--green { --lh-feature-light: var(--sk-color-service-green); --lh-feature-deep: var(--sk-color-service-green-deep); }
-.lh-feature__orb { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: var(--sk-color-on-hero-veil); }
+.lh-feature__orb { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; }
 .lh-feature__text { display: flex; flex-direction: column; gap: 6px; flex-grow: 1; }
 .lh-feature__title { font-size: 20px; line-height: 26px; font-weight: 800; letter-spacing: -0.4px; }
 .lh-feature__body { font-size: 14px; line-height: 21px; font-weight: 500; }
