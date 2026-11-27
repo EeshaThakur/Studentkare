@@ -88,24 +88,26 @@ export function LandingWellnessSlides(): React.ReactElement {
               </button>
             ))}
           </div>
-          {still ? null : (
-            <button
-              type="button"
-              className="lh-check__btn"
-              aria-label={t(paused ? 'landing.home.check.play' : 'landing.home.check.pause')}
-              aria-pressed={paused}
-              data-testid="landing-wellness-pause"
-              onClick={() => setPaused((p) => !p)}
-            >
-              <Icon name={paused ? 'play' : 'pause'} size={18} />
+          <div className="lh-check__arrows">
+            {still ? null : (
+              <button
+                type="button"
+                className="lh-check__btn"
+                aria-label={t(paused ? 'landing.home.check.play' : 'landing.home.check.pause')}
+                aria-pressed={paused}
+                data-testid="landing-wellness-pause"
+                onClick={() => setPaused((p) => !p)}
+              >
+                <Icon name={paused ? 'play' : 'pause'} size={18} />
+              </button>
+            )}
+            <button type="button" className="lh-check__btn" aria-label={t('landing.home.check.prev')} data-testid="landing-wellness-prev" onClick={() => go(index - 1)}>
+              <Icon name="chevron-left" size={18} />
             </button>
-          )}
-          <button type="button" className="lh-check__btn" aria-label={t('landing.home.check.prev')} data-testid="landing-wellness-prev" onClick={() => go(index - 1)}>
-            <Icon name="chevron-left" size={18} />
-          </button>
-          <button type="button" className="lh-check__btn" aria-label={t('landing.home.check.next')} data-testid="landing-wellness-next" onClick={() => go(index + 1)}>
-            <Icon name="chevron-right" size={18} />
-          </button>
+            <button type="button" className="lh-check__btn" aria-label={t('landing.home.check.next')} data-testid="landing-wellness-next" onClick={() => go(index + 1)}>
+              <Icon name="chevron-right" size={18} />
+            </button>
+          </div>
         </div>
       </div>
 

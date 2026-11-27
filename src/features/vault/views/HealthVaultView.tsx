@@ -1,3 +1,4 @@
+import type { VaultTab } from '@/core/routing/vaultTab';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { observer } from 'mobx-react-lite';
@@ -21,7 +22,7 @@ import type { VaultCategory, VaultDocument } from '../viewmodel/HealthVaultViewM
 import { PrescriptionsTab } from './PrescriptionsTab';
 import type { PrescriptionsTabLinks } from './PrescriptionsTab';
 
-export type VaultTab = 'documents' | 'prescriptions' | 'who' | 'family';
+export type { VaultTab } from '@/core/routing/vaultTab';
 
 export interface HealthVaultLinks {
   back?: () => void;

@@ -295,24 +295,28 @@ export function M2HomeView({ name, campus, verified, data, links, cart, recent, 
           </View>
         ) : (
           <View style={styles.header}>
-            {links.menu ? (
-              <Pressable role="button" accessibilityRole="button" accessibilityLabel={avatarLabel} aria-label={avatarLabel} onPress={links.menu}
-                testID="m2-home-avatar" style={({ focused }: PressState) => [styles.avatar, focused ? focusRing : null]}>
-                {avatarInitials ? <Text style={styles.avatarText}>{avatarInitials}</Text> : <Icon name="user-5" size={20} color={color.action} />}
-              </Pressable>
-            ) : (
-              <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                {avatarInitials ? <Text style={styles.avatarText}>{avatarInitials}</Text> : <Icon name="user-5" size={20} color={color.action} />}
+            <View style={styles.headerIdentity}>
+              {links.menu ? (
+                <Pressable role="button" accessibilityRole="button" accessibilityLabel={avatarLabel} aria-label={avatarLabel} onPress={links.menu}
+                  testID="m2-home-avatar" style={({ focused }: PressState) => [styles.avatar, focused ? focusRing : null]}>
+                  {avatarInitials ? <Text style={styles.avatarText}>{avatarInitials}</Text> : <Icon name="user-5" size={20} color={color.action} />}
+                </Pressable>
+              ) : (
+                <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  {avatarInitials ? <Text style={styles.avatarText}>{avatarInitials}</Text> : <Icon name="user-5" size={20} color={color.action} />}
+                </View>
+              )}
+              <View style={styles.grow}>
+                <Text style={styles.greeting}>{t(greetingKey())}</Text>
+                <M2Heading level={1} style={styles.name}>{name}</M2Heading>
               </View>
-            )}
-            <View style={styles.grow}>
-              <Text style={styles.greeting}>{t(greetingKey())}</Text>
-              <M2Heading level={1} style={styles.name}>{name}</M2Heading>
             </View>
-            {links.notifications ? <RoundButton icon="bell-dome" label={t('m2.home.notifications')} onPress={links.notifications} testID="m2-home-bell" /> : null}
-            <RoundButton icon="cart" label={cart && cart.count > 0 ? t(cart.count === 1 ? 'm2.cartOne' : 'm2.cartCount', { count: cart.count }) : t('m2.cart')}
-              badge={cart?.count} onPress={links.cart} testID="m2-home-cart" />
-            <SosButton label={t('m2.sos')} spoken={t('m2.sosSpoken')} onPress={links.sos} />
+            <View style={styles.headerActions}>
+              {links.notifications ? <RoundButton icon="bell-dome" label={t('m2.home.notifications')} onPress={links.notifications} testID="m2-home-bell" /> : null}
+              <RoundButton icon="cart" label={cart && cart.count > 0 ? t(cart.count === 1 ? 'm2.cartOne' : 'm2.cartCount', { count: cart.count }) : t('m2.cart')}
+                badge={cart?.count} onPress={links.cart} testID="m2-home-cart" />
+              <SosButton label={t('m2.sos')} spoken={t('m2.sosSpoken')} onPress={links.sos} />
+            </View>
           </View>
         )}
       </Rise>
@@ -427,7 +431,12 @@ const styles = StyleSheet.create({
   campusTileWide: { flexBasis: 'auto', height: 'auto', minHeight: 112 },
   callRowWide: { paddingHorizontal: 0 },
   grow: { flex: 1, minWidth: 0 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.s10, paddingHorizontal: space.gutterPhone },
+  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s10, paddingHorizontal: space.gutterPhone },
+  headerIdentity: {
+    flexDirection: 'row', alignItems: 'center', gap: space.s10, flexGrow: 1, flexShrink: 1,
+    flexBasis: size.touchTarget + size.controlLg + space.s32,
+  },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: space.s10, marginLeft: 'auto' },
   avatar: { width: size.touchTarget, height: size.touchTarget, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: color.surface3 },
   avatarText: { fontFamily: font.family.sans, fontSize: font.size.body, fontWeight: fontWeight(font.weight.heavy), color: color.action },
   greeting: { fontFamily: font.family.sans, fontSize: font.size.caption, fontWeight: fontWeight(font.weight.strong), color: color.text3 },

@@ -33,9 +33,9 @@ const CONSENT_STEP = 8;
  * Mobile 2.0 frame (SignInFrame: the navy gradient hero on web, a compact header on
  * the phone, the emergency strip always in view). The orchestration is AuthViewModel's.
  */
-export const AuthenticatedFlowScreen = observer(function AuthenticatedFlowScreen({ mode, next }: { mode: 'login' | 'signup'; next: RoutePath | null }) {
+export const AuthenticatedFlowScreen = observer(function AuthenticatedFlowScreen({ mode, next, go = navigate }: { mode: 'login' | 'signup'; next: RoutePath | null; go?: typeof navigate }) {
   const auth = useAuth();
-  const vm = React.useMemo(() => new AuthViewModel(mode, next), [mode, next]);
+  const vm = React.useMemo(() => new AuthViewModel(mode, next, go), [mode, next, go]);
   const { lang } = useLanguage();
   const phone = usePhoneFrame();
   useEffect(() => vm.setConsentLanguage(lang), [vm, lang]);
@@ -61,11 +61,11 @@ export const AuthenticatedFlowScreen = observer(function AuthenticatedFlowScreen
   }, [vm, vm.resendAt]);
 
   const accept = (response: SessionResponse) => auth.acceptSession(response);
-  const toSignup = () => navigate('signup', next ?? undefined);
+  const toSignup = () => go('signup', next ?? undefined);
   // The Sign in / Create account tabs: the page in view is highlighted.
   const tabs = {
     current: (mode === 'login' ? 'signIn' : 'create') as AuthTab,
-    onPick: (tab: AuthTab) => (tab === 'create' ? toSignup() : navigate('login', next ?? undefined)),
+    onPick: (tab: AuthTab) => (tab === 'create' ? toSignup() : go('login', next ?? undefined)),
   };
 
   // Development builds only (isDev): never in a production bundle's UI.

@@ -94,7 +94,14 @@
   .ca-main { grid-template-columns: minmax(0, 1fr); gap: var(--sk-space-24); }
 }
 @media (max-width: 640px) {
-  .ca-top { padding: 0 var(--sk-space-16); }
+  .ca-top { flex-wrap: wrap; padding: var(--sk-space-8) var(--sk-space-16); }
+  .ca-grow { display: none; }
+  .ca-top > .sk-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--sk-size-touch-target);
+    margin-inline-start: auto;
+  }
   .ca-main { padding: var(--sk-space-16); }
   .ca-card { padding: var(--sk-space-20); border-radius: 22px; }
 }

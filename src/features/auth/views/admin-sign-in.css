@@ -79,8 +79,7 @@
   color: var(--sk-color-text-2);
 }
 
-/* Team accounts: emailed code or team PIN (founder decision 2026-10-22).
-   Two pills in a radio group; the chosen one is the action fill. */
+/* Team accounts: the chosen method uses the action fill. */
 .sk-staff .sk-staff__methods {
   display: grid;
   grid-auto-flow: column;
@@ -111,6 +110,10 @@
   background: var(--sk-color-surface);
   color: var(--sk-color-action);
   box-shadow: var(--sk-shadow-hairline);
+}
+@media (max-width: 480px) {
+  .sk-staff .sk-staff__methods { display: flex; flex-wrap: wrap; }
+  .sk-staff .sk-staff__method { flex: 1 1 auto; }
 }
 .sk-staff .sk-staff__method:focus-visible { outline: 3px solid var(--sk-color-focus); outline-offset: 2px; }
 .sk-staff .sk-staff__reveal {

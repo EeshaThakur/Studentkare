@@ -122,6 +122,10 @@ export function LandingView(): React.ReactElement {
     if (status === 'loading') return <ScreenLoading />;
     if (user) return <WorkspaceRouteScreen />;
   }
+  return <PublicLandingContent />;
+}
+
+function PublicLandingContent(): React.ReactElement {
   const t = useT();
   const catalog = useApiResource<Catalog>('/catalog?limit=6');
   const labCatalog = useApiResource<Catalog>('/catalog?kind=lab&limit=4');

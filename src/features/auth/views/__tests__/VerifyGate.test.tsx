@@ -18,6 +18,12 @@ vi.mock('@/core/navigation', async (importOriginal) => ({
   useNavigate: () => go,
 }));
 
+let sessionStatus: 'authenticated' | 'anonymous' | 'loading' | 'error';
+const refresh = vi.fn();
+vi.mock('@/data/contexts/AuthContext', () => ({
+  useAuth: () => ({ status: sessionStatus, user: null, refresh }),
+}));
+
 import { VerifyGateView } from '../VerifyGateView';
 
 const identity = (campusStatus: MemberIdentity['campusStatus']): MemberIdentity => ({
@@ -33,11 +39,28 @@ function at(width: 'phone' | 'web') {
   }));
 }
 
-beforeEach(() => { go.mockClear(); identityAnswer = () => new Promise(() => undefined); });
+beforeEach(() => {
+  go.mockClear();
+  refresh.mockClear();
+  sessionStatus = 'authenticated';
+  identityAnswer = () => new Promise(() => undefined);
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe.each(['phone', 'web'] as const)('Verification gate (%s)', (width) => {
   beforeEach(() => at(width));
+
+  it('sends signed-out visitors to sign-in and keeps the crisis controls', () => {
+    sessionStatus = 'anonymous';
+    const requestIdentity = vi.fn();
+    identityAnswer = async () => requestIdentity();
+    render(<VerifyGateView />);
+    expect(requestIdentity).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.getByTestId('crisis-links')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(go).toHaveBeenLastCalledWith('/login?next=verify');
+  });
 
   it('is a labelled modal with the brief’s 3D shield', () => {
     const { container } = render(<VerifyGateView />);

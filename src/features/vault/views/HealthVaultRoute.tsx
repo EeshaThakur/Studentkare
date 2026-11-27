@@ -14,15 +14,12 @@ import { HealthVaultViewModel } from '../viewmodel/HealthVaultViewModel';
 import { ConsentInboxBoard } from './ConsentInboxBoard';
 import { FamilyCircleBoard } from './FamilyCircleBoard';
 import { HealthVaultView } from './HealthVaultView';
-import type { VaultTab } from './HealthVaultView';
+import { isVaultTab, type VaultTab } from '@/core/routing/vaultTab';
 import type { LabOrder } from './PrescriptionsTab';
 import { recordsArt } from './recordsArt';
 import { VaultImportSheet } from './VaultImportSheet';
 import { canPickVaultFiles, pickVaultFiles } from './pickVaultFiles';
 import type { RecordsExport } from '@/data/repositories/RecordsExportRepository';
-
-const TABS: readonly VaultTab[] = ['documents', 'prescriptions', 'who', 'family'];
-const tabOf = (value: string | null): VaultTab => (TABS.includes(value as VaultTab) ? (value as VaultTab) : 'documents');
 
 /** Saves the export as a file on this device. Nothing is kept anywhere else. */
 function saveExport(data: RecordsExport): void {
@@ -51,7 +48,8 @@ export function HealthVaultRoute({ wide = false }: { wide?: boolean } = {}): Rea
   const { user } = useAuth();
   const location = useLocation();
   const routerNavigate = useNavigate();
-  const tab = tabOf(new URLSearchParams(location.search).get('tab'));
+  const requestedTab = new URLSearchParams(location.search).get('tab');
+  const tab = isVaultTab(requestedTab) ? requestedTab : 'documents';
   const locale = dateLocale(useLanguage().lang);
   const [scheduling, setScheduling] = useState<LabOrder | null>(null);
   const [rxVersion, setRxVersion] = useState(0);

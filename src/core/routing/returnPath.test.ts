@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { readReturnPath } from './returnPath';
+import { authReturnSearch, readReturnPath, readReturnVaultTab, returnPathWithTab } from './returnPath';
 
 describe('authentication return destinations', () => {
+  it('preserves a single supported Records tab without carrying other query fields', () => {
+    const search = authReturnSearch('records', readReturnVaultTab('records', '?tab=prescriptions&search=unrelated'));
+    expect(search).toBe('?next=records&tab=prescriptions');
+    expect(returnPathWithTab('records', readReturnVaultTab(readReturnPath(search), search))).toBe('/records?tab=prescriptions');
+  });
+
+  it.each(['?tab=unknown', '?tab=prescriptions&tab=family', '?tab=prescriptions%3Fnext%3Dadmin'])(
+    'drops unsupported or ambiguous tab parameters: %s',
+    (search) => expect(readReturnVaultTab('records', search)).toBeNull(),
+  );
+
+  it('does not forward the Records tab to a different route', () => {
+    expect(readReturnVaultTab('orders', '?tab=prescriptions')).toBeNull();
+    expect(returnPathWithTab('orders', 'prescriptions')).toBe('/orders');
+  });
+
   it.each(['checkout', 'records', 'admin/catalog', 'clinical-notes'])('preserves the protected destination %s', path => {
     expect(readReturnPath(`?next=${encodeURIComponent(path)}`)).toBe(path);
   });

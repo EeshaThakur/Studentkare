@@ -494,7 +494,11 @@
   padding: var(--sk-space-16) var(--sk-space-gutter-phone) calc(var(--sk-space-40) + var(--sk-space-8));
 }
 .sk-auth-hero--compact .sk-signin__wordmark { font-size: var(--sk-text-body); }
-.sk-auth-hero--compact .sk-signin__langs button { min-width: 40px; padding: 0 var(--sk-space-4); }
+.sk-auth-hero--compact .sk-auth-hero__bar { flex-wrap: wrap; }
+.sk-auth-hero--compact .sk-signin__brand { flex-shrink: 0; }
+.sk-auth-hero--compact .sk-signin__spacer { display: none; }
+.sk-auth-hero--compact .sk-signin__langs { margin-inline-start: auto; }
+.sk-auth-hero--compact .sk-signin__langs button { padding: 0 var(--sk-space-4); }
 .sk-signin__back {
   width: var(--sk-size-touch-target);
   height: var(--sk-size-touch-target);

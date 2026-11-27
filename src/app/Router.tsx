@@ -7,6 +7,7 @@ import { ScreenLoading } from '@/design-system/feedback/ScreenLoading';
 import { useAuth } from '@/data/contexts/AuthContext';
 import { homeForRole } from '@/lib/utils/workflowRouting';
 import { useT } from '@/i18n';
+import { authReturnSearch, readReturnVaultTab } from '@/core/routing/returnPath';
 
 const HTTP_TOO_MANY_REQUESTS = 429;
 
@@ -103,7 +104,7 @@ export function RouteGuard({
   }
   if (!auth.user) {
     const next = location.pathname.replace(/^\//, '');
-    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
+    return <Navigate to={`/login${authReturnSearch(next, readReturnVaultTab(next, location.search))}`} replace />;
   }
   // The server holds this session to 2FA set-up; every other screen would only
   // meet 403s, so send it to the one place it can act.
