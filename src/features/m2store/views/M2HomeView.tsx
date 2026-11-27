@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { AnimatedIcon, Icon } from '@/design-system/icons';
 import type { SkAnimatedName } from '@/design-system/icons';
 import { Rise } from '@/design-system';
@@ -221,6 +221,7 @@ function CampusTile({ icon, hue, title, onPress, testID, wide = false }: { icon:
 
 export function M2HomeView({ name, campus, verified, data, links, cart, recent, footer, blog, wide = false }: M2HomeViewProps): React.ReactElement {
   const t = useT();
+  const narrowHeader = useWindowDimensions().width < size.phoneWidth;
   const avatarInitials = initials(name);
   const avatarLabel = avatarInitials ? t('m2.home.openMenuInitials', { initials: avatarInitials }) : t('m2.home.openMenu');
   useOwnPhoneChrome();
@@ -294,7 +295,7 @@ export function M2HomeView({ name, campus, verified, data, links, cart, recent, 
             {rxButton}
           </View>
         ) : (
-          <View style={styles.header}>
+          <View style={[styles.header, narrowHeader && styles.headerNarrow]}>
             <View style={styles.headerIdentity}>
               {links.menu ? (
                 <Pressable role="button" accessibilityRole="button" accessibilityLabel={avatarLabel} aria-label={avatarLabel} onPress={links.menu}
@@ -432,9 +433,10 @@ const styles = StyleSheet.create({
   callRowWide: { paddingHorizontal: 0 },
   grow: { flex: 1, minWidth: 0 },
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s10, paddingHorizontal: space.gutterPhone },
+  headerNarrow: { flexDirection: 'column', alignItems: 'stretch' },
   headerIdentity: {
     flexDirection: 'row', alignItems: 'center', gap: space.s10, flexGrow: 1, flexShrink: 1,
-    flexBasis: size.touchTarget + size.controlLg + space.s32,
+    minWidth: size.touchTarget + size.controlLg + space.s32,
   },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: space.s10, marginLeft: 'auto' },
   avatar: { width: size.touchTarget, height: size.touchTarget, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: color.surface3 },
