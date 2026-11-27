@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { AnimatedIcon, Icon } from '@/design-system/icons';
 import type { SkAnimatedName } from '@/design-system/icons';
 import { Rise } from '@/design-system';
@@ -221,6 +221,7 @@ function CampusTile({ icon, hue, title, onPress, testID, wide = false }: { icon:
 
 export function M2HomeView({ name, campus, verified, data, links, cart, recent, footer, blog, wide = false }: M2HomeViewProps): React.ReactElement {
   const t = useT();
+  const narrowHeader = useWindowDimensions().width < size.phoneWidth;
   const avatarInitials = initials(name);
   const avatarLabel = avatarInitials ? t('m2.home.openMenuInitials', { initials: avatarInitials }) : t('m2.home.openMenu');
   useOwnPhoneChrome();
@@ -294,25 +295,29 @@ export function M2HomeView({ name, campus, verified, data, links, cart, recent, 
             {rxButton}
           </View>
         ) : (
-          <View style={styles.header}>
-            {links.menu ? (
-              <Pressable role="button" accessibilityRole="button" accessibilityLabel={avatarLabel} aria-label={avatarLabel} onPress={links.menu}
-                testID="m2-home-avatar" style={({ focused }: PressState) => [styles.avatar, focused ? focusRing : null]}>
-                {avatarInitials ? <Text style={styles.avatarText}>{avatarInitials}</Text> : <Icon name="user-5" size={20} color={color.action} />}
-              </Pressable>
-            ) : (
-              <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                {avatarInitials ? <Text style={styles.avatarText}>{avatarInitials}</Text> : <Icon name="user-5" size={20} color={color.action} />}
+          <View style={[styles.header, narrowHeader && styles.headerNarrow]}>
+            <View style={styles.headerIdentity}>
+              {links.menu ? (
+                <Pressable role="button" accessibilityRole="button" accessibilityLabel={avatarLabel} aria-label={avatarLabel} onPress={links.menu}
+                  testID="m2-home-avatar" style={({ focused }: PressState) => [styles.avatar, focused ? focusRing : null]}>
+                  {avatarInitials ? <Text style={styles.avatarText}>{avatarInitials}</Text> : <Icon name="user-5" size={20} color={color.action} />}
+                </Pressable>
+              ) : (
+                <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  {avatarInitials ? <Text style={styles.avatarText}>{avatarInitials}</Text> : <Icon name="user-5" size={20} color={color.action} />}
+                </View>
+              )}
+              <View style={styles.grow}>
+                <Text style={styles.greeting}>{t(greetingKey())}</Text>
+                <M2Heading level={1} style={styles.name}>{name}</M2Heading>
               </View>
-            )}
-            <View style={styles.grow}>
-              <Text style={styles.greeting}>{t(greetingKey())}</Text>
-              <M2Heading level={1} style={styles.name}>{name}</M2Heading>
             </View>
-            {links.notifications ? <RoundButton icon="bell-dome" label={t('m2.home.notifications')} onPress={links.notifications} testID="m2-home-bell" /> : null}
-            <RoundButton icon="cart" label={cart && cart.count > 0 ? t(cart.count === 1 ? 'm2.cartOne' : 'm2.cartCount', { count: cart.count }) : t('m2.cart')}
-              badge={cart?.count} onPress={links.cart} testID="m2-home-cart" />
-            <SosButton label={t('m2.sos')} spoken={t('m2.sosSpoken')} onPress={links.sos} />
+            <View style={styles.headerActions}>
+              {links.notifications ? <RoundButton icon="bell-dome" label={t('m2.home.notifications')} onPress={links.notifications} testID="m2-home-bell" /> : null}
+              <RoundButton icon="cart" label={cart && cart.count > 0 ? t(cart.count === 1 ? 'm2.cartOne' : 'm2.cartCount', { count: cart.count }) : t('m2.cart')}
+                badge={cart?.count} onPress={links.cart} testID="m2-home-cart" />
+              <SosButton label={t('m2.sos')} spoken={t('m2.sosSpoken')} onPress={links.sos} />
+            </View>
           </View>
         )}
       </Rise>
@@ -427,7 +432,13 @@ const styles = StyleSheet.create({
   campusTileWide: { flexBasis: 'auto', height: 'auto', minHeight: 112 },
   callRowWide: { paddingHorizontal: 0 },
   grow: { flex: 1, minWidth: 0 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.s10, paddingHorizontal: space.gutterPhone },
+  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s10, paddingHorizontal: space.gutterPhone },
+  headerNarrow: { flexDirection: 'column', alignItems: 'stretch' },
+  headerIdentity: {
+    flexDirection: 'row', alignItems: 'center', gap: space.s10, flexGrow: 1, flexShrink: 1,
+    minWidth: size.touchTarget + size.controlLg + space.s32,
+  },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: space.s10, marginLeft: 'auto' },
   avatar: { width: size.touchTarget, height: size.touchTarget, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: color.surface3 },
   avatarText: { fontFamily: font.family.sans, fontSize: font.size.body, fontWeight: fontWeight(font.weight.heavy), color: color.action },
   greeting: { fontFamily: font.family.sans, fontSize: font.size.caption, fontWeight: fontWeight(font.weight.strong), color: color.text3 },

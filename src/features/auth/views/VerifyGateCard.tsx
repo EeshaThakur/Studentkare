@@ -18,6 +18,11 @@ export interface AlwaysOpenLinks {
   help?: () => void;
 }
 
+interface VerifyGateSession {
+  status: 'loading' | 'authenticated' | 'anonymous' | 'error';
+  retry: () => void;
+}
+
 export interface VerifyGateLinks {
   finish: () => void;
   notNow: () => void;
@@ -40,8 +45,17 @@ const ALWAYS: readonly { key: keyof AlwaysOpenLinks; label: MessageKey }[] = [
  * first and outside any loading or error state, so crisis help, SOS, the
  * emergency card and help are reachable even when /identity is slow or fails.
  */
-const VerifyGateCard = observer(function VerifyGateCard({ viewModel: vm, links, wide = false }: { viewModel: IdentityVerifyViewModel; links: VerifyGateLinks; wide?: boolean }) {
+const VerifyGateCard = observer(function VerifyGateCard({ viewModel: vm, links, wide, session }: {
+  viewModel: IdentityVerifyViewModel;
+  links: VerifyGateLinks;
+  wide: boolean;
+  session?: VerifyGateSession;
+}) {
   const t = useT();
+  const canCheck = !session || session.status === 'authenticated';
+  const signIn = session?.status === 'anonymous';
+  const checking = session?.status === 'loading' || (canCheck && vm.loading);
+  const sessionFailed = session?.status === 'error';
   const share = vm.availableCount > 0 ? vm.verifiedCount / vm.availableCount : 0;
   const always = ALWAYS.filter((item) => links.always[item.key]);
 
@@ -73,15 +87,21 @@ const VerifyGateCard = observer(function VerifyGateCard({ viewModel: vm, links, 
         </View>
       </View>
 
-      {vm.loading ? <Skeleton label={t('ident.gate.loading')} lines={['100%', '100%', '100%', '100%']} /> : null}
-      {vm.loadFailed ? (
+      {checking ? <Skeleton label={t('ident.gate.loading')} lines={['100%', '100%', '100%', '100%']} /> : null}
+      {sessionFailed ? (
+        <View style={styles.failed} accessibilityRole="alert">
+          <Text style={styles.failedText}>{t('ident.session.checkFailed')}</Text>
+          <Button variant="secondary" label={t('ident.session.retry')} onPress={session.retry} />
+        </View>
+      ) : null}
+      {canCheck && vm.loadFailed ? (
         <View style={styles.failed} accessibilityRole="alert">
           <Text style={styles.failedText}>{t('ident.gate.failed')}</Text>
           <Button variant="secondary" label={t('common.tryAgain')} onPress={() => void vm.load()} />
         </View>
       ) : null}
 
-      {!vm.loading && !vm.loadFailed ? (
+      {canCheck && !checking && !vm.loadFailed ? (
         <>
           <View style={styles.progress}>
             <View
@@ -112,7 +132,8 @@ const VerifyGateCard = observer(function VerifyGateCard({ viewModel: vm, links, 
           <View style={styles.flex1}><Button variant="secondary" fullWidth label={t('gate.notNow')} onPress={links.notNow} testID="gate-not-now" /></View>
         ) : null}
         <View style={wide ? styles.flex1 : null}>
-          <Button size="cta" fullWidth label={t('ident.gate.finish')} onPress={links.finish} testID="gate-finish" />
+          <Button size="cta" fullWidth label={t(signIn ? 'auth.signIn' : 'ident.gate.finish')}
+            onPress={links.finish} disabled={!signIn && !canCheck} testID="gate-finish" />
         </View>
       </View>
 
@@ -133,13 +154,19 @@ const VerifyGateCard = observer(function VerifyGateCard({ viewModel: vm, links, 
 });
 
 /** The card with its own view model (GET /identity on open). */
-export function VerifyGateRoute({ links, wide = false }: { links: VerifyGateLinks; wide?: boolean }): React.ReactElement {
+export function VerifyGateRoute({ links, wide = false, session }: {
+  links: VerifyGateLinks;
+  wide?: boolean;
+  session?: VerifyGateSession;
+}): React.ReactElement {
   const [vm] = useState(() => new IdentityVerifyViewModel());
+  const canCheck = !session || session.status === 'authenticated';
   useEffect(() => {
+    if (!canCheck) return undefined;
     void vm.load();
     return () => vm.dispose();
-  }, [vm]);
-  return <VerifyGateCard viewModel={vm} links={links} wide={wide} />;
+  }, [canCheck, vm]);
+  return <VerifyGateCard viewModel={vm} links={links} wide={wide} session={session} />;
 }
 
 const styles = StyleSheet.create({
