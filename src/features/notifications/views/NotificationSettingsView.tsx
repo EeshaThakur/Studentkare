@@ -57,7 +57,7 @@ const NotificationSettingsView = observer(function NotificationSettingsView({
 
   return (
     <BoardScreen testID="notification-settings">
-      <BoardHeader title={t('notif.title')} backIcon="chevron-left" backLabel={t('common.back')} onBack={links.back} />
+      <BoardHeader title={t('pb.notif.settings')} backIcon="chevron-left" backLabel={t('common.back')} onBack={links.back} />
 
       {vm.phase === 'loading' ? <Skeleton label={t('nset.loading')} lines={['70%', '100%', '100%', '60%']} /> : null}
 

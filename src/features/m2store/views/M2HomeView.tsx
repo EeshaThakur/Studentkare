@@ -345,7 +345,6 @@ export function M2HomeView({ name, campus, verified, data, links, cart, recent, 
         {wide ? (
           <M2Grid columns={{ tablet: 2, desktop: 4 }}>
             <MedsCard data={data.meds} onPress={links.meds} />
-            <TodayTile icon="doc" hue="orange" title={t('m2.home.uploadReport')} onPress={links.uploadReport} testID="m2-home-report" fill />
             <TodayTile icon="refresh" hue="green" title={buyAgain} onPress={links.buyAgain} testID="m2-home-buy-again" fill />
             <ConsultCard data={data.consult} links={links} wide />
           </M2Grid>
@@ -354,7 +353,6 @@ export function M2HomeView({ name, campus, verified, data, links, cart, recent, 
             <View style={styles.todayGrid}>
               <View style={styles.todayCol}><MedsCard data={data.meds} onPress={links.meds} /></View>
               <View style={[styles.todayCol, styles.todayStack]}>
-                <TodayTile icon="doc" hue="orange" title={t('m2.home.uploadReport')} onPress={links.uploadReport} testID="m2-home-report" />
                 <TodayTile icon="refresh" hue="green" title={buyAgain} onPress={links.buyAgain} testID="m2-home-buy-again" />
               </View>
             </View>

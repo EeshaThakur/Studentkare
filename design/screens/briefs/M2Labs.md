@@ -11,7 +11,7 @@
 
 ## Icons this screen must show (all of them)
 
-- **Line / solid icons (21):** `arrow-left`, `ayush-spark`, `bottle`, `box`, `chart-line-axes`, `doc-upload`, `droplet`, `dumbbell`, `female`, `heart-3`, `home`, `male`, `person-badge`, `phone`, `search`, `sprout`, `thermometer`, `thyroid`, `trend-arrow`, `trend-zigzag`, `user-5`
+- **Line / solid icons (20):** `arrow-left`, `ayush-spark`, `bottle`, `box`, `doc-upload`, `droplet`, `dumbbell`, `female`, `heart-3`, `home`, `male`, `person-badge`, `phone`, `search`, `sprout`, `thermometer`, `thyroid`, `trend-arrow`, `trend-zigzag`, `user-5`
 - **3D icon tiles (0):** —
 - **Small glyphs (0):** —
 - **Brand mark:** —
@@ -63,7 +63,6 @@ None. The drawings this board had with no manifest icon were drawn into the kit 
 - `female` — female symbol ♀ — at: Women: Women's wellness package
 - `male` — male symbol ♂ — at: Men: Men's wellness package
 - `trend-arrow` — trend line with an up-right arrow — at: Fitness: Sports fitness package
-- `chart-line-axes` — line chart on axes — at: quick action "Reports"
 - `trend-zigzag` — trend line (zigzag, no arrow) — at: Men: Lipid profile package
 
 ## Icon matching notes
@@ -75,3 +74,5 @@ Same object as the manifest icon, drawn a little differently on this board:
 - `person-badge`: standing figure (full body check)
 
 > Icons, glyphs and illustrations live in `design/icons/` and `design/illustrations/` — names match `design/icons/icon-manifest.json`. The boards draw icons as inline SVG; this list names the manifest icon for each drawing. Colours: see `design/screens/mobile-2-supersedes.md`. Verify with `node scripts/icons/check-icons.mjs --screen M2Labs`.
+
+> 2026-11-28: the quick action "Reports" is removed (it repeated the "My reports" pill beside it), so `chart-line-axes` is no longer on this screen. Difference from the picture, on purpose.
