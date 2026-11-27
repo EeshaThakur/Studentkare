@@ -46,6 +46,16 @@ describe('ComprehensiveHealthCalculators Component Suite', () => {
     },
   );
 
+  it('keeps the entered blood-pressure guidance when pulse validation fails', () => {
+    render(<ThemeProvider><ComprehensiveHealthCalculators initialTool="vitals" /></ThemeProvider>);
+    fireEvent.change(screen.getByLabelText(/Systolic blood pressure/i), { target: { value: '150' } });
+    fireEvent.change(screen.getByLabelText(/Diastolic blood pressure/i), { target: { value: '85' } });
+    fireEvent.change(screen.getByLabelText(/Resting heart rate/i), { target: { value: '0' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/Resting heart rate/i);
+    expect(screen.getByTestId('calc-answer')).toHaveTextContent(/Well above the usual range/);
+    expect(screen.getByTestId('calc-answer')).toHaveTextContent(/call 112/i);
+  });
+
   it('makes no ICMR attribution it cannot back', () => {
     render(<ThemeProvider><ComprehensiveHealthCalculators /></ThemeProvider>);
     fireEvent.click(screen.getByText(/Hydration/i));
@@ -75,6 +85,16 @@ describe('ComprehensiveHealthCalculators Component Suite', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     // 62 × 35 ml + 30 min × 12 ml (no heat) = 2.53 L
     expect(screen.getByTestId('calc-answer').textContent).toMatch(/2\.5/);
+    for (const [label, invalid, valid] of [
+      [/Weight in kilograms/i, '62xyz', '62'],
+      [/Exercise/i, '30mins', '30'],
+    ] as const) {
+      const input = screen.getByLabelText(label);
+      fireEvent.change(input, { target: { value: invalid } });
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.getByTestId('calc-answer')).not.toHaveTextContent(/litres/);
+      fireEvent.change(input, { target: { value: valid } });
+    }
     fireEvent.change(screen.getByLabelText(/Weight in kilograms/i), { target: { value: '400' } });
     expect(screen.getByRole('alert').textContent).toMatch(/Weight must be between/i);
     expect(screen.getByTestId('calc-answer').textContent).not.toMatch(/litres/);
