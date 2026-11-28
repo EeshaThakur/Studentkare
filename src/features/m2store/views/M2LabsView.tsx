@@ -163,7 +163,6 @@ export function M2LabsView({ links, phase, packages, retry, block, wide = false 
           ) : (
             <NotYetTile icon="phone" title={t('m2.labs.call')} note={t('m2.notYet')} style={styles.quickMuted} centred testID="m2-labs-call-unavailable" />
           )}
-          <QuickTile icon="chart-line-axes" hue="green" label={t('m2.labs.reports')} onPress={links.reports} testID="m2-labs-reports-tile" />
         </Rise>
 
         {featured ? (
