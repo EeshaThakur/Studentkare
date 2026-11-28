@@ -2273,7 +2273,7 @@
         "shopping-bag",
         "user-6"
       ],
-      "source": "Public landing page updates removed the emergency banner, prescription shortcut and profile icon. The navbar uses the medical cart icon and the footer links to crisis support."
+      "source": "design/screens/briefs/Landing.md#public-navbar-and-banner-updates"
     },
     "SearchEntry": {
       "icons": [

@@ -33,6 +33,10 @@
 
 > Icons, glyphs and illustrations live in `design/icons/` and `design/illustrations/` — names match `design/icons/icon-manifest.json`. Verify with `node scripts/icons/check-icons.mjs --screen Landing`.
 
+## Public navbar and banner updates
+
+The public web header uses the medical cart shortcut and text account actions. The prescription shortcut and profile icon were removed, so the original `cloud-upload`, `shopping-bag`, and `user-6` icons are retired from Discover. Removing the web emergency banner retires its `alert-circle-3` and `phone-2` icons. The footer still links to the public crisis support page without requiring an account.
+
 ## Feature banners (added 2026-11-16, not on the canvas)
 
 Krishna asked on 2026-11-16 for banners on the home page that show what the app does, each opening its page (or sign-in for a page that needs an account). Six banners sit under the four tiles, in `LandingFeatureBanners.tsx`. Icons used, all in the manifest: `vault-alt`, `stetho-alt`, `flask-2`, `pill-2`, `heart-pulse`, `ayush-spark`, `lock`, `arrow-right`.
