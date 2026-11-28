@@ -1,17 +1,17 @@
-import React from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { publicHomeUrl } from '@/core/env';
+import { skTokens } from '@/theme/tokens/generated/skTokens';
 import { BrandLogo, Icon } from '../icons';
 import {
   PUBLIC_AUDIENCE_NAV,
-  PUBLIC_CATEGORIES,
-  PUBLIC_CATEGORY_MORE,
   PUBLIC_NAV,
   PUBLIC_ROUTES,
   type PublicAudienceId,
   type PublicLink,
   type PublicNavId,
 } from './publicSiteNav';
+import { usePublicSignedIn } from './PublicSiteSession';
 import './public-site.css';
 
 /** "Student Kare", with "Kare" in the serif italic (DESIGN.md §3, Type). */
@@ -28,12 +28,6 @@ export function PublicWordmark(): React.ReactElement {
 export interface PublicSiteHeaderProps {
   /** The nav item for the page being shown; null on a public page outside the nav. */
   current: PublicNavId | null;
-  /**
-   * `full` (the default) is the Discover board's header: utility bar, nav,
-   * shop search, prescription strip and categories. `compact` is the bar the
-   * other student pages use: brand, nav and sign-in only.
-   */
-  variant?: 'full' | 'compact';
 }
 
 function BrandLink({ size }: { size: number }): React.ReactElement {
@@ -59,89 +53,116 @@ function NavLinks({ items, current, label }: { items: ReadonlyArray<PublicLink &
   );
 }
 
-/**
- * The public site's top: the utility bar, the brand and seven-item nav with
- * sign-in and cart, the shop search and prescription strip, and the category
- * row (design board Landing). Every link is a registered route.
- */
-export function PublicSiteHeader({ current, variant = 'full' }: PublicSiteHeaderProps): React.ReactElement {
+function PrimaryNav({ current }: Pick<PublicSiteHeaderProps, 'current'>): React.ReactElement {
   const t = useT();
-  if (variant === 'compact') {
-    return (
-      <div className="sk-psite">
-        <header className="sk-psite-header sk-psite-header--compact">
-          <div className="sk-psite-header__top">
-            <BrandLink size={30} />
-            <NavLinks items={PUBLIC_NAV} current={current} label={t('landing.home.navAria')} />
-            <span className="sk-psite-spacer" />
-            <a className="sk-psite-textlink" href={PUBLIC_ROUTES.signIn}>
-              {t('landing.home.signIn')}
-            </a>
-          </div>
-        </header>
-      </div>
-    );
-  }
+  const nav = useRef<HTMLElement>(null);
+  const menuId = useId();
+  const [open, setOpen] = useState<{ id: PublicNavId; pinned: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !nav.current?.contains(event.target)) setOpen(null);
+    };
+    const dismissWithEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const trigger = nav.current?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]');
+      if (trigger?.parentElement?.contains(document.activeElement)) {
+        event.preventDefault();
+        trigger.focus();
+      }
+      setOpen(null);
+    };
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('keydown', dismissWithEscape);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('keydown', dismissWithEscape);
+    };
+  }, [open]);
+
+  return (
+    <nav ref={nav} className="sk-psite-primary-nav" aria-label={t('landing.home.navAria')}>
+      <ul className="sk-psite-primary-nav__row" role="list">
+        {PUBLIC_NAV.map((item) => {
+          if ('href' in item) {
+            return (
+              <li key={item.id}>
+                <a className="sk-psite-primary-nav__item" href={item.href} aria-current={item.id === current ? 'page' : undefined}>
+                  {t(item.label)}
+                </a>
+              </li>
+            );
+          }
+          const expanded = open?.id === item.id;
+          const selected = item.id === current || item.links.some((link) => link.id === current);
+          const panelId = `${menuId}-${item.id}`;
+          return (
+            <li
+              key={item.id}
+              onPointerEnter={(event) => {
+                if (event.pointerType === 'mouse') {
+                  setOpen((menu) => menu?.pinned ? menu : { id: item.id, pinned: false });
+                }
+              }}
+              onPointerLeave={(event) => {
+                if (event.currentTarget.contains(document.activeElement)) return;
+                setOpen((menu) => menu?.id === item.id && !menu.pinned ? null : menu);
+              }}
+              onBlur={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget)) return;
+                setOpen((menu) => menu?.id === item.id ? null : menu);
+              }}
+            >
+              <button
+                type="button"
+                className="sk-psite-primary-nav__item"
+                aria-expanded={expanded}
+                aria-controls={panelId}
+                aria-current={selected && !expanded ? 'true' : undefined}
+                data-current={selected || undefined}
+                onClick={() => setOpen((menu) => menu?.id === item.id && menu.pinned ? null : { id: item.id, pinned: true })}
+              >
+                {t(item.label)}
+              </button>
+              <ul id={panelId} className="sk-psite-primary-nav__panel" role="list" hidden={!expanded}>
+                {item.links.map((link) => (
+                  <li key={link.href}>
+                    <a href={link.href} aria-current={expanded && link.id === current ? 'page' : undefined}>
+                      {t(link.label)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+export function PublicSiteHeader({ current }: PublicSiteHeaderProps): React.ReactElement {
+  const t = useT();
+  const signedIn = usePublicSignedIn();
   return (
     <div className="sk-psite">
-      <div className="sk-psite-utility">
-        <Icon name="map-pin" size={14} className="sk-psite-utility__mark" />
-        <span className="sk-psite-utility__text">
-          {t('landing.home.tagline')} {t('landing.home.ageGate')}
-        </span>
-        <span className="sk-psite-spacer" />
-        <a className="sk-psite-utility__link" href={PUBLIC_ROUTES.plans}>
-          {t('landing.site.utilityPlans')}
-          <Icon name="arrow-right" size={14} />
-        </a>
-      </div>
-
-      <header className="sk-psite-header">
-        <div className="sk-psite-header__top">
-          <BrandLink size={32} />
-          <NavLinks items={PUBLIC_NAV} current={current} label={t('landing.home.navAria')} />
-
-          <span className="sk-psite-spacer" />
-
-          <a className="sk-psite-btn" href={PUBLIC_ROUTES.signIn}>
-            <Icon name="user-6" size={16} />
-            <span className="sk-psite-btn__label">{t('landing.home.signIn')}</span>
+      <header className="sk-psite-navbar">
+        <BrandLink size={skTokens.size.animIcon} />
+        <PrimaryNav current={current} />
+        <div className="sk-psite-navbar__actions">
+          <a className="sk-psite-navbar__action" href={signedIn ? PUBLIC_ROUTES.app : PUBLIC_ROUTES.signIn}>
+            {t(signedIn ? 'landing.home.openApp' : 'landing.site.nav.login')}
           </a>
-          <a className="sk-psite-iconbtn" href={PUBLIC_ROUTES.cart} aria-label={t('landing.home.cart')}>
-            <Icon name="shopping-bag" size={17} />
-          </a>
-        </div>
-
-        {/* The shop takes no search query yet, so this opens the shop rather
-            than offering a box that silently does nothing. */}
-        <div className="sk-psite-header__search">
-          <a className="sk-psite-search" href={PUBLIC_ROUTES.shop}>
-            <Icon name="search-2" size={18} />
-            <span>{t('landing.site.search')}</span>
-          </a>
-          <a className="sk-psite-rx" href={PUBLIC_ROUTES.prescriptions}>
-            <Icon name="cloud-upload" size={22} strokeWidth={1.8} />
-            <span className="sk-psite-rx__text">
-              <span className="sk-psite-rx__eyebrow">{t('landing.home.rxEyebrow')}</span>
-              <span className="sk-psite-rx__cta">
-                {t('landing.home.rxCta')}
-                <Icon name="arrow-right" size={14} />
-              </span>
-            </span>
-          </a>
-        </div>
-
-        <nav className="sk-psite-cats" aria-label={t('landing.site.catAria')}>
-          {PUBLIC_CATEGORIES.map((c) => (
-            <a key={c.label} className="sk-psite-cats__link" href={c.href}>
-              {t(c.label)}
+          {!signedIn && (
+            <a className="sk-psite-navbar__action" href={PUBLIC_ROUTES.signUp}>
+              {t('landing.site.nav.signUp')}
             </a>
-          ))}
-          <a className="sk-psite-cats__link" href={PUBLIC_CATEGORY_MORE.href}>
-            {t(PUBLIC_CATEGORY_MORE.label)}
-            <Icon name="arrow-right" size={14} />
+          )}
+          <a className="sk-psite-navbar__action" href={PUBLIC_ROUTES.cart} aria-label={t('landing.home.cart')}>
+            <Icon name="medical-cart" size={skTokens.size.animIcon} />
           </a>
-        </nav>
+        </div>
       </header>
     </div>
   );

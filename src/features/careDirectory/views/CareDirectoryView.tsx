@@ -185,7 +185,6 @@ const CareDirectoryView = observer(function CareDirectoryView({ vm, links, wide 
     <ScrollView style={styles.screen} contentContainerStyle={[styles.content, wide ? styles.contentWide : null]} testID="fc-directory">
       <Rise>
         <Gradient colors={heroStops('blue')} angle={160} style={[styles.hero, wide ? styles.heroWide : null]}>
-          <View pointerEvents="none" style={styles.heroRing} />
           <View style={styles.heroHead}>
             {links.back ? <RoundButton icon="arrow-left" label={t('fc.back')} onPress={links.back} onHero testID="fc-back" /> : null}
             <Text style={styles.heroEyebrow}>{t('fc.eyebrow')}</Text>
@@ -253,11 +252,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden', gap: space.s6,
   },
   heroWide: { borderRadius: 32, marginTop: space.s16, marginHorizontal: space.gutterPhone },
-  heroRing: { position: 'absolute', right: -70, top: 30, width: 230, height: 230, borderRadius: radius.full, borderWidth: 30, borderColor: color.onHeroRule },
   heroHead: { flexDirection: 'row', alignItems: 'center', gap: space.s12, marginBottom: space.s14, minHeight: size.touchTarget },
   heroEyebrow: { flex: 1, fontFamily: font.family.sans, fontSize: font.size.bodySm, fontWeight: fontWeight(font.weight.strong), color: color.onHero2 },
   pin: {
-    position: 'absolute', right: 26, top: 82, width: 78, height: 78, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: color.onHeroVeil,
+    position: 'absolute', right: 26, top: 82, width: 78, height: 78, borderRadius: 26, alignItems: 'center', justifyContent: 'center',
   },
   heroTitle: { maxWidth: 240, fontFamily: font.family.sans, fontSize: font.size.heading, lineHeight: 32, fontWeight: fontWeight(font.weight.heavy), letterSpacing: -0.8, color: color.onHero },
   heroBody: { maxWidth: 250, fontFamily: font.family.sans, fontSize: font.size.bodySm, lineHeight: 20, fontWeight: fontWeight(font.weight.strong), color: color.onHero2 },

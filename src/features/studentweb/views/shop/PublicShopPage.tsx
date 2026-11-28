@@ -14,7 +14,7 @@ import { WebCheckoutView } from './WebCheckoutView';
 export function PublicShopPage({ route, signedIn }: { route: 'shop' | 'checkout'; signedIn: boolean }): React.ReactElement {
   const t = useT();
   return (
-    <PublicSitePage header={<PublicSiteHeader current="wellness" variant="compact" />} footerNote={t('shopweb.footer.note')}>
+    <PublicSitePage header={<PublicSiteHeader current="store" />} footerNote={t('shopweb.footer.note')}>
       <div className="sk-m2w-public">
         {route === 'checkout' && signedIn ? <WebCheckoutView /> : <WebShopView signedIn={signedIn} />}
       </div>

@@ -118,7 +118,7 @@ describe.each(['phone', 'web'] as const)('Sign in when a channel fails (%s)', { 
   it('offers email after a WhatsApp 503, never "contact the administrator"', async () => {
     sendAnswer = async () => whatsappDown();
     draw('login');
-    fireEvent.click(await screen.findByRole('button', { name: 'WhatsApp' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use WhatsApp instead' }));
     fireEvent.change(screen.getByLabelText('WhatsApp number'), { target: { value: '9121495077' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }));
     expect(await screen.findByText('We couldn’t send your code on WhatsApp')).toBeInTheDocument();
@@ -140,15 +140,14 @@ describe.each(['phone', 'web'] as const)('Sign in when a channel fails (%s)', { 
     optionsAnswer = async () => { throw new ApiError('offline', 0); };
     draw('login');
     expect(await screen.findByText('We couldn’t check how codes are sent right now. You can still try.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use WhatsApp instead' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send verification code' })).toBeEnabled();
   });
 
   it('turns "no active account" into a next step: create one', async () => {
     sendAnswer = async () => { throw new ApiError('No active account was found. Create an account to continue.', 404); };
     draw('login');
-    fireEvent.click(await screen.findByRole('button', { name: 'Email' }));
-    fireEvent.change(screen.getByLabelText('Campus email address'), { target: { value: 'k@vnrvjiet.in' } });
+    fireEvent.change(await screen.findByLabelText('Campus email address'), { target: { value: 'k@vnrvjiet.in' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('No account uses this yet');

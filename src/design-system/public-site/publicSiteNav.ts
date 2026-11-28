@@ -9,39 +9,65 @@ import type { SkIconName } from '../icons';
  * an unrelated page.
  */
 
-export type PublicNavId = 'discover' | 'wellness' | 'training' | 'labTests' | 'findDoctor' | 'findCare' | 'programmes' | 'plans' | 'blog' | 'news';
+export type PublicNavId = 'discover' | 'store' | 'wellness' | 'calculators' | 'labTests' | 'labList' | 'findDoctor' | 'findCare' | 'programmes' | 'plans' | 'beacon' | 'blog' | 'news';
 
 export interface PublicLink {
   label: MessageKey;
   href: string;
 }
 
-export const PUBLIC_NAV: ReadonlyArray<PublicLink & { id: PublicNavId }> = [
-  { id: 'discover', label: 'landing.home.nav.discover', href: '/' },
-  { id: 'wellness', label: 'landing.home.nav.wellness', href: '/shop' },
-  { id: 'training', label: 'landing.home.nav.training', href: '/wellness' },
-  { id: 'labTests', label: 'landing.home.nav.labTests', href: '/lab-tests' },
-  { id: 'findDoctor', label: 'landing.home.nav.findDoctor', href: '/consult' },
-  { id: 'findCare', label: 'fc.nav.findCare', href: '/find-care' },
+export const PUBLIC_ROUTES = {
+  home: '/',
+  signIn: '/login',
+  signUp: '/signup',
+  /** Where a signed-in student goes from a public page. */
+  app: '/health',
+  cart: '/checkout',
+  shop: '/shop',
+  crisis: '/crisis',
+} as const;
+
+type PublicNavLink = PublicLink & { id?: PublicNavId };
+type PublicNavItem = { id: PublicNavId; label: MessageKey } & (
+  | { href: string }
+  | { links: readonly PublicNavLink[] }
+);
+
+export const PUBLIC_NAV: readonly PublicNavItem[] = [
+  { id: 'discover', label: 'landing.home.nav.discover', href: PUBLIC_ROUTES.home },
+  {
+    id: 'store', label: 'landing.site.nav.store', links: [
+      { id: 'store', label: 'shop.eyebrow', href: PUBLIC_ROUTES.shop },
+      { label: 'landing.home.cart', href: PUBLIC_ROUTES.cart },
+    ],
+  },
+  {
+    id: 'wellness', label: 'landing.home.nav.wellness', links: [
+      { id: 'wellness', label: 'landing.home.nav.wellness', href: '/wellness' },
+      { id: 'calculators', label: 'landing.home.nav.calculators', href: '/calculators' },
+    ],
+  },
+  {
+    id: 'labTests', label: 'landing.site.nav.labTests', links: [
+      { id: 'labTests', label: 'landing.labtests.seeAll', href: '/lab-tests' },
+      { id: 'labList', label: 'landing.lablist.title', href: '/lab-tests/category' },
+    ],
+  },
+  {
+    id: 'findDoctor', label: 'landing.site.nav.findDoctor', links: [
+      { id: 'findDoctor', label: 'landing.home.nav.findDoctor', href: '/consult' },
+      { id: 'findCare', label: 'fc.nav.findCare', href: '/find-care' },
+    ],
+  },
   { id: 'programmes', label: 'landing.home.nav.programmes', href: '/programs' },
   { id: 'plans', label: 'landing.home.nav.plans', href: '/plans' },
-  // The newsroom (src/features/newsroom): health tips and stories, and News.
-  { id: 'blog', label: 'news.nav.blog', href: '/blog' },
-  { id: 'news', label: 'news.nav.news', href: '/news' },
+  {
+    id: 'beacon', label: 'landing.site.nav.beacon', links: [
+      { id: 'news', label: 'news.nav.news', href: '/news' },
+      { id: 'blog', label: 'news.nav.blog', href: '/blog' },
+    ],
+  },
 ];
-
-/** The shop has no category filter yet, so each category opens the shop itself. */
-export const PUBLIC_CATEGORIES: readonly PublicLink[] = [
-  { label: 'landing.home.cat.vitamins', href: '/shop' },
-  { label: 'landing.home.cat.skin', href: '/shop' },
-  { label: 'landing.home.cat.nutrition', href: '/shop' },
-  { label: 'landing.home.cat.devices', href: '/shop' },
-  { label: 'landing.home.cat.ayurveda', href: '/shop' },
-  { label: 'landing.home.cat.firstAid', href: '/shop' },
-  { label: 'landing.home.cat.medicines', href: '/shop' },
-];
-/** The last category carries an arrow on the canvas. */
-export const PUBLIC_CATEGORY_MORE: PublicLink = { label: 'landing.site.cat.vaccines', href: '/shop' };
 
 /** The partner-facing pages (campus, clinician, partnerships) have their own short nav. */
 export type PublicAudienceId = 'students' | 'campuses' | 'clinicians' | 'partnerships';
@@ -52,16 +78,6 @@ export const PUBLIC_AUDIENCE_NAV: ReadonlyArray<PublicLink & { id: PublicAudienc
   { id: 'clinicians', label: 'landing.campus.nav.forClinicians', href: '/clinicians' },
   { id: 'partnerships', label: 'landing.campus.nav.partnerships', href: '/partnerships' },
 ];
-
-export const PUBLIC_ROUTES = {
-  home: '/',
-  plans: '/plans',
-  signIn: '/login',
-  cart: '/checkout',
-  shop: '/shop',
-  prescriptions: '/prescriptions',
-  crisis: '/crisis',
-} as const;
 
 export interface FooterColumn {
   heading: MessageKey;

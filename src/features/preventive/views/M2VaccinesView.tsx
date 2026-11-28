@@ -82,7 +82,6 @@ export const M2VaccinesView = observer(function M2VaccinesView({ vm, links, wide
     <>
       <Rise>
         <Gradient colors={heroStops('amber')} angle={160} style={[styles.hero, wide ? styles.heroWide : null]}>
-          <View pointerEvents="none" style={styles.heroRing} />
           <View style={styles.heroHead}>
             <RoundButton icon="arrow-left" label={t('m2.backHome')} onPress={links.back} onHero testID="m2-vac-back" />
             <Text style={styles.heroEyebrow}>{t('m2.vac.eyebrow')}</Text>
@@ -181,10 +180,9 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0, gap: space.s2 },
   heroWide: { borderRadius: 36, paddingHorizontal: space.s32 },
   hero: { paddingTop: space.s16, paddingHorizontal: space.gutterPhone, paddingBottom: space.s24, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: 'hidden' },
-  heroRing: { position: 'absolute', left: -60, bottom: -90, width: 240, height: 240, borderRadius: radius.full, borderWidth: 30, borderColor: color.onHeroRule },
   heroHead: { flexDirection: 'row', alignItems: 'center', gap: space.s12 },
   heroEyebrow: { fontFamily: font.family.sans, fontSize: 13, fontWeight: fontWeight(font.weight.heavy), color: color.onHero },
-  art: { position: 'absolute', right: 18, top: 72, width: 96, height: 96, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: color.onHeroVeil },
+  art: { position: 'absolute', right: 18, top: 72, width: 96, height: 96, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
   heroTitle: { marginTop: space.s16, maxWidth: 230, fontFamily: font.family.sans, fontSize: 27, lineHeight: 32, fontWeight: fontWeight(font.weight.heavy), letterSpacing: -0.8, color: color.onHero },
   heroBody: { marginTop: space.s6, maxWidth: 230, fontFamily: font.family.sans, fontSize: 13.5, lineHeight: 20, fontWeight: fontWeight(font.weight.strong), color: color.onHero },
   record: { borderRadius: 26, padding: space.s16, flexDirection: 'row', alignItems: 'center', gap: space.s12, backgroundColor: color.surface },

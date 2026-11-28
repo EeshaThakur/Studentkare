@@ -12,14 +12,12 @@ afterEach(() => {
   resetPublicConfig();
 });
 
-describe('PublicSiteHeader, compact', () => {
-  it('is the brand, the ten-item nav (Blog and News added) and sign-in, with no shop strip', () => {
-    const { container } = render(<PublicSiteHeader current="labTests" variant="compact" />);
+describe('PublicSiteHeader', () => {
+  it('shows the active section and sign-in on public subpages', () => {
+    const { container } = render(<PublicSiteHeader current="labTests" />);
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(within(nav).getAllByRole('link')).toHaveLength(10);
-    expect(within(nav).getByRole('link', { name: 'Lab tests' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
-    expect(screen.queryByRole('navigation', { name: 'Shop by category' })).toBeNull();
+    expect(within(nav).getByRole('button', { name: 'Lab Tests' })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login');
     expect(iconsIn(container)).toContain('brand:studentkare-logo');
   });
 });
@@ -80,7 +78,7 @@ describe('PublicAppBand', () => {
 describe('PublicSitePage', () => {
   it('frames the page: header, one main landmark, the closing bands and the footer with the closed Kare Letter', () => {
     render(
-      <PublicSitePage header={<PublicSiteHeader current="programmes" variant="compact" />} art="primary" footerNote="Still being built.">
+      <PublicSitePage header={<PublicSiteHeader current="programmes" />} art="primary" footerNote="Still being built.">
         <h1>Page</h1>
       </PublicSitePage>,
     );
@@ -94,11 +92,27 @@ describe('PublicSitePage', () => {
 
   it('leaves the closing bands out when the page has its own', () => {
     render(
-      <PublicSitePage header={<PublicSiteHeader current="plans" variant="compact" />}>
+      <PublicSitePage header={<PublicSiteHeader current="plans" />}>
         <h1>Plans</h1>
       </PublicSitePage>,
     );
     expect(screen.queryByRole('region', { name: 'Why students trust Studentkare' })).toBeNull();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+  });
+});
+
+describe('PublicSitePage on a phone', () => {
+  it('is a slim app bar and the page: no website nav, no newsletter, crisis line kept', async () => {
+    vi.resetModules();
+    vi.doMock('../../navigation/usePhoneFrame', () => ({ usePhoneFrame: () => true }));
+    const mod = await import('../PublicSitePage');
+    const header = await import('../PublicSiteHeader');
+    render(<mod.PublicSitePage header={<header.PublicSiteHeader current="labTests" />}><p>page body</p></mod.PublicSitePage>);
+    expect(screen.getByText('page body')).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    expect(screen.queryByText(/Kare Letter/i)).toBeNull();
+    expect(screen.getByRole('contentinfo')).toBeTruthy();
+    vi.doUnmock('../../navigation/usePhoneFrame');
   });
 });

@@ -86,7 +86,7 @@ export const NewsroomListPage = observer(function NewsroomListPage({ section }: 
   const categories = templatesIn(section);
 
   return (
-    <PublicSitePage header={<PublicSiteHeader current={section} variant="compact" />}>
+    <PublicSitePage header={<PublicSiteHeader current={section} />}>
       <div className="sk-news" data-section={section} data-testid={`newsroom-${section}`}>
         <header className="sk-news-hero">
           <SectionTabs section={section} />

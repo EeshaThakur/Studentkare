@@ -213,7 +213,7 @@ export function PostPage({ section }: { section: SectionPath }): React.ReactElem
   }, [section, slug, attempt]);
 
   return (
-    <PublicSitePage header={<PublicSiteHeader current={section} variant="compact" />}>
+    <PublicSitePage header={<PublicSiteHeader current={section} />}>
       <div className="sk-news" data-section={section}>
         {state.phase === 'loading' ? (
           <div className="sk-news-post" aria-busy="true" role="status" aria-label={t('news.loadingPost')}>

@@ -24,7 +24,7 @@ export function PublicFindCarePage(): React.ReactElement {
     return () => vm.dispose();
   }, [vm]);
   return (
-    <PublicSitePage header={<PublicSiteHeader current="findCare" variant="compact" />} footerNote={t('fc.footerNote')}>
+    <PublicSitePage header={<PublicSiteHeader current="findCare" />} footerNote={t('fc.footerNote')}>
       <div className="sk-fc-public">
         <FindCare vm={vm} wide={!phone} links={{ book: () => navigate('login', 'find-care') }} />
       </div>

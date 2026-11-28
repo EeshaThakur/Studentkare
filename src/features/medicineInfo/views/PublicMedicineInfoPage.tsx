@@ -15,7 +15,7 @@ export function PublicMedicineInfoPage(): React.ReactElement {
   const phone = usePhoneFrame();
   const { vm, links } = useMedicineInfo(false);
   return (
-    <PublicSitePage header={<PublicSiteHeader current={null} variant="compact" />} footerNote={t('mi.footerNote')}>
+    <PublicSitePage header={<PublicSiteHeader current={null} />} footerNote={t('mi.footerNote')}>
       <M2MedicineInfoView vm={vm} wide={!phone} links={links} />
     </PublicSitePage>
   );

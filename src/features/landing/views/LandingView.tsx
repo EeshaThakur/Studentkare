@@ -1,20 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, useEffect, useState } from 'react';
 import { useAuth } from '@/data/contexts/AuthContext';
 import { useLocation } from '@/core/navigation';
-import { ScreenLoading } from '@/design-system/feedback/ScreenLoading';
-import { WorkspaceRouteScreen } from '@/features/health/screens/WorkspaceRouteScreen';
 import { useApiResource } from '@/hooks/api/useApiResource';
 import { useT } from '@/i18n';
 import type { MessageKey } from '@/i18n';
 import { Icon, Illustration, type SkIconName } from '@/design-system/icons';
 import { CanvasImage, CanvasVideo } from '@/design-system/art';
 import { PublicSiteHeader, PublicSitePage } from '@/design-system/public-site';
-import { EMERGENCY_NUMBER } from '@/ai/core/crisisGate';
+import { dismissBootSplash } from '@/lib/bootSplash';
 import { LwIconTile, offPercent } from './landingWebKit';
 import { LandingFeatureBanners } from './LandingFeatureBanners';
 import { LandingWellnessSlides } from './LandingWellnessSlides';
 import './landingWeb.css';
 import './landingHome.css';
+
+const WorkspaceRouteScreen = lazy(() => import('@/features/health/screens/WorkspaceRouteScreen').then((module) => ({ default: module.WorkspaceRouteScreen })));
 
 interface CatalogItem {
   id: string;
@@ -118,9 +118,8 @@ export function LandingView(): React.ReactElement {
   const { user, status } = useAuth();
   const location = useLocation();
 
-  if (location.pathname === '/' || location.pathname === '') {
-    if (status === 'loading') return <ScreenLoading />;
-    if (user) return <WorkspaceRouteScreen />;
+  if ((location.pathname === '/' || location.pathname === '') && status === 'authenticated' && user) {
+    return <WorkspaceRouteScreen />;
   }
   return <PublicLandingContent />;
 }
@@ -131,6 +130,9 @@ function PublicLandingContent(): React.ReactElement {
   const labCatalog = useApiResource<Catalog>('/catalog?kind=lab&limit=4');
   const items = catalog.data?.items ?? [];
   const labs = (labCatalog.data?.items ?? []).filter((i) => i.kind === 'lab');
+
+  // This content is public and can be revealed while the session check runs.
+  useEffect(dismissBootSplash, []);
 
   const [slide, setSlide] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -167,19 +169,6 @@ function PublicLandingContent(): React.ReactElement {
           </ul>
         </div>
       </section>
-
-      {/* Emergency: no account, never behind a loading state. */}
-      <aside className="lh-sos" aria-label={t('landing.home.sosAria')}>
-        <Icon name="alert-circle-3" size={18} strokeWidth={2.2} className="lh-sos__icon" />
-        <span className="lh-sos__title">{t('landing.kit.emergencyTitle')}</span>
-        <span className="lh-sos__body">{t('landing.home.sosBody')}</span>
-        <span className="lw-spacer" />
-        <a className="lh-sos__call" href={`tel:${EMERGENCY_NUMBER}`}>
-          <Icon name="phone-2" size={16} strokeWidth={2.2} />
-          {t('landing.kit.callNumber', { number: EMERGENCY_NUMBER })}
-        </a>
-        <a className="lh-sos__all" href="/crisis">{t('landing.home.sosAll')}</a>
-      </aside>
 
       {/* Hero: carousel and two side cards */}
       <section className="lh-hero">

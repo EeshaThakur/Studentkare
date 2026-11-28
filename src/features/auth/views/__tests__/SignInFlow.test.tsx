@@ -48,7 +48,6 @@ function renderSignIn() {
 async function toCode() {
   const view = renderSignIn();
   await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/auth/options', undefined));
-  fireEvent.click(screen.getByRole('button', { name: 'Email' }));
   fireEvent.change(screen.getByLabelText('Campus email address'), { target: { value: 'k@vnrvjiet.in' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }));
   await screen.findByRole('heading', { name: 'Enter your code' });
@@ -72,7 +71,7 @@ describe.each(['phone', 'web'] as const)('Sign in (%s board)', { timeout: 20_000
   it('draws the brief’s icons and the brand mark, with no stepper', async () => {
     const { container } = renderSignIn();
     await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/auth/options', undefined));
-    const icons = ['chevron-right', 'graduation-cap', 'mail-2', 'message-circle-3', ...(width === 'phone' ? ['arrow-left'] : ['check'])];
+    const icons = ['mail-2', ...(width === 'phone' ? ['arrow-left'] : ['check'])];
     for (const icon of icons) expect(container.querySelector(`[data-icon="${icon}"]`)).not.toBeNull();
     expect(container.querySelector('[data-icon="brand:studentkare-logo"]')).not.toBeNull();
     expect(screen.queryByText(/Step 1 of 3/)).toBeNull();
@@ -85,11 +84,13 @@ describe.each(['phone', 'web'] as const)('Sign in (%s board)', { timeout: 20_000
     expect(screen.getByRole('link', { name: /Lost your phone\? Secure your account/ })).toHaveAttribute('href', '/lost-phone');
   });
 
-  it('draws campus ID switched off, with the reason', async () => {
+  it('asks one question: no PIN, password or campus ID option on the first step', async () => {
     renderSignIn();
-    const sso = screen.getByRole('button', { name: /Continue with campus ID/ });
-    expect(sso).toBeDisabled();
-    expect(screen.getByText('Not available for your campus yet')).toBeInTheDocument();
+    await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/auth/options', undefined));
+    expect(screen.getByLabelText('Campus email address')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /passcode/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /password/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /campus ID/i })).toBeNull();
   });
 
   it('switches the language for the whole screen', async () => {

@@ -71,7 +71,6 @@ export const M2ProductView = observer(function M2ProductView({ vm, cartCount, li
 
   const hero = (
     <Gradient colors={[color.serviceTealSoft, color.serviceTeal]} angle={160} style={styles.hero}>
-      <View pointerEvents="none" style={styles.heroRing} />
       <View style={styles.heroHead}>
         <RoundButton icon="arrow-left" label={t('m2.prod.back')} onPress={links.back} testID="m2-prod-back" />
         <RoundButton icon="cart" label={cartLabel} badge={cartCount || undefined} onPress={links.cart} testID="m2-prod-cart" />
@@ -246,7 +245,6 @@ const styles = StyleSheet.create({
   gutter: { paddingHorizontal: space.gutterPhone },
   grow: { flex: 1, minWidth: 0, gap: space.s2 },
   hero: { height: 300, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: 'hidden' },
-  heroRing: { position: 'absolute', left: -60, bottom: -80, width: 240, height: 240, borderRadius: radius.full, borderWidth: 30, borderColor: color.onHeroRule },
   heroHead: { paddingTop: space.s16, paddingHorizontal: space.gutterPhone, flexDirection: 'row', justifyContent: 'space-between' },
   blisterWrap: { position: 'absolute', left: '50%', top: 92, marginLeft: -92, width: 184, height: 150 },
   blister: { flex: 1, borderRadius: 30, paddingVertical: 26, paddingHorizontal: 22, justifyContent: 'space-between', ...shadowStyle(shadow.float) },

@@ -137,9 +137,11 @@ export const PasscodeEntryNative = observer(function PasscodeEntryNative({ vm, o
           <Text style={[s.primaryText, !vm.canSubmitPasscode && s.primaryTextOff]}>{t('authpc.enter.submit')}</Text>
         )}
       </TouchableOpacity>
-      <TouchableOpacity style={s.link} onPress={() => void vm.useCodeInstead()} disabled={vm.busy} accessibilityRole="button">
-        <Text style={s.linkText}>{t('authpc.enter.useCode')}</Text>
-      </TouchableOpacity>
+      {vm.studentPasswordEnabled && vm.identifier.trim() ? (
+        <TouchableOpacity style={s.link} onPress={() => { vm.leavePasscode(); vm.startPassword(); }} disabled={vm.busy} accessibilityRole="button">
+          <Text style={s.linkText}>{t('authpw.usePassword')}</Text>
+        </TouchableOpacity>
+      ) : null}
       <TouchableOpacity style={s.link} onPress={() => void vm.forgotPasscode()} disabled={vm.busy} accessibilityRole="button">
         <Text style={s.linkText}>{t('authpc.enter.forgot')}</Text>
       </TouchableOpacity>

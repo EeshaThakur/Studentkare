@@ -205,6 +205,12 @@ function vendorPageFor(route: RoutePath, role: AccountRole | null, onNavigate: (
 /** The phone frame's More panel (MoreHub board), in the phone gutter. */
 const morePanel: React.CSSProperties = { display: 'block', padding: '0 var(--sk-space-gutter-phone) var(--sk-space-24)', background: 'var(--sk-color-canvas)' };
 
+/** Screens that are not in the member links still name themselves in the phone bar, never the brand. */
+const PHONE_TITLE_FALLBACK: Partial<Record<RoutePath, MessageKey>> = {
+  'buy-again': 'shell.item.buyAgain',
+  'my-lab-tests': 'swt.labs.title',
+};
+
 export function WorkspaceScreen({ route }: { route: RoutePath }) {
   const t = useT();
   const { user, status, logout } = useAuth();
@@ -484,7 +490,7 @@ export function WorkspaceScreen({ route }: { route: RoutePath }) {
     return <>
       <StudentPhoneFrame
         route={route}
-        title={phoneBoard ? t(phoneBoard.title) : pageLink ? t(pageLink.label) : t('phone.brand')}
+        title={phoneBoard ? t(phoneBoard.title) : pageLink ? t(pageLink.label) : PHONE_TITLE_FALLBACK[route] ? t(PHONE_TITLE_FALLBACK[route]) : t('phone.brand')}
         ownBack={phoneBoard?.ownBack}
         bleed={phoneBoard !== null}
         onSignOut={() => setConfirmSignOut(true)}

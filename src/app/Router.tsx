@@ -27,6 +27,8 @@ function renderFeatureRoutes(routes: FeatureRoute[], basePath: string): React.Re
   return routes.map((route) => {
     const full = joinPath(basePath, route.path);
     const Component = componentFor(route.load);
+    // The landing fallback stays still so its animation does not compete with the first render.
+    const isLanding = full === '/' || full === '/landing';
     const guard = (element: React.ReactNode) => (
       <RouteGuard access={route.access} public={route.public}>
         {element}
@@ -38,7 +40,7 @@ function renderFeatureRoutes(routes: FeatureRoute[], basePath: string): React.Re
         path={full}
         element={
           guard(
-            <Suspense fallback={<ScreenLoading />}>
+            <Suspense fallback={<ScreenLoading animated={!isLanding} />}>
               <Component />
             </Suspense>
           )

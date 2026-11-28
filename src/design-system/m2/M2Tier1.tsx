@@ -72,13 +72,9 @@ export interface M2PageHeroProps {
 export function M2PageHero({ hue, eyebrow, title, body, icon, art, artOnPhone = true, actions, children, style, testID }: M2PageHeroProps) {
   const layout = useM2Layout();
   const wide = isWide(layout);
-  const ambient = useAmbientMotion();
-  const drift = useLoop(ambient, motion.duration.ambient * 2);
   const showArt = art && (wide || artOnPhone);
   return (
     <Gradient colors={heroStops(hue)} angle={140} style={[styles.hero, wide ? styles.heroWide : null, style]} testID={testID}>
-      <View pointerEvents="none" style={[styles.heroRingSmall, wide ? styles.heroRingSmallWide : null]} />
-      <Animated.View pointerEvents="none" style={[styles.heroRingBig, wide ? styles.heroRingBigWide : null, { transform: floatTransform(drift, space.s8) }]} />
       <View style={[styles.heroRow, wide ? styles.heroRowWide : null]}>
         <View style={styles.heroWords}>
           {icon ? (
@@ -245,14 +241,10 @@ const styles = StyleSheet.create({
   tile: { alignItems: 'center', justifyContent: 'center', ...shadowStyle(shadow.float) },
   hero: { borderRadius: 28, padding: space.s20, overflow: 'hidden', ...shadowStyle(shadow.float) },
   heroWide: { borderRadius: 32, paddingVertical: space.s32, paddingHorizontal: space.s32 },
-  heroRingSmall: { position: 'absolute', top: -70, right: -50, width: 210, height: 210, borderRadius: radius.full, backgroundColor: color.onHeroVeil },
-  heroRingSmallWide: { top: -90, right: '18%', width: 260, height: 260 },
-  heroRingBig: { position: 'absolute', bottom: -110, left: -50, width: 230, height: 230, borderRadius: radius.full, borderWidth: 30, borderColor: color.onHeroRule },
-  heroRingBigWide: { left: undefined, right: -60, bottom: -170, width: 360, height: 360, borderWidth: 40 },
   heroRow: { gap: space.s12 },
   heroRowWide: { flexDirection: 'row', alignItems: 'center', gap: space.s24, minHeight: 150 },
   heroWords: { flex: 1, minWidth: 0, gap: space.s8 },
-  glassChip: { width: 52, height: 52, borderRadius: radius.lg + space.s2, alignItems: 'center', justifyContent: 'center', backgroundColor: color.onHeroVeil, marginBottom: space.s6 },
+  glassChip: { width: 52, height: 52, borderRadius: radius.lg + space.s2, alignItems: 'center', justifyContent: 'center', marginBottom: space.s6 },
   heroEyebrow: { fontFamily: font.family.sans, fontSize: font.size.caption, fontWeight: fontWeight(font.weight.heavy), letterSpacing: 1.2, textTransform: 'uppercase', color: color.onHeroLabel },
   heroTitle: { fontFamily: font.family.sans, fontSize: font.size.title, lineHeight: 26, fontWeight: fontWeight(font.weight.heavy), letterSpacing: -0.4, color: color.onHero },
   heroTitleDesktop: { fontSize: font.size.display, lineHeight: 38 },

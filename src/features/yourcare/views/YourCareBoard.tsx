@@ -229,7 +229,7 @@ function SoFar({ label, value }: { label: string; value: string }): React.ReactE
 const styles = StyleSheet.create({
   avatar: { width: size.touchTarget, height: size.touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
   heroHead: { flexDirection: 'row', alignItems: 'center', gap: space.s12 },
-  heroTile: { width: size.touchTarget - space.s4, height: size.touchTarget - space.s4, borderRadius: radius.md, backgroundColor: color.onHeroVeil, alignItems: 'center', justifyContent: 'center' },
+  heroTile: { width: size.touchTarget - space.s4, height: size.touchTarget - space.s4, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   heroWords: { flex: 1, gap: space.s2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, borderTopColor: color.onHeroRule },
   stat: { width: '50%', minHeight: size.touchTarget, paddingVertical: space.s12, paddingRight: space.s8, gap: space.s4, borderBottomWidth: 1, borderBottomColor: color.onHeroRule },

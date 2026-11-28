@@ -135,10 +135,12 @@ export const PasscodeSignInView = observer(function PasscodeSignInView({ vm, onA
         {vm.busy ? null : <Icon name="arrow-right" size={20} />}
       </button>
       <div className="sk-remembered__links">
-        <button type="button" className="sk-signin__secondary" disabled={vm.busy} onClick={() => void vm.useCodeInstead()}>
-          <Icon name="message-circle-3" size={16} />
-          {t('authpc.enter.useCode')}
-        </button>
+        {vm.studentPasswordEnabled && vm.identifier.trim() ? (
+          <button type="button" className="sk-signin__secondary" disabled={vm.busy} onClick={() => { vm.leavePasscode(); vm.startPassword(); }}>
+            <Icon name="lock-keyhole" size={16} />
+            {t('authpw.usePassword')}
+          </button>
+        ) : null}
         <button type="button" className="sk-signin__secondary" disabled={vm.busy} onClick={() => void vm.forgotPasscode()}>
           {t('authpc.enter.forgot')}
         </button>

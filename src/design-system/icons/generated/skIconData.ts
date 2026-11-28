@@ -3,7 +3,7 @@
 export type SkIconElement = readonly [tag: 'path' | 'circle' | 'rect' | 'line' | 'polyline' | 'polygon' | 'ellipse', attrs: Readonly<Record<string, string>>];
 export interface SkIconDef { readonly mode: 'line' | 'solid'; readonly els: readonly SkIconElement[] }
 
-/** 335 line/solid icons, 24 px grid, drawn with currentColor. */
+/** 336 line/solid icons, 24 px grid, drawn with currentColor. */
 export const skIcons = {
   "alert-triangle": { mode: "line", els: [["path",{"d":"M 12 3 l 10 18 H 2 z"}],["path",{"d":"M 12 10 v 4 M 12 17.5 v 0.5"}]] },
   "check": { mode: "line", els: [["path",{"d":"M 5 12.5 l 4.5 4.5 L 19 7"}]] },
@@ -204,6 +204,7 @@ export const skIcons = {
   "phone-alt": { mode: "line", els: [["path",{"d":"M 5 3 h 4 l 2 5 -2.5 1.5 a 11 11 0 0 0 6 6 L 16 13 l 5 2 v 4 a 2 2 0 0 1 -2 2 A 16 16 0 0 1 3 5 a 2 2 0 0 1 2 -2 z"}],["path",{"d":"M 5 3 h 4 l 2 5 -2.5 1.5 a 11 11 0 0 0 6 6 L 16 13 l 5 2 v 4 a 2 2 0 0 1 -2 2 A 16 16 0 0 1 3 5 a 2 2 0 0 1 2 -2 z"}]] },
   "bell-alt": { mode: "line", els: [["path",{"d":"M 6 16 V 11 a 6 6 0 0 1 12 0 v 5 l 2 2 H 4 z"}],["path",{"d":"M 6 16 V 11 a 6 6 0 0 1 12 0 v 5 l 2 2 H 4 z"}],["path",{"d":"M 10 20 a 2 2 0 0 0 4 0"}]] },
   "cart": { mode: "line", els: [["path",{"d":"M 6 7 h 14 l -1.8 8 H 7.5 z"}],["path",{"d":"M 3 4 h 2 l 1 3 h 14 l -1.8 8 H 7.5 L 6 7"}],["circle",{"cx":"9","cy":"19.5","r":"1.5"}],["circle",{"cx":"17","cy":"19.5","r":"1.5"}]] },
+  "medical-cart": { mode: "solid", els: [["path",{"d":"M1.5 4.5h14a.9.9 0 0 1 .88 1.08l-1.7 8.8a1.15 1.15 0 0 1-1.13.92H2.98a1.15 1.15 0 0 1-1.14-1L.61 5.55A.92.92 0 0 1 1.5 4.5Z M7.5 7.9a1 1 0 0 1 2 0V9h1.1a1 1 0 0 1 0 2H9.5v1.1a1 1 0 0 1-2 0V11H6.4a1 1 0 0 1 0-2h1.1Z","fillRule":"evenodd"}],["path",{"d":"M20 3.25h2.5a.85.85 0 0 1 0 1.7h-2.1a.45.45 0 0 0-.44.36L17.6 16.9a2.05 2.05 0 0 1-2 1.65H1.5a.85.85 0 0 1 0-1.7h14.05a.45.45 0 0 0 .44-.36l2.4-11.9A1.65 1.65 0 0 1 20 3.25Z"}],["circle",{"cx":"4","cy":"19.4","r":"2"}],["circle",{"cx":"13.2","cy":"19.4","r":"2"}]] },
   "jar": { mode: "line", els: [["path",{"d":"M 6 8 h 12 v 12 a 1 1 0 0 1 -1 1 H 7 a 1 1 0 0 1 -1 -1 z M 8 8 V 5 h 8 v 3"}]] },
   "lab": { mode: "line", els: [["path",{"d":"M 6.5 14 h 11 l 1.8 3.6 A 2 2 0 0 1 17.5 21 h -11 a 2 2 0 0 1 -1.8 -3.4 z"}],["path",{"d":"M 9 3 h 6 M 10 3 v 6 l -5 9 a 2 2 0 0 0 1.8 3 h 10.4 A 2 2 0 0 0 19 18 l -5 -9 V 3"}],["path",{"d":"M 7 14 h 10"}]] },
   "fridge": { mode: "line", els: [["path",{"d":"M 7 3 h 10 v 18 H 7 z M 10 7 h 4"}]] },

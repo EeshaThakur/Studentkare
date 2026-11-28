@@ -4,7 +4,7 @@ import { useT } from '@/i18n';
 import { Icon } from '@/design-system/icons';
 import type { AuthViewModel } from '../viewmodel/AuthViewModel';
 import { channelFieldCopy, channelIsDeliverable } from './channelCopy';
-import { ChannelFailureNote, ChannelSwitch, NoAccountNote, NoChannelState, SendErrorNote } from './ChannelChoice';
+import { ChannelFailureNote, NoAccountNote, NoChannelState, SendErrorNote } from './ChannelChoice';
 import './sign-in-frame.css';
 
 /**
@@ -66,7 +66,6 @@ export const SignInView = observer(function SignInView({ vm, onCreateAccount }: 
     <>
       {head}
 
-      <ChannelSwitch vm={vm} onPick={() => setInvalid(false)} />
 
       <div className="sk-signin__field">
         <label className="sk-signin__label" htmlFor="sk-signin-identifier">{t(copy.label)}</label>
@@ -116,33 +115,20 @@ export const SignInView = observer(function SignInView({ vm, onCreateAccount }: 
         {vm.busy ? t('auth.sending') : t('ident.signin.send')}
         {vm.busy ? null : <Icon name="arrow-right" size={20} />}
       </button>
-      {/* Beside the code, never instead of it: the server accepts it only on a device that has signed in before. */}
-      {vm.passcodeEnabled ? (
-        <button type="button" className="sk-signin__ghost" disabled={vm.busy} onClick={vm.startPasscode} aria-describedby={vm.passcodeProblem === 'NEED_ID' ? 'sk-passcode-need-id' : undefined}>
-          <Icon name="key" size={18} />
+      {/* One question at a time (plan tier1-simple-sign-in-2026-11-28, approved): the PIN and
+          password are not drawn here. They are links on the next steps; this step only offers
+          the other delivery channel, as one small link, and the PIN when sending failed. */}
+      {vm.offeredChannels.length > 1 ? (
+        <button type="button" className="sk-signin__secondary" disabled={vm.busy} onClick={() => { vm.setChannel(vm.channel === 'EMAIL' ? 'WHATSAPP' : 'EMAIL'); setInvalid(false); }}>
+          {t(vm.channel === 'EMAIL' ? 'ident.otp.useWhatsapp' : 'ident.otp.useEmail')}
+        </button>
+      ) : null}
+      {sendError && vm.passcodeEnabled && vm.identifier.trim() ? (
+        <button type="button" className="sk-signin__secondary" disabled={vm.busy} onClick={vm.startPasscode}>
+          <Icon name="key" size={16} />
           {t('authpc.usePasscode')}
         </button>
       ) : null}
-      {vm.passcodeProblem === 'NEED_ID' ? <p className="sk-signin__hint" id="sk-passcode-need-id" role="status">{t('authpc.needId')}</p> : null}
-      {/* Plan tier1-auth-password-2026-10-22 (D): works on any device; the code always stays beside it. */}
-      {vm.studentPasswordEnabled ? (
-        <button type="button" className="sk-signin__ghost" disabled={vm.busy} onClick={vm.startPassword} aria-describedby={vm.passwordProblem === 'NEED_ID' ? 'sk-password-need-id' : undefined}>
-          <Icon name="lock-keyhole" size={18} />
-          {t('authpw.usePassword')}
-        </button>
-      ) : null}
-      {vm.passwordProblem === 'NEED_ID' ? <p className="sk-signin__hint" id="sk-password-need-id" role="status">{t('authpw.needId')}</p> : null}
-
-      <div className="sk-signin__or" aria-hidden="true">{t('ident.signin.or')}</div>
-
-      <button type="button" className="sk-signin__sso" disabled aria-describedby="sk-signin-sso-off">
-        <span className="sk-signin__sso-tile"><Icon name="graduation-cap" size={20} /></span>
-        <span className="sk-signin__sso-words">
-          <span className="sk-signin__sso-title">{t('ident.signin.campusId')}</span>
-          <span className="sk-signin__sso-meta" id="sk-signin-sso-off">{t('ident.signin.campusIdOff')}</span>
-        </span>
-        <Icon name="chevron-right" size={18} />
-      </button>
     </>
   );
 });

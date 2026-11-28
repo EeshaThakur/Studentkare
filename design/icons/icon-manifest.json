@@ -4723,7 +4723,7 @@
    "kind": "line",
    "file": "icons/line/chevron-right.svg",
    "source": "canvas",
-   "uses": 19,
+   "uses": 17,
    "screens": [
     "AccountDetails",
     "Checkout",
@@ -4740,13 +4740,11 @@
     "ProductDetail",
     "ReportInsights",
     "ShopHome",
-    "SignIn",
     "StudentProfile",
     "WebAccount",
     "WebFindCare",
     "WebMyLabTests",
     "WebReportInsights",
-    "WebSignIn",
     "M2WhatsNew",
     "M2Refills",
     "WebNewsroom",
@@ -7525,10 +7523,8 @@
    "kind": "line",
    "file": "icons/line/graduation-cap.svg",
    "source": "canvas",
-   "uses": 2,
+   "uses": 0,
    "screens": [
-    "SignIn",
-    "WebSignIn",
     "AdminPosts",
     "WebPost",
     "WebNewsroom",
@@ -8314,6 +8310,47 @@
       "cx": "17",
       "cy": "19.5",
       "r": "1.5"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "medical-cart",
+   "kind": "solid",
+   "file": "icons/line/medical-cart.svg",
+   "source": "Public navbar reference",
+   "uses": 1,
+   "screens": [
+    "Landing"
+   ],
+   "elements": [
+    [
+     "path",
+     {
+      "d": "M1.5 4.5h14a.9.9 0 0 1 .88 1.08l-1.7 8.8a1.15 1.15 0 0 1-1.13.92H2.98a1.15 1.15 0 0 1-1.14-1L.61 5.55A.92.92 0 0 1 1.5 4.5Z M7.5 7.9a1 1 0 0 1 2 0V9h1.1a1 1 0 0 1 0 2H9.5v1.1a1 1 0 0 1-2 0V11H6.4a1 1 0 0 1 0-2h1.1Z",
+      "fillRule": "evenodd"
+     }
+    ],
+    [
+     "path",
+     {
+      "d": "M20 3.25h2.5a.85.85 0 0 1 0 1.7h-2.1a.45.45 0 0 0-.44.36L17.6 16.9a2.05 2.05 0 0 1-2 1.65H1.5a.85.85 0 0 1 0-1.7h14.05a.45.45 0 0 0 .44-.36l2.4-11.9A1.65 1.65 0 0 1 20 3.25Z"
+     }
+    ],
+    [
+     "circle",
+     {
+      "cx": "4",
+      "cy": "19.4",
+      "r": "2"
+     }
+    ],
+    [
+     "circle",
+     {
+      "cx": "13.2",
+      "cy": "19.4",
+      "r": "2"
      }
     ]
    ]
@@ -18575,10 +18612,8 @@
    "size": "390x844",
    "icons": [
     "arrow-left",
-    "chevron-right",
     "eye",
     "eye-off",
-    "graduation-cap",
     "mail-2",
     "message-circle-3",
     "pause",
@@ -20748,10 +20783,8 @@
    "size": "1440x1024",
    "icons": [
     "check",
-    "chevron-right",
     "eye",
     "eye-off",
-    "graduation-cap",
     "mail-2",
     "pause",
     "play"
@@ -21114,7 +21147,6 @@
     "ayush-spark",
     "bottle",
     "box",
-    "chart-line-axes",
     "doc-upload",
     "droplet",
     "dumbbell",

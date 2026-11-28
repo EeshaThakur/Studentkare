@@ -59,11 +59,9 @@ export function GradientHeroCard({ stops, chipFill, eyebrow, title, body, cta, a
     <Pressable role="link" accessibilityRole="link" {...cardLabel(label)} onPress={onPress} testID={testID}
       style={(state: PressState) => [styles.press, style, lift(state)]}>
       <Gradient colors={stops} style={[styles.card, wide ? styles.cardWide : null, { height: height ?? (wide ? HEIGHT_WIDE : HEIGHT_PHONE) }]}>
-        <View style={[styles.ringBig, { pointerEvents: 'none' }]} />
-        <View style={[styles.ringSmall, { pointerEvents: 'none' }]} />
         {art ?? (icon ? (
           <Animated.View style={[styles.glyph, { pointerEvents: 'none', transform: floatTransform(float, space.s6) }]}>
-            <Icon name={icon} size={32} color={color.onHero} strokeWidth={1.9} />
+            <Icon name={icon} size={48} color={color.onHero} strokeWidth={1.9} />
           </Animated.View>
         ) : null)}
         <View style={[styles.chip, { backgroundColor: chipFill }]}>
@@ -92,11 +90,9 @@ const styles = StyleSheet.create({
   titleWide: { maxWidth: 420 },
   titleDesktop: { fontSize: font.size.heading, lineHeight: 32 },
   bodyWide: { maxWidth: 400 },
-  ringBig: { position: 'absolute', right: -40, bottom: -60, width: 190, height: 190, borderRadius: radius.full, borderWidth: 26, borderColor: color.onHeroRule },
-  ringSmall: { position: 'absolute', right: 40, top: -50, width: 120, height: 120, borderRadius: radius.full, backgroundColor: color.onHeroVeil },
   glyph: {
-    position: 'absolute', right: 22, top: 52, width: 64, height: 64, borderRadius: radius.xl,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: color.onHeroVeil,
+    position: 'absolute', right: 22, top: 52, width: 64, height: 64,
+    alignItems: 'center', justifyContent: 'center',
   },
   chip: { alignSelf: 'flex-start', paddingHorizontal: space.s10, paddingVertical: space.s4, borderRadius: radius.full },
   chipText: { fontFamily: font.family.sans, fontSize: font.size.caption, fontWeight: fontWeight(font.weight.heavy), letterSpacing: 0.4, textTransform: 'uppercase', color: color.onHero },

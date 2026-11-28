@@ -10,6 +10,7 @@ import { LiveCartProvider } from './data/contexts/LiveCartContext';
 import { ExerciseProvider } from './data/contexts/ExerciseStore';
 import { InterfaceBar } from './components/interface/InterfaceBar';
 import { AmbientBackground } from './components/interface/AmbientBackground';
+import { PublicSiteSession } from '@/design-system/public-site';
 import { PageTransition } from './components/interface/PageTransition';
 import { ErrorBoundary } from './components/interface/ErrorBoundary';
 import { ScreenLoading } from './design-system/feedback/ScreenLoading';
@@ -38,7 +39,7 @@ import './theme/indigo.css';
 
 function RouterShell() {
   const auth = useAuth();
-  // The first-paint mark (index.html) stays until the session check has answered, then the app takes over.
+  // The public landing page can dismiss the first-paint mark sooner when it mounts.
   const sessionChecked = auth.status !== 'loading';
   useEffect(() => {
     if (sessionChecked) dismissBootSplash();
@@ -237,11 +238,18 @@ export function pageTransitionKey(pathname: string, role: string | null = null):
   return isVendorPath(pathname) ? 'vendor' : pathname;
 }
 
+/** Tells the public pages' headers whether a student is signed in, so they show "Open my app", not "Sign in". */
+function PublicSessionBridge({ children }: { children: React.ReactNode }) {
+  const { user, status } = useAuth();
+  return <PublicSiteSession signedIn={status === 'authenticated' && user?.role === 'STUDENT'}>{children}</PublicSiteSession>;
+}
+
 export default function App() {
   return (
     <LanguageProvider>
       <ThemeProvider>
         <AuthProvider>
+          <PublicSessionBridge>
           <AccountAppearanceProvider>
             <AppStoreProvider>
               <LiveCartProvider>
@@ -255,6 +263,7 @@ export default function App() {
               </LiveCartProvider>
             </AppStoreProvider>
           </AccountAppearanceProvider>
+          </PublicSessionBridge>
         </AuthProvider>
       </ThemeProvider>
     </LanguageProvider>

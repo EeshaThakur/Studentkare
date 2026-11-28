@@ -283,7 +283,7 @@ describe('web shop (Mobile 2.0), signed out', () => {
     serve({ '/catalog': catalog() });
     render(withCart(<PublicShopPage route="shop" signedIn={false} />));
     await settle();
-    expect(screen.getAllByRole('link', { name: /Sign in/ }).length).toBeGreaterThan(0);
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
     expect(requested().some((path) => path.startsWith('/points'))).toBe(false);
     expect(screen.queryByText(/Refills for your regular medicines/)).not.toBeInTheDocument();

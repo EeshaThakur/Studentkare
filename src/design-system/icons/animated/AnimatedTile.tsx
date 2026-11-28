@@ -1,23 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
-import { color, motion, radius } from '../../theme';
+import { color, motion } from '../../theme';
 import { useReducedMotion } from '../../motion';
-import { Gradient } from '../../m2/Gradient';
 import { SERVICE_HUES, tileStops, type ServiceHue } from '../../m2/servicePalette';
 
 /**
- * The tile behind an animated icon (`variant="3d"`): a round gradient orb in
- * the service hue, the same shape as <Icon3d> and the Ayush mark. Founder
- * decision, 2026-11-15: flat icons on gradients, no 3D. So there is no gloss,
- * no tilt and no ground shadow; the orb only presses in when touched, and
- * holds still under reduced motion.
+ * The holder of an animated icon (`variant="3d"`). Founder decision,
+ * 2026-11-27: no circle or disc behind an icon on a card, the icon alone. So
+ * the drawing sits straight on the card in the service hue's deep ink; it
+ * only presses in when touched, and holds still under reduced motion.
  */
 export type TileHue = ServiceHue | 'danger';
 
-/** The orb's share of its box, and the icon's share of the orb (matches <Icon3d>). */
+/** The press-in area's share of its box, and the icon's share of that area. */
 const TILE_RATIO = 0.86;
-const GLYPH_RATIO = 0.5;
-const ORB_LIGHT = { x: 0.35, y: 0.3 };
+const GLYPH_RATIO = 0.78;
 const PRESS_SCALE = 0.94;
 
 export function tileColours(hue: TileHue): { stops: readonly string[]; deep: string } {
@@ -33,7 +30,7 @@ export function AnimatedTile({ size, hue, children }: { size: number; hue: TileH
   // The tile's host node (a DOM element on web), for pointer tracking.
   const [node, setNode] = useState<unknown>(null);
   const tile = size * TILE_RATIO;
-  const { stops, deep } = tileColours(hue);
+  const { deep } = tileColours(hue);
 
   const to = (value: Animated.Value, toValue: number) =>
     Animated.timing(value, { toValue, duration: motion.duration.fast, useNativeDriver }).start();
@@ -65,8 +62,7 @@ export function AnimatedTile({ size, hue, children }: { size: number; hue: TileH
 
   return (
     <View ref={setNode} style={[styles.box, { width: size, height: size }]} {...touch}>
-      <Animated.View style={[{ width: tile, height: tile, borderRadius: radius.full, overflow: 'hidden' }, { transform: [{ scale: press }] }]}>
-        <Gradient colors={stops} radial={ORB_LIGHT} style={[StyleSheet.absoluteFill, { borderRadius: radius.full }]} />
+      <Animated.View style={[{ width: tile, height: tile }, { transform: [{ scale: press }] }]}>
         <View style={styles.glyph}>{children(tile * GLYPH_RATIO, deep)}</View>
       </Animated.View>
     </View>

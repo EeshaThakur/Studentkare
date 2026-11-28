@@ -119,8 +119,13 @@ describe('check-icons: icons a recorded decision retired', () => {
     const entries = Object.entries(map.retiredIcons as Record<string, { icons: string[]; source: string }>).filter(([k]) => !k.startsWith('_'));
     expect(entries.length).toBeGreaterThan(0);
     for (const [screen, entry] of entries) {
-      // The shell de-duplication (parity audit, 23 Oct 2026) or a section of the Tier 1 parity plan (24 Oct 2026).
-      expect(entry.source, screen).toMatch(/^(docs\/ux\/web-mobile-parity-2026-10-23\.md#approved-decisions|docs\/plans\/tier1-parity-2026-10-24\.md §\d+)/);
+      const landingBrief = 'design/screens/briefs/Landing.md';
+      if (screen === 'Landing') {
+        expect(entry.source, screen).toBe(`${landingBrief}#public-navbar-and-banner-updates`);
+        expect(readFileSync(resolve(process.cwd(), landingBrief), 'utf8')).toContain('## Public navbar and banner updates');
+      } else {
+        expect(entry.source, screen).toMatch(/^(docs\/ux\/web-mobile-parity-2026-10-23\.md#approved-decisions|docs\/plans\/tier1-parity-2026-10-24\.md §\d+)/);
+      }
       expect(entry.icons.length, screen).toBeGreaterThan(0);
     }
   });
