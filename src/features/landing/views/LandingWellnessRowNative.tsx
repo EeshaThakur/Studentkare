@@ -29,7 +29,6 @@ export function LandingWellnessRowNative({ onOpen }: { onOpen: (tool: WellnessTo
           <Pressable key={slide.id} accessibilityRole="button"
             accessibilityLabel={`${t('landing.home.check.slideOf', { label: t(slide.label), n: index + 1, total })}. ${t(slide.title)}. ${t(slide.cta)}`}
             onPress={() => onOpen(slide.id)} style={[styles.card, { backgroundColor: hue.deep }]} testID={`landing-wellness-card-${slide.id}`}>
-            <View style={[styles.blob, { backgroundColor: hue.light }]} />
             <Text style={styles.label}>{t(slide.label)}</Text>
             <View style={styles.art}><Illustration name={slide.art} width={150} height={120} /></View>
             <Text style={styles.title}>{t(slide.title)}</Text>
@@ -49,7 +48,6 @@ const CARD_WIDTH = 264;
 const styles = StyleSheet.create({
   row: { gap: space.s12, paddingRight: space.s16 },
   card: { width: CARD_WIDTH, borderRadius: radius.xl, padding: space.s16, gap: space.s8, overflow: 'hidden' },
-  blob: { position: 'absolute', right: -50, top: -50, width: 180, height: 180, borderRadius: 90, opacity: 0.28 },
   label: { color: color.onHero, fontSize: size.caption, fontWeight: strong, letterSpacing: 1, textTransform: 'uppercase' },
   art: { alignItems: 'center' },
   title: { color: color.onHero, fontSize: size.title, fontWeight: strong },

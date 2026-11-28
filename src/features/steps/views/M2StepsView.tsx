@@ -387,7 +387,7 @@ const styles = StyleSheet.create({
   top: { alignItems: 'flex-start' },
   hero: { paddingTop: space.s16, paddingHorizontal: space.gutterPhone, paddingBottom: space.s24, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: 'hidden', gap: space.s16 },
   heroWide: { borderRadius: 36, paddingHorizontal: space.s32 },
-  glyph: { position: 'absolute', right: space.gutterPhone, top: 76, width: 64, height: 64, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', backgroundColor: color.onHeroVeil },
+  glyph: { position: 'absolute', right: space.gutterPhone, top: 76, width: 64, height: 64, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.s12 },
   eyebrow: { fontFamily: font.family.sans, fontSize: font.size.caption, fontWeight: fontWeight(font.weight.strong), color: color.onHero },
   title: { fontFamily: font.family.sans, fontSize: 22, fontWeight: fontWeight(font.weight.heavy), letterSpacing: -0.5, color: color.onHero },

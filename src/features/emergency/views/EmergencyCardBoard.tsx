@@ -88,7 +88,6 @@ export function EmergencyCardFace({ card, owner, onEdit, onAddBlood, onAddContac
   return (
     <View style={styles.face} testID={testID}>
       <Gradient colors={NAVY_STOPS} angle={150} style={styles.faceHead}>
-        <View pointerEvents="none" style={styles.faceRing} />
         <View style={styles.grow}>
           <M2Heading style={styles.faceName}>{owner?.name || t('swt.ice.you')}</M2Heading>
           {place ? <Text style={styles.facePlace}>{place}</Text> : null}
@@ -453,7 +452,6 @@ const styles = StyleSheet.create({
   heroGhostText: { fontFamily: font.family.sans, fontSize: font.size.bodySm, fontWeight: fontWeight(font.weight.heavy), color: color.onHero },
   face: { borderRadius: 24, overflow: 'hidden', backgroundColor: color.surface, borderWidth: 1, borderColor: color.ruleSoft },
   faceHead: { flexDirection: 'row', alignItems: 'center', gap: space.s12, padding: space.s16, overflow: 'hidden' },
-  faceRing: { position: 'absolute', right: -40, top: -60, width: 160, height: 160, borderRadius: radius.full, backgroundColor: color.onHeroVeil },
   faceName: { fontFamily: font.family.sans, fontSize: font.size.titleSm, fontWeight: fontWeight(font.weight.heavy), color: color.onHero },
   facePlace: { fontFamily: font.family.sans, fontSize: font.size.caption, fontWeight: fontWeight(font.weight.strong), color: color.onHero2 },
   editPill: { flexDirection: 'row', alignItems: 'center', gap: space.s6, minHeight: size.touchTarget, paddingHorizontal: space.s14, borderRadius: radius.full, backgroundColor: color.onHeroVeil, borderWidth: 1, borderColor: color.onHeroRule },

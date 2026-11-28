@@ -107,8 +107,6 @@ const IdBody = observer(function IdBody({ viewModel: vm, links = {}, art }: Digi
 
   const card = id ? (
     <Gradient colors={NAVY_STOPS} style={styles.card} testID="digital-id-card">
-      <View pointerEvents="none" style={styles.cardRingBig} />
-      <View pointerEvents="none" style={styles.cardRingSmall} />
       <View style={styles.cardTop}>
         <View style={styles.glass}><BrandLogo size={20} label="" /></View>
         <Text style={styles.brand}>{t('phone.brand')}</Text>
@@ -262,8 +260,6 @@ const styles = StyleSheet.create({
   colCard: { flex: 1.15 },
   colAside: { flex: 0.9 },
   card: { borderRadius: 26, padding: space.s20, gap: space.s14, overflow: 'hidden', ...shadowStyle(shadow.float) },
-  cardRingBig: { position: 'absolute', right: -40, bottom: -60, width: 190, height: 190, borderRadius: radius.full, borderWidth: 26, borderColor: color.onHeroRule },
-  cardRingSmall: { position: 'absolute', right: 40, top: -50, width: 120, height: 120, borderRadius: radius.full, backgroundColor: color.onHeroVeil },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: space.s10 },
   glass: { width: 34, height: 34, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: color.onHeroVeil, borderWidth: 1, borderColor: color.onHeroRule },
   brand: { flex: 1, fontFamily: font.family.sans, fontSize: font.size.bodySm, fontWeight: fontWeight(font.weight.heavy), color: color.onHero },

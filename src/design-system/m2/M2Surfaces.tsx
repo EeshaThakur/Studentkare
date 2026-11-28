@@ -139,8 +139,6 @@ export function M2HeroPanel({ title, sub, eyebrow, icon, hue = 'indigo', art, ar
   ) : null);
   return (
     <Gradient colors={stops} style={[styles.hero, wide ? styles.heroWide : null, style]} testID={testID}>
-      <View pointerEvents="none" style={styles.heroRingBig} />
-      <View pointerEvents="none" style={styles.heroRingSmall} />
       <View style={styles.heroWords}>
         {!wide && (icon || artNode) ? (
           // The phone board's top row: the glass tile on the left, the art on the right, the words under both (never overlapping).
@@ -226,8 +224,6 @@ const styles = StyleSheet.create({
   noteBody: { fontFamily: font.family.sans, fontSize: font.size.caption, lineHeight: font.size.caption * font.lineHeight.body, fontWeight: fontWeight(font.weight.strong) },
   hero: { borderRadius: 28, padding: space.s20, gap: space.s8, overflow: 'hidden', ...shadowStyle(shadow.float) },
   heroWide: { borderRadius: 32, padding: space.s32, flexDirection: 'row', alignItems: 'center', gap: space.s24, minHeight: 220 },
-  heroRingBig: { position: 'absolute', right: -40, bottom: -60, width: 190, height: 190, borderRadius: radius.full, borderWidth: 26, borderColor: color.onHeroRule },
-  heroRingSmall: { position: 'absolute', right: 40, top: -50, width: 120, height: 120, borderRadius: radius.full, backgroundColor: color.onHeroVeil },
   heroWords: { flex: 1, minWidth: 0, gap: space.s8 },
   heroTop: { height: 56, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   heroTopWithArt: { height: 110 },
@@ -235,7 +231,7 @@ const styles = StyleSheet.create({
   heroArtSideBox: { width: 260, height: 200, alignItems: 'center', justifyContent: 'flex-end' },
   heroArtPhone: { width: 150, height: 110 },
   heroArtWide: { width: 260, height: 200 },
-  glassTile: { width: 52, height: 52, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: color.onHeroVeil, borderWidth: 1, borderColor: color.onHeroRule, marginBottom: space.s8 },
+  glassTile: { width: 52, height: 52, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', marginBottom: space.s8 },
   heroEyebrow: { fontFamily: font.family.sans, fontSize: font.size.caption, fontWeight: fontWeight(font.weight.heavy), letterSpacing: 1, textTransform: 'uppercase', color: color.onHeroLabel },
   heroTitle: { fontFamily: font.family.sans, fontSize: font.size.heading, lineHeight: 32, fontWeight: fontWeight(font.weight.heavy), letterSpacing: -0.5, color: color.onHero, maxWidth: 420 },
   heroTitleDesktop: { fontSize: font.size.display, lineHeight: 40 },
