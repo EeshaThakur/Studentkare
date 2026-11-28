@@ -36,9 +36,10 @@ vi.mock('@/lib/utils/workflowRouting', async (importOriginal) => ({
   navigate: (path: string, next?: string) => navigateTo(path, next),
 }));
 let passcodeSwitch = true;
+let passwordSwitch = true;
 vi.mock('@/data/services/config', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/data/services/config')>();
-  return { ...real, getSetting: (key: Parameters<typeof real.getSetting>[0]) => (key === 'auth.passcode_login_enabled' ? passcodeSwitch : real.getSetting(key)) };
+  return { ...real, getSetting: (key: Parameters<typeof real.getSetting>[0]) => (key === 'auth.passcode_login_enabled' ? passcodeSwitch : key === 'auth.password_login_enabled' ? passwordSwitch : real.getSetting(key)) };
 });
 let reduced = false;
 vi.mock('@/design-system/motion', async (importOriginal) => ({
@@ -189,22 +190,37 @@ describe('passcode sign-in', () => {
     expect(posted('/auth/passcode/sign-in')).toEqual([{ passcode: 'k7#Qm2' }]);
   });
 
-  it('from the typed form, needs the email or number first, then sends it', async () => {
+  it('from the typed form: email first, the PIN is offered on the code step, and it sends the typed email', async () => {
     renderSignIn();
-    fireEvent.click(await screen.findByRole('button', { name: 'Use my passcode' }));
-    expect(screen.getByText(/Type your email or number first/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('WhatsApp number'), { target: { value: '9876505077' } });
+    // Step 1 is one question: no PIN option beside the email field.
+    fireEvent.change(await screen.findByLabelText('Campus email address'), { target: { value: 'k@vnrvjiet.in' } });
+    expect(screen.queryByRole('button', { name: 'Use my passcode' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }));
+    await screen.findByRole('heading', { name: 'Enter your code' });
     fireEvent.click(screen.getByRole('button', { name: 'Use my passcode' }));
     fireEvent.change(screen.getByLabelText('Passcode'), { target: { value: 'Rv8!tq3Z' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(acceptSession).toHaveBeenCalled());
-    expect(posted('/auth/passcode/sign-in')).toEqual([{ passcode: 'Rv8!tq3Z', identifier: '9876505077' }]);
+    expect(posted('/auth/passcode/sign-in')).toEqual([{ passcode: 'Rv8!tq3Z', identifier: 'k@vnrvjiet.in' }]);
+  });
+
+  it('the PIN step is the last stop before the password: one link, and the PIN field leaves the screen', async () => {
+    renderSignIn();
+    fireEvent.change(await screen.findByLabelText('Campus email address'), { target: { value: 'k@vnrvjiet.in' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }));
+    await screen.findByRole('heading', { name: 'Enter your code' });
+    fireEvent.click(screen.getByRole('button', { name: 'Use my passcode' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use my password' }));
+    expect(screen.queryByLabelText('Passcode')).toBeNull();
+    expect(await screen.findByLabelText('Password')).toBeTruthy();
   });
 
   it('a new device is told to use a code first, with the action, and gets no session', async () => {
     passcodeAnswer = async () => { throw new ApiError('On this device, sign in with a code first.', 403, { code: 'PASSCODE_NEW_DEVICE' }); };
     renderSignIn();
-    fireEvent.change(await screen.findByLabelText('WhatsApp number'), { target: { value: '9876505077' } });
+    fireEvent.change(await screen.findByLabelText('Campus email address'), { target: { value: 'k@vnrvjiet.in' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }));
+    await screen.findByRole('heading', { name: 'Enter your code' });
     fireEvent.click(screen.getByRole('button', { name: 'Use my passcode' }));
     fireEvent.change(screen.getByLabelText('Passcode'), { target: { value: 'k7#Qm2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));

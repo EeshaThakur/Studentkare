@@ -206,6 +206,8 @@ export class AuthViewModel {
   ) {
     this.mode = mode;
     this.next = next;
+    // Sign in starts on email (plan tier1-simple-sign-in-2026-11-28); sign up keeps its order.
+    if (mode === 'login') this.channel = 'EMAIL';
     makeAutoObservable<AuthViewModel, 'go'>(this, { go: false }, { autoBind: true });
   }
 
@@ -224,7 +226,7 @@ export class AuthViewModel {
 
   reset(): void {
     this.step = 1;
-    this.channel = this.audience === 'STAFF' ? 'EMAIL' : 'WHATSAPP';
+    this.channel = this.audience === 'STAFF' || this.isLogin ? 'EMAIL' : 'WHATSAPP';
     if (this.audience === 'STUDENT') this.pickOfferedChannel();
     this.identifier = '';
     this.code = '';

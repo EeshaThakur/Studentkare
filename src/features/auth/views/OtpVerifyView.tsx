@@ -120,6 +120,13 @@ export const OtpVerifyView = observer(function OtpVerifyView({ vm, onEdit, allow
           </button>
         ) : null}
       </div>
+      {/* Step 3 of the ladder: the PIN, by choice or when the code never comes. */}
+      {vm.passcodeEnabled && vm.isLogin ? (
+        <button type="button" className="sk-signin__secondary" disabled={vm.busy} onClick={() => { vm.advance(1); vm.startPasscode(); }}>
+          <Icon name="key" size={16} />
+          {t('authpc.usePasscode')}
+        </button>
+      ) : null}
       <p className="sk-sr-only" role="status">{ready ? t('ident.otp.resendReady') : ''}</p>
 
       {vm.channelFailure ? <ChannelFailureNote vm={vm} id={errorId} /> : null}

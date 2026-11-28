@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useT } from '@/i18n';
 import { LegalLinksNative } from './LegalLinksNative';
-import { color, font, fontWeight, radius, size, space } from '@/design-system/theme';
+import { color, font, fontWeight, radius, space } from '@/design-system/theme';
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { observer } from 'mobx-react-lite';
 import { Icon } from '@/design-system/icons';
@@ -9,9 +9,9 @@ import { expiryCopy } from './otpCopy';
 import type { AuthViewModel } from '../viewmodel/AuthViewModel';
 import { channelFieldCopy, channelIsDeliverable } from './channelCopy';
 import {
-  AuthNativeFrame, ChannelFailureNative, ChannelSwitchNative, NoChannelNative, SendErrorNative, authNativeStyles as s,
+  AuthNativeFrame, ChannelFailureNative, NoChannelNative, SendErrorNative, authNativeStyles as s,
 } from './AuthNativeParts';
-import { PasscodeEntryNative, PasswordEntryNative, RememberedNative, UsePasscodeNative, UsePasswordNative } from './PasscodeNativeParts';
+import { PasscodeEntryNative, PasswordEntryNative, RememberedNative, UsePasscodeNative } from './PasscodeNativeParts';
 
 interface SignInNativeViewProps {
   vm: AuthViewModel;
@@ -90,8 +90,6 @@ export const SignInNativeView: React.FC<SignInNativeViewProps> = observer(functi
             </View>
           ) : null}
 
-          <ChannelSwitchNative vm={vm} />
-
           <View style={s.field}>
             <Text style={s.label}>{t(copy.label)}</Text>
             <View style={[s.control, vm.error && !vm.channelFailure ? s.controlInvalid : null]}>
@@ -135,20 +133,14 @@ export const SignInNativeView: React.FC<SignInNativeViewProps> = observer(functi
             )}
           </TouchableOpacity>
 
-          <UsePasscodeNative vm={vm} />
-          <UsePasswordNative vm={vm} />
-
-          <Text style={styles.orText}>{t('ident.signin.or')}</Text>
-          {/* No single sign-on exists for any campus (D3-2): drawn off, with why. */}
-          <View style={styles.ssoRow} accessible accessibilityRole="button" accessibilityState={{ disabled: true }}
-            accessibilityLabel={`${t('ident.signin.campusId')}, ${t('ident.signin.campusIdOff')}`}>
-            <View style={styles.ssoTile}><Icon name="graduation-cap" size={20} color={color.text3} /></View>
-            <View style={styles.ssoWords}>
-              <Text style={styles.ssoTitle}>{t('ident.signin.campusId')}</Text>
-              <Text style={styles.ssoMeta}>{t('ident.signin.campusIdOff')}</Text>
-            </View>
-            <Icon name="chevron-right" size={18} color={color.text3} />
-          </View>
+          {/* One question at a time (plan tier1-simple-sign-in-2026-11-28): no PIN, password or
+              campus-ID rows here. One small link for the other channel; the PIN only after a failed send. */}
+          {vm.offeredChannels.length > 1 ? (
+            <TouchableOpacity style={s.link} disabled={vm.busy} onPress={() => vm.setChannel(vm.channel === 'EMAIL' ? 'WHATSAPP' : 'EMAIL')} accessibilityRole="button">
+              <Text style={s.linkText}>{t(vm.channel === 'EMAIL' ? 'ident.otp.useWhatsapp' : 'ident.otp.useEmail')}</Text>
+            </TouchableOpacity>
+          ) : null}
+          {vm.error && vm.passcodeEnabled && vm.identifier.trim() ? <UsePasscodeNative vm={vm} /> : null}
         </>
       )}
 
@@ -198,6 +190,12 @@ export const SignInNativeView: React.FC<SignInNativeViewProps> = observer(functi
           >
             <Text style={s.linkText}>{t(vm.channel === 'EMAIL' ? 'auth.changeChannel.EMAIL' : 'auth.changeChannel.WHATSAPP')}</Text>
           </TouchableOpacity>
+          {/* Step 3 of the ladder: the PIN, by choice or when the code never comes. */}
+          {vm.passcodeEnabled ? (
+            <TouchableOpacity style={s.link} disabled={vm.busy} onPress={() => { vm.advance(1); vm.startPasscode(); }} accessibilityRole="button">
+              <Text style={s.linkText}>{t('authpc.usePasscode')}</Text>
+            </TouchableOpacity>
+          ) : null}
         </>
       )}
 
@@ -267,13 +265,4 @@ const styles = StyleSheet.create({
   otpInput: { fontSize: font.size.heading, fontWeight: fontWeight(800), letterSpacing: 8, textAlign: 'center', color: color.text },
   otpHeader: { gap: space.s4 },
   otpTitle: { fontFamily: font.family.sans, fontSize: font.size.title, fontWeight: fontWeight(800), color: color.text },
-  orText: { textAlign: 'center', fontFamily: font.family.sans, fontSize: font.size.caption, color: color.text3 },
-  ssoRow: {
-    flexDirection: 'row', alignItems: 'center', gap: space.s12, minHeight: 64, paddingHorizontal: space.s14,
-    borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: color.rule, backgroundColor: color.surface2,
-  },
-  ssoTile: { width: size.touchTarget - 4, height: size.touchTarget - 4, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: color.surface3 },
-  ssoWords: { flex: 1, gap: space.s2 },
-  ssoTitle: { fontFamily: font.family.sans, fontSize: font.size.body, fontWeight: fontWeight(700), color: color.text2 },
-  ssoMeta: { fontFamily: font.family.sans, fontSize: font.size.caption, color: color.text3 },
 });
