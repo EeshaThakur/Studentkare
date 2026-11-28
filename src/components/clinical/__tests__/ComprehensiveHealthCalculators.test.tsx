@@ -123,3 +123,36 @@ describe('ComprehensiveHealthCalculators Component Suite', () => {
     expect(screen.queryByText(/heart-rate zones for exercise/i)).not.toBeInTheDocument();
   });
 });
+
+describe('ComprehensiveHealthCalculators on a phone', () => {
+  it('lists the calculators in one column, opens one per screen, and goes back', async () => {
+    const original = globalThis.ResizeObserver;
+    class Fake {
+      constructor(private cb: (entries: unknown[]) => void) {}
+      observe(el: Element) {
+        const rect = { x: 0, y: 0, width: 360, height: 640, top: 0, left: 0, right: 360, bottom: 640, toJSON: () => ({}) };
+        (el as HTMLElement).getBoundingClientRect = () => rect as DOMRect;
+        Object.defineProperty(el, 'offsetWidth', { configurable: true, value: 360 });
+        Object.defineProperty(el, 'offsetHeight', { configurable: true, value: 640 });
+        this.cb([{ target: el, contentRect: rect }]);
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    globalThis.ResizeObserver = Fake as unknown as typeof ResizeObserver;
+    try {
+      render(<ThemeProvider><ComprehensiveHealthCalculators /></ThemeProvider>);
+      // The list: every calculator is a row; no calculator form is open yet.
+      expect(await screen.findByRole('button', { name: 'Hydration' })).toBeInTheDocument();
+      expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+      fireEvent.click(screen.getByText(/Sleep & Recovery/i));
+      expect(screen.queryAllByRole('textbox').length).toBeGreaterThan(0);
+      expect(screen.queryByRole('button', { name: 'Hydration' })).toBeNull();
+      fireEvent.click(screen.getByLabelText('Back'));
+      expect(screen.getByRole('button', { name: 'Hydration' })).toBeInTheDocument();
+      expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+    } finally {
+      globalThis.ResizeObserver = original;
+    }
+  });
+});

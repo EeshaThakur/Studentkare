@@ -104,7 +104,13 @@ export function ComprehensiveHealthCalculators({ initialTool }: { /** The tool t
   const [width, setWidth] = useState(0);
   const wide = width >= THREE_COLUMNS_FROM;
   const beside = width >= SIDE_BY_SIDE_FROM;
+  /** Phone width: a single-column list, then one calculator per screen with a back arrow. */
+  const narrow = width > 0 && width < SIDE_BY_SIDE_FROM;
   const t = useT();
+  const [opened, setOpened] = useState<boolean>(() => {
+    if (tabForTool(initialTool)) return true;
+    return Platform.OS === 'web' && typeof window !== 'undefined' && tabForTool(new URLSearchParams(window.location.search).get('tool')) !== undefined;
+  });
   const [activeTab, setActiveTab] = useState<HealthToolTab>(() => {
     const explicitTab = tabForTool(initialTool);
     if (explicitTab) return explicitTab;
@@ -232,8 +238,43 @@ export function ComprehensiveHealthCalculators({ initialTool }: { /** The tool t
   return (
     <View style={styles.wrapper} onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}>
       <View style={[styles.frame, wide && styles.frameWide]}>
+        {/* Phone: back to the list */}
+        {narrow && opened ? (
+          <TouchableOpacity style={styles.backRow} onPress={() => setOpened(false)} accessibilityRole="button" accessibilityLabel={t('common.back')}>
+            <Icon name="arrow-left" size={20} color={tokens.text} />
+            <Text style={[styles.railLabel, { color: tokens.text }]}>{t(tool.label)}</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {/* Phone: one row per calculator, full width */}
+        {narrow && !opened ? (
+          <View style={styles.list}>
+            {TOOLS.map((entry) => {
+              const entryHue = SERVICE_HUES[entry.hue];
+              return (
+                <TouchableOpacity
+                  key={entry.id}
+                  style={[styles.listRow, { backgroundColor: tokens.surface, borderColor: tokens.surface2 }]}
+                  onPress={() => { setActiveTab(entry.id); setOpened(true); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t(entry.label)}
+                >
+                  <View style={[styles.orb, { backgroundColor: entryHue.deep }]}>
+                    <Icon name={entry.icon} size={20} color={onHero} />
+                  </View>
+                  <View style={styles.railText}>
+                    <Text style={[styles.railLabel, { color: tokens.text }]}>{t(entry.label)}</Text>
+                    <Text style={[styles.railSub, { color: tokens.text2 }]} numberOfLines={2}>{t(entry.sub)}</Text>
+                  </View>
+                  <Icon name="chevron-right" size={20} color={tokens.text2} />
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        ) : null}
+
         {/* The tool list */}
-        <View style={[styles.rail, wide && styles.railWide, { backgroundColor: tokens.surface2 }]} accessibilityRole="tablist">
+        {!narrow ? <View style={[styles.rail, wide && styles.railWide, { backgroundColor: tokens.surface2 }]} accessibilityRole="tablist">
           {TOOLS.map((entry) => {
             const isActive = activeTab === entry.id;
             const entryHue = SERVICE_HUES[entry.hue];
@@ -260,10 +301,10 @@ export function ComprehensiveHealthCalculators({ initialTool }: { /** The tool t
               </TouchableOpacity>
             );
           })}
-        </View>
+        </View> : null}
 
         {/* The chosen tool */}
-        <View style={styles.stage}>
+        {narrow && !opened ? null : <View style={styles.stage}>
           {activeTab === 'BODY_BMI' && <BodyMetricsCalculator />}
 
           {activeTab === 'SLEEP' && (
@@ -376,7 +417,7 @@ export function ComprehensiveHealthCalculators({ initialTool }: { /** The tool t
               )}
             </View>
           )}
-        </View>
+        </View>}
       </View>
 
       {/* Footer Medical Disclaimer */}
@@ -392,6 +433,9 @@ const styles = StyleSheet.create({
   wrapper: { marginVertical: 12 },
   frame: { gap: 14 },
   frameWide: { flexDirection: 'row', alignItems: 'flex-start' },
+  backRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
+  list: { gap: 10 },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1 },
   rail: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 8, borderRadius: 24 },
   railWide: { flexDirection: 'column', flexWrap: 'nowrap', width: 250 },
   railBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 18, borderWidth: 1.5 },

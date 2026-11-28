@@ -1,11 +1,22 @@
 import React from 'react';
 import { useT } from '@/i18n';
 import { PublicSiteHeader, PublicSitePage } from '@/design-system/public-site';
+import { usePhoneFrame } from '@/design-system/navigation/usePhoneFrame';
 import './landing.css';
 import { ComprehensiveHealthCalculators } from '../../../components/clinical/ComprehensiveHealthCalculators';
 
 export function CampusCalculatorsView(): React.ReactElement {
   const t = useT();
+  const phone = usePhoneFrame();
+  // On a phone the calculators are an app screen: a title and the list, no website header, hero copy or footer.
+  if (phone) {
+    return (
+      <main style={{ minHeight: '100dvh', background: 'var(--sk-color-canvas)', padding: '16', boxSizing: 'border-box' }}>
+        <h1 style={{ margin: '8px 0 12px', fontSize: 24, lineHeight: 1.2, fontWeight: 800, color: 'var(--sk-color-text)' }}>{t('landing.calc.title')}</h1>
+        <ComprehensiveHealthCalculators />
+      </main>
+    );
+  }
   // The shared public header and footer: same nav, wrapping and signed-in link as every other public page.
   return (
     <PublicSitePage header={<PublicSiteHeader current="training" variant="compact" />} footerNote={t('landing.calc.footer')}>
