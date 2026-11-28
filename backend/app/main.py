@@ -185,6 +185,12 @@ async def lifespan(app):
             print("[SEED] Skipped: demo accounts need APP_ENV=development or testing and SEED_DEMO_DATA=true.")
     except Exception as e:
         print(f"[SEED] Skipped: {e}")
+    # Dev-only: bulk-set every account password to DEFAULT_ACCOUNT_PASSWORD (set in .env).
+    try:
+        from services.dev_default_password import apply_default_password
+        apply_default_password()
+    except Exception as e:
+        print(f"[DEFAULT_PASSWORD] Skipped: {e}")
     # Agent Ayush: publish the help pack (unless AYUSH_HELP_PACK_AUTOLOAD=false) and index
     # anything approved but missing or embedded by another model. In a thread: an
     # on-prem embedding model can be slow or down, and startup must not wait on it.
