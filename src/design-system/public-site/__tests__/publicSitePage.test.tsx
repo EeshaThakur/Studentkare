@@ -102,3 +102,19 @@ describe('PublicSitePage', () => {
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
   });
 });
+
+describe('PublicSitePage on a phone', () => {
+  it('is a slim app bar and the page: no website nav, no newsletter, crisis line kept', async () => {
+    vi.resetModules();
+    vi.doMock('../../navigation/usePhoneFrame', () => ({ usePhoneFrame: () => true }));
+    const mod = await import('../PublicSitePage');
+    const header = await import('../PublicSiteHeader');
+    render(<mod.PublicSitePage header={<header.PublicSiteHeader current="labTests" variant="compact" />}><p>page body</p></mod.PublicSitePage>);
+    expect(screen.getByText('page body')).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    expect(screen.queryByText(/Kare Letter/i)).toBeNull();
+    expect(screen.getByRole('contentinfo')).toBeTruthy();
+    vi.doUnmock('../../navigation/usePhoneFrame');
+  });
+});
