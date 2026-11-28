@@ -1,6 +1,6 @@
 # Tier 1 plan: one-step-at-a-time student sign-in
 
-Status: **waiting for approval from Krishna (named reviewer). No code until then.**
+Status: **APPROVED by Krishna (named reviewer), 28 Nov 2026 09:07 IST, in chat. Code may start.**
 Request (28 Nov 2026): the sign-in page shows too much. Go with email first; if that does not work, PIN; if the PIN does not work, password. Do not show the three options side by side. Keep it simple.
 
 ## Today (from the code)
@@ -35,4 +35,4 @@ Empty, typing, wrong email format, code sent, code wrong/expired, resend cooldow
 2. Should WhatsApp stay as a rescue link, or leave sign-in entirely?
 3. Does "if the email is not working" mean (a) the code never arrives, or (b) the student taps "use my PIN" at will? Plan assumes both.
 
-Approved by: ______  Date: ______
+Approved by: Krishna, 28 Nov 2026 (in chat): 1) ladder email code, then PIN, then password: yes. 2) WhatsApp stays as a small rescue link: yes. 3) "Email not working" means both the code never arriving and the student choosing PIN at will: yes.
