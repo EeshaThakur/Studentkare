@@ -1,6 +1,6 @@
 # Plan: phone screens are app screens, not website pages
 
-Status: **waiting for approval from Krishna.** No code until then. The sign-in part is Tier 1 (identity).
+Status: **Direction approved by Krishna in chat, 28 Nov 2026 10:57 IST:** website pages are for the web view only; on a phone the intro, splash and sign-in are app screens (React Native style), designed differently from the web. Code may start. The sign-in part is Tier 1 (identity) and follows the already approved ladder (email, PIN, password).
 Request (28 Nov 2026): on a phone, the intro and sign-in must be different from the web; no web-style landing pages in the mobile view; a real native-style view. The health calculators must not show a half-filled tile grid ("four on one side, Hydration alone on the other").
 
 ## What a phone shows today (found in the 28 Nov audit, 390 px wide)
@@ -25,4 +25,4 @@ c. Do you want the same intro (Welcome) on the web, or a different one?
 ## Checks
 Phone and web unit tests, the Playwright phone journeys, check-icons for each changed screen, te/hi strings, keyboard and screen reader order. One PR per area: sign-in (Tier 1), calculators, public pages in the phone frame.
 
-Approved by: ______  Date: ______
+Approved by: Krishna, 28 Nov 2026 (in chat). Decision a: marketing/website pages are web-view only. Decisions b and c were not answered separately; until he says otherwise, calculators and wellness open as app screens on a phone (no account needed, as today), and the web intro is left unchanged.
