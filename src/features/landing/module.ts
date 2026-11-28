@@ -1,5 +1,6 @@
 import { registerModule } from '@/core/routing/registry';
 import type { FeatureModule } from '@/core/routing/registry';
+import { withPhoneWebsiteGate } from './PhoneWebsiteGate';
 
 /**
  * The public front of the product: the landing pages and the legal pages.
@@ -18,23 +19,23 @@ const landingModule: FeatureModule = {
     {
       path: '/',
       public: true,
-      load: () => import('./views/LandingView').then((m) => ({ default: m.LandingView })),
+      load: () => import('./views/LandingView').then((m) => ({ default: withPhoneWebsiteGate(m.LandingView) })),
     },
     {
       path: '/landing',
       public: true,
-      load: () => import('./views/LandingView').then((m) => ({ default: m.LandingView })),
+      load: () => import('./views/LandingView').then((m) => ({ default: withPhoneWebsiteGate(m.LandingView) })),
     },
     {
       path: '/campuses',
       public: true,
-      load: () => import('./views/LandingCampusView').then((m) => ({ default: m.LandingCampusView })),
+      load: () => import('./views/LandingCampusView').then((m) => ({ default: withPhoneWebsiteGate(m.LandingCampusView) })),
     },
     {
       path: '/partnerships',
       public: true,
       load: () =>
-        import('./views/LandingPartnershipsView').then((m) => ({ default: m.LandingPartnershipsView })),
+        import('./views/LandingPartnershipsView').then((m) => ({ default: withPhoneWebsiteGate(m.LandingPartnershipsView) })),
     },
     {
       path: '/lab-tests',
@@ -71,19 +72,19 @@ const landingModule: FeatureModule = {
       path: '/clinicians',
       public: true,
       load: () =>
-        import('./views/LandingClinicianView').then((m) => ({ default: m.LandingClinicianView })),
+        import('./views/LandingClinicianView').then((m) => ({ default: withPhoneWebsiteGate(m.LandingClinicianView) })),
     },
     {
       path: '/programs',
       public: true,
       load: () =>
-        import('./views/LandingProgramsView').then((m) => ({ default: m.LandingProgramsView })),
+        import('./views/LandingProgramsView').then((m) => ({ default: withPhoneWebsiteGate(m.LandingProgramsView) })),
     },
     {
       path: '/plans',
       public: true,
       load: () =>
-        import('./views/LandingPlansView').then((m) => ({ default: m.LandingPlansView })),
+        import('./views/LandingPlansView').then((m) => ({ default: withPhoneWebsiteGate(m.LandingPlansView) })),
     },
     {
       path: '/lab-tests/category',
@@ -101,19 +102,19 @@ const landingModule: FeatureModule = {
       path: '/campuses/apply',
       public: true,
       load: () =>
-        import('@/features/campus/apply/CampusApplyScreen').then((m) => ({ default: m.CampusApplyScreen })),
+        import('@/features/campus/apply/CampusApplyScreen').then((m) => ({ default: withPhoneWebsiteGate(m.CampusApplyScreen) })),
     },
     {
       path: '/partnerships/apply',
       public: true,
       load: () =>
-        import('@/features/partner/apply/PartnerApplyScreen').then((m) => ({ default: m.PartnerApplyScreen })),
+        import('@/features/partner/apply/PartnerApplyScreen').then((m) => ({ default: withPhoneWebsiteGate(m.PartnerApplyScreen) })),
     },
     {
       path: '/clinicians/apply',
       public: true,
       load: () =>
-        import('@/features/clinician/views/DoctorApplyScreen').then((m) => ({ default: m.DoctorApplyScreen })),
+        import('@/features/clinician/views/DoctorApplyScreen').then((m) => ({ default: withPhoneWebsiteGate(m.DoctorApplyScreen) })),
     },
   ],
 };
