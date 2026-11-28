@@ -248,7 +248,6 @@ export const M2CampsView = observer(function M2CampsView({ vm, links, wide = fal
       <>
         <Rise>
           <Gradient colors={heroStops('sky')} angle={160} style={[styles.hero, wide ? styles.heroWide : null]}>
-            <View pointerEvents="none" style={styles.heroRing} />
             <View style={styles.heroHead}>
               <RoundButton icon="arrow-left" label={t('m2.backHome')} onPress={links.back} onHero testID="camps-back" />
               <Text style={styles.heroEyebrow}>{t('camps.eyebrow')}</Text>
@@ -344,10 +343,9 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0, gap: space.s2 },
   heroWide: { borderRadius: 36, paddingHorizontal: space.s32 },
   hero: { paddingTop: space.s16, paddingHorizontal: space.gutterPhone, paddingBottom: space.s24, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: 'hidden' },
-  heroRing: { position: 'absolute', left: -60, bottom: -90, width: 240, height: 240, borderRadius: radius.full, borderWidth: 30, borderColor: color.onHeroRule },
   heroHead: { flexDirection: 'row', alignItems: 'center', gap: space.s12 },
   heroEyebrow: { fontFamily: font.family.sans, fontSize: font.size.bodySm, fontWeight: fontWeight(font.weight.heavy), color: color.onHero },
-  art: { position: 'absolute', right: 18, top: 72, width: 92, height: 92, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: color.onHeroVeil },
+  art: { position: 'absolute', right: 18, top: 72, width: 92, height: 92, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
   heroTitle: { marginTop: space.s16, maxWidth: 220, fontFamily: font.family.sans, fontSize: 27, lineHeight: 32, fontWeight: fontWeight(font.weight.heavy), letterSpacing: -0.8, color: color.onHero },
   heroBody: { marginTop: space.s6, maxWidth: 230, fontFamily: font.family.sans, fontSize: font.size.bodySm, lineHeight: 20, fontWeight: fontWeight(font.weight.strong), color: color.onHero },
   sectionTitle: { marginBottom: space.s12 },

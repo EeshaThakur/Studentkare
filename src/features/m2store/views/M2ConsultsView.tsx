@@ -144,7 +144,6 @@ export const M2ConsultsView = observer(function M2ConsultsView({ vm, links, wide
     <>
       <Rise>
         <Gradient colors={heroStops('blue')} angle={160} style={[styles.hero, wide ? styles.heroWide : null]}>
-          <View style={[styles.heroRing, { pointerEvents: 'none' }]} />
           <View style={styles.heroHead}>
             <RoundButton icon="arrow-left" label={t('m2.backHome')} onPress={links.back} onHero testID="m2-doc-back" />
             <Text style={styles.heroEyebrow}>{t('m2.doc.eyebrow')}</Text>
@@ -277,7 +276,6 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0, gap: space.s2 },
   heroWide: { borderRadius: 36, paddingHorizontal: space.s32 },
   hero: { paddingTop: space.s16, paddingHorizontal: space.gutterPhone, paddingBottom: space.s24, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: 'hidden', gap: space.s6 },
-  heroRing: { position: 'absolute', right: -70, top: 40, width: 230, height: 230, borderRadius: radius.full, borderWidth: 30, borderColor: color.onHeroRule },
   heroHead: { flexDirection: 'row', alignItems: 'center', gap: space.s12, marginBottom: space.s14 },
   heroEyebrow: { flex: 1, fontFamily: font.family.sans, fontSize: font.size.bodySm, fontWeight: fontWeight(font.weight.strong), color: color.onHero2 },
   live: { flexDirection: 'row', alignItems: 'center', gap: space.s6, paddingHorizontal: space.s10, paddingVertical: space.s6, borderRadius: radius.full, backgroundColor: color.onHeroVeil },

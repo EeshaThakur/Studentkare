@@ -137,7 +137,6 @@ function AddHero() {
   return (
     <Rise index={1} style={gutter}>
       <Gradient colors={heroStops('orange')} angle={150} style={styles.hero} testID="m2-upload-hero">
-        <View pointerEvents="none" style={styles.heroRing} />
         <View style={styles.heroText}>
           <M2Heading style={styles.heroTitle}>{t('m2v.up.heroTitle')}</M2Heading>
           <Text style={styles.heroBody}>{t('m2v.up.heroBody')}</Text>
@@ -487,7 +486,6 @@ const styles = StyleSheet.create({
   stepLabel: { fontFamily: font.family.sans, fontSize: font.size.caption - 1, fontWeight: fontWeight(font.weight.heavy), color: color.text3 },
   stepLabelOn: { color: color.action },
   hero: { borderRadius: 26, padding: space.s20, minHeight: 200, flexDirection: 'row', overflow: 'hidden', ...shadowStyle(shadow.float) },
-  heroRing: { position: 'absolute', right: -60, bottom: -90, width: 220, height: 220, borderRadius: radius.full, borderWidth: 22, borderColor: color.onHeroVeil },
   heroText: { flex: 1, gap: space.s10, paddingRight: space.s8 },
   heroTitle: { fontFamily: font.family.sans, fontSize: font.size.title + 2, lineHeight: (font.size.title + 2) * font.lineHeight.tight, fontWeight: fontWeight(font.weight.heavy), color: color.onHero },
   heroBody: { fontFamily: font.family.sans, fontSize: font.size.bodySm, lineHeight: font.size.bodySm * font.lineHeight.body, fontWeight: fontWeight(font.weight.strong), color: color.onHero },
