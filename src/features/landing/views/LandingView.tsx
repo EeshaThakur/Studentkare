@@ -9,7 +9,6 @@ import type { MessageKey } from '@/i18n';
 import { Icon, Illustration, type SkIconName } from '@/design-system/icons';
 import { CanvasImage, CanvasVideo } from '@/design-system/art';
 import { PublicSiteHeader, PublicSitePage } from '@/design-system/public-site';
-import { EMERGENCY_NUMBER } from '@/ai/core/crisisGate';
 import { LwIconTile, offPercent } from './landingWebKit';
 import { LandingFeatureBanners } from './LandingFeatureBanners';
 import { LandingWellnessSlides } from './LandingWellnessSlides';
@@ -167,19 +166,6 @@ function PublicLandingContent(): React.ReactElement {
           </ul>
         </div>
       </section>
-
-      {/* Emergency: no account, never behind a loading state. */}
-      <aside className="lh-sos" aria-label={t('landing.home.sosAria')}>
-        <Icon name="alert-circle-3" size={18} strokeWidth={2.2} className="lh-sos__icon" />
-        <span className="lh-sos__title">{t('landing.kit.emergencyTitle')}</span>
-        <span className="lh-sos__body">{t('landing.home.sosBody')}</span>
-        <span className="lw-spacer" />
-        <a className="lh-sos__call" href={`tel:${EMERGENCY_NUMBER}`}>
-          <Icon name="phone-2" size={16} strokeWidth={2.2} />
-          {t('landing.kit.callNumber', { number: EMERGENCY_NUMBER })}
-        </a>
-        <a className="lh-sos__all" href="/crisis">{t('landing.home.sosAll')}</a>
-      </aside>
 
       {/* Hero: carousel and two side cards */}
       <section className="lh-hero">

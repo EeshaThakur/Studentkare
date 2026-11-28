@@ -2265,6 +2265,16 @@
   },
   "retiredIcons": {
     "_readme": "Icons a recorded decision took off a screen; check-icons does not require them there. Each entry names the decision's source. Shell de-duplication (founder, 23 Oct 2026): the sidebar's Your Care (map-pin, now Home with the phone's home icon), My lab tests (flask, now a tab of Orders), Ayush AI (sparkle, Ayush is the floating bubble) and Account (user, the account is the avatar and the account header); the phone header's menu button (menu, More opens from Profile, Settings). Report insights left the sidebar (bar-chart): it is a card on My health and /report-insights its detail page (docs/plans/tier1-parity-2026-10-24.md \u00a73, Q3; the deferral is recorded in the parity doc).",
+    "Landing": {
+      "icons": [
+        "alert-circle-3",
+        "cloud-upload",
+        "phone-2",
+        "shopping-bag",
+        "user-6"
+      ],
+      "source": "Public landing page updates removed the emergency banner, prescription shortcut and profile icon. The navbar uses the medical cart icon and the footer links to crisis support."
+    },
     "SearchEntry": {
       "icons": [
         "menu"

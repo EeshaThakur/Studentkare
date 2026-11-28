@@ -35,23 +35,29 @@ afterEach(() => {
 });
 
 describe('PublicSiteHeader', () => {
-  it('offers "Sign in" to a visitor and "Open my app" to a signed-in student', () => {
-    const { unmount } = render(<PublicSiteHeader current="training" variant="compact" />);
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+  it('offers account creation to visitors and an app link to signed-in students', () => {
+    const { unmount } = render(<PublicSiteHeader current="wellness" />);
+    expect(screen.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Sign Up' })).toHaveAttribute('href', '/signup');
     expect(screen.queryByRole('link', { name: 'Open my app' })).toBeNull();
     unmount();
-    render(<PublicSiteSession signedIn><PublicSiteHeader current="training" variant="compact" /></PublicSiteSession>);
+    render(<PublicSiteSession signedIn><PublicSiteHeader current="wellness" /></PublicSiteSession>);
     expect(screen.getByRole('link', { name: 'Open my app' })).toHaveAttribute('href', '/health');
-    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Login' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Sign Up' })).toBeNull();
   });
 
-  it('marks only the current page in the ten-item nav', () => {
+  it('marks only the current section in the eight-item nav', () => {
     render(<PublicSiteHeader current="labTests" />);
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    const links = within(nav).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual(['Discover', 'Wellness', 'Training', 'Lab tests', 'Find a doctor', 'Find care', 'Programmes', 'Plans', 'Blog', 'News']);
-    expect(within(nav).getByRole('link', { name: 'Lab tests' })).toHaveAttribute('aria-current', 'page');
-    expect(links.filter((l) => l.hasAttribute('aria-current'))).toHaveLength(1);
+    const items = Array.from(nav.querySelectorAll('li > :is(a, button)')).filter((item) => !item.closest('[hidden]'));
+    expect(items.map((item) => item.textContent)).toEqual(['Discover', 'Store', 'Wellness', 'Lab Tests', 'Find a Doctor', 'Programmes', 'Plans', 'Beacon']);
+    const labs = within(nav).getByRole('button', { name: 'Lab Tests' });
+    expect(labs).toHaveAttribute('aria-current', 'true');
+    expect(nav.querySelectorAll('[aria-current]')).toHaveLength(1);
+    fireEvent.click(labs);
+    expect(labs).toHaveAttribute('aria-expanded', 'true');
+    expect(within(nav).getByRole('link', { name: 'See all lab tests' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('marks nothing when the page is outside the nav', () => {
@@ -61,20 +67,17 @@ describe('PublicSiteHeader', () => {
 
   it('names its icon-only and logo links', () => {
     render(<PublicSiteHeader current="discover" />);
+    expect(screen.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Sign Up' })).toHaveAttribute('href', '/signup');
     expect(screen.getByRole('link', { name: 'Cart' })).toHaveAttribute('href', '/checkout');
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    expect(screen.queryByRole('link', { name: 'My profile' })).toBeNull();
     expect(screen.getByRole('link', { name: /Student Kare home/ })).toHaveAttribute('href', '/');
   });
 
-  it('draws the canvas icons, and no text arrows', () => {
+  it('draws only the logo and medical cart, with no text arrows', () => {
     const { container } = render(<PublicSiteHeader current="discover" />);
-    expect(iconsIn(container)).toEqual(expect.arrayContaining(['map-pin', 'arrow-right', 'user-6', 'shopping-bag', 'search-2', 'cloud-upload', 'brand:studentkare-logo']));
+    expect(iconsIn(container)).toEqual(['brand:studentkare-logo', 'medical-cart']);
     expect(container.textContent).not.toMatch(/[→✓]/);
-  });
-
-  it('states the age gate', () => {
-    render(<PublicSiteHeader current="discover" />);
-    expect(document.body.textContent).toMatch(/adults aged 18 and over/i);
   });
 });
 
@@ -148,7 +151,7 @@ describe('public site links', () => {
 
   it('give every link a 44 px target class', () => {
     const css = readFileSync(join(process.cwd(), 'src/design-system/public-site/public-site.css'), 'utf-8');
-    for (const cls of ['sk-psite-nav__link', 'sk-psite-btn', 'sk-psite-iconbtn', 'sk-psite-cats__link', 'sk-psite-footer__link', 'sk-psite-footer__crisis', 'sk-psite-footer__credit', 'sk-psite-nl__tab', 'sk-psite-utility__link']) {
+    for (const cls of ['sk-psite-primary-nav__item', 'sk-psite-primary-nav__panel a', 'sk-psite-navbar__action', 'sk-psite-footer__link', 'sk-psite-footer__crisis', 'sk-psite-footer__credit', 'sk-psite-nl__tab']) {
       const rule = css.match(new RegExp(`\\.${cls} \\{[^}]*\\}`))?.[0] ?? '';
       expect(rule, cls).toMatch(/var\(--sk-size-touch-target\)/);
     }

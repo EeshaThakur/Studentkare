@@ -35,7 +35,7 @@ export function LandingLabListView(): React.ReactElement {
   const list = tests ?? [];
 
   return (
-    <PublicSitePage header={<PublicSiteHeader current="labTests" variant="compact" />} art="alternate" footerNote={t('landing.lablist.footerNote')}>
+    <PublicSitePage header={<PublicSiteHeader current="labList" />} art="alternate" footerNote={t('landing.lablist.footerNote')}>
       <LwBanner
         label={t('landing.lablist.bannerLabel')}
         eyebrow={t('landing.lablist.eyebrow')}

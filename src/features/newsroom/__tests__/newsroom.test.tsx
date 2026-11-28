@@ -160,8 +160,9 @@ describe('the public list pages', () => {
     expect(screen.getByTestId('news-filter-PRESS_RELEASE')).toBeTruthy();
   });
 
-  it('puts Blog and News in the public header and footer', () => {
-    expect(PUBLIC_NAV.map((n) => n.href)).toEqual(expect.arrayContaining(['/blog', '/news']));
+  it('puts Blog and News under Beacon and in the public footer', () => {
+    const beacon = PUBLIC_NAV.find((item) => item.id === 'beacon');
+    expect(beacon && 'links' in beacon ? beacon.links.map((link) => link.href) : []).toEqual(['/news', '/blog']);
     expect(FOOTER_COLUMNS.flatMap((c) => c.links.map((l) => l.href))).toEqual(expect.arrayContaining(['/blog', '/news']));
   });
 });

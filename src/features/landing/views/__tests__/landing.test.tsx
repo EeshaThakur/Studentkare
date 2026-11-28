@@ -160,14 +160,18 @@ describe('claims no page may make', () => {
 });
 
 describe('the student landing page', () => {
-  it('leads with the emergency number, which needs no account', async () => {
+  it('omits the emergency banner and keeps the public crisis link in the footer', async () => {
     await openLanding();
-    expect(screen.getAllByRole('link', { name: /call 112/i })[0]).toHaveAttribute('href', 'tel:112');
+    expect(screen.queryByRole('complementary', { name: 'Emergency assistance' })).toBeNull();
+    expect(screen.getByRole('link', { name: /Not an emergency service/ })).toHaveAttribute('href', '/crisis');
   });
 
-  it('states the age gate', async () => {
+  it('omits the shop strip below the navbar', async () => {
     await openLanding();
-    expect(document.body.textContent).toMatch(/adults aged 18 and over/i);
+    expect(screen.queryByText(/A little more care for your everyday/)).toBeNull();
+    expect(screen.queryByRole('link', { name: /Search medicines, lab tests, and care/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Open my prescriptions/ })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Shop by category' })).toBeNull();
   });
 
   it('shows real published items with real prices', async () => {

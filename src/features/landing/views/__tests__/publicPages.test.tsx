@@ -71,11 +71,11 @@ const iconsIn = (el: HTMLElement) => Array.from(el.querySelectorAll('[data-icon]
 
 const PAGES: ReadonlyArray<[string, () => React.ReactElement, string]> = [
   ['Landing', () => <LandingView />, 'Discover'],
-  ['WebLabTests', () => <LandingLabTestsView />, 'Lab tests'],
-  ['WebLabList', () => <LandingLabListView />, 'Lab tests'],
-  ['WebConsult', () => <LandingConsultView />, 'Find a doctor'],
+  ['WebLabTests', () => <LandingLabTestsView />, 'Lab Tests'],
+  ['WebLabList', () => <LandingLabListView />, 'Lab Tests'],
+  ['WebConsult', () => <LandingConsultView />, 'Find a Doctor'],
   ['WebPrograms', () => <LandingProgramsView />, 'Programmes'],
-  ['WebWellness', () => <LandingWellnessView />, 'Training'],
+  ['WebWellness', () => <LandingWellnessView />, 'Wellness'],
   ['LandingCampus', () => <LandingCampusView />, 'For campuses'],
   ['LandingClinician', () => <LandingClinicianView />, 'For clinicians'],
   ['WebPartnerships', () => <LandingPartnershipsView />, 'Partnerships'],
@@ -90,7 +90,7 @@ describe.each(PAGES)('%s on the public frame', (_name, Page, current) => {
   it('has the shared header with its page marked, one h1, one main and the footer', async () => {
     renderPage(<Page />);
     await settle();
-    const marked = document.querySelectorAll('header [aria-current="page"]');
+    const marked = document.querySelectorAll('header [aria-current]');
     expect(marked).toHaveLength(1);
     expect(marked[0]).toHaveTextContent(current);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);

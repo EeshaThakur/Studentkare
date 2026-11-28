@@ -70,7 +70,7 @@ export function LandingLabTestsView(): React.ReactElement {
   const items = catalog.data?.items ?? [];
 
   return (
-    <PublicSitePage header={<PublicSiteHeader current="labTests" variant="compact" />} art="alternate" footerNote={t(k('footerNote'))}>
+    <PublicSitePage header={<PublicSiteHeader current="labTests" />} art="alternate" footerNote={t(k('footerNote'))}>
       <LwBanner
         label={t(k('eyebrow'))}
         eyebrow={t(k('eyebrow'))}
