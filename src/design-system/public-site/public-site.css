@@ -308,3 +308,7 @@
 @media (prefers-reduced-motion: reduce) {
   .sk-psite :where(*) { transition: none !important; }
 }
+
+/* Phone: a public page is an app screen with a slim bar (no website nav). */
+.sk-psite-phonebar { display: flex; align-items: center; justify-content: space-between; gap: var(--sk-space-12); min-height: 56px; padding: 0 var(--sk-space-16); background: var(--sk-color-surface); border-bottom: 1px solid var(--sk-color-surface-3); }
+.sk-psite-phonebar__entry { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--sk-space-12); font-weight: 800; color: var(--sk-color-action); text-decoration: none; }
