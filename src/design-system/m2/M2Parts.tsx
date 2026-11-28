@@ -229,12 +229,12 @@ export function M2SectionHead({ title, action, testID }: { title: string; action
   );
 }
 
-/** The rounded soft tile holding an icon in its hue's ink (concern / category tiles, row icons). */
+/** An icon in its hue's ink, alone, with no disc or tile behind it (concern / category tiles, row icons). It keeps its box so rows stay aligned. */
 export function SoftIcon({ icon, hue, tile = 58, iconSize = 24, neutral = false }: { icon: SkIconName; hue: ServiceHue; tile?: number; iconSize?: number; neutral?: boolean }) {
   const h = SERVICE_HUES[hue];
   return (
-    <View style={[styles.softIcon, { width: tile, height: tile, borderRadius: tile / 2.9, backgroundColor: neutral ? color.neutralBg : h.soft }]}>
-      <Icon name={icon} size={iconSize} color={neutral ? color.text2 : h.ink} />
+    <View style={[styles.softIcon, { width: tile, height: tile }]}>
+      <Icon name={icon} size={Math.max(iconSize, Math.round(tile * 0.6))} color={neutral ? color.text2 : h.ink} />
     </View>
   );
 }

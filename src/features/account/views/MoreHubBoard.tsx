@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s8, minHeight: size.controlLg, borderRadius: radius.full, borderWidth: 1, borderColor: color.dangerRule, backgroundColor: color.surface },
   logoutText: { fontFamily: font.family.sans, fontSize: font.size.body, fontWeight: fontWeight(font.weight.heavy), color: color.danger },
   confirm: { gap: space.s14 },
-  badge: { width: size.touchTarget + space.s12, height: size.touchTarget + space.s12, borderRadius: radius.full, backgroundColor: color.attentionBg, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: size.touchTarget + space.s12, height: size.touchTarget + space.s12, alignItems: 'center', justifyContent: 'center' },
   confirmActions: { flexDirection: 'row', gap: space.s10 },
   flex: { flex: 1 },
 });

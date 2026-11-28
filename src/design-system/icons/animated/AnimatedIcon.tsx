@@ -39,7 +39,7 @@ export interface AnimatedIconProps {
   play?: AnimatedPlay;
   /** Plays once each time this turns true (a tab becoming current). */
   active?: boolean;
-  /** `3d`: white drawing on a raised tile, like <Icon3d>. */
+  /** `3d`: the drawing alone in its hue's deep ink, no disc behind it. */
   variant?: 'flat' | '3d';
   /** Tile gradient for the 3D variant (service hues; `danger` only for errors and SOS). Default `indigo`. */
   hue?: TileHue;
@@ -74,7 +74,7 @@ export function AnimatedIcon({
   const body = variant === '3d'
     ? (
       <AnimatedTile size={px} hue={hue}>
-        {(glyph, deep) => <LottiePlayer name={name} width={glyph} height={glyph} trigger={trigger} active={active} ink={color.onHero} bg={deep} onReady={() => setReady(true)} />}
+        {(glyph, deep) => <LottiePlayer name={name} width={glyph} height={glyph} trigger={trigger} active={active} ink={deep} bg={background} onReady={() => setReady(true)} />}
       </AnimatedTile>
     )
     : <LottiePlayer name={name} width={px} height={px} trigger={trigger} active={active} ink={ink} bg={background} onReady={() => setReady(true)} />;

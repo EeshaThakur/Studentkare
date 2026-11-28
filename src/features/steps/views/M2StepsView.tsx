@@ -96,8 +96,6 @@ const Hero = observer(function Hero({ vm, links, wide }: { vm: StepsViewModel; l
   const noneBody: MessageKey = !vm.automatic ? 'steps.noneTodayWeb' : vm.connected.length ? 'steps.noneTodayAutomatic' : 'steps.noneTodayManual';
   return (
     <Gradient colors={heroStops('teal')} angle={160} style={[styles.hero, wide ? styles.heroWide : null]} testID="m2-steps-hero">
-      <View pointerEvents="none" style={styles.ringBig} />
-      <View pointerEvents="none" style={styles.ringSmall} />
       <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         style={[styles.glyph, { transform: floatTransform(float, space.s6) }]}>
         <Icon name="walk" size={34} color={color.onHero} strokeWidth={1.9} />
@@ -389,8 +387,6 @@ const styles = StyleSheet.create({
   top: { alignItems: 'flex-start' },
   hero: { paddingTop: space.s16, paddingHorizontal: space.gutterPhone, paddingBottom: space.s24, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: 'hidden', gap: space.s16 },
   heroWide: { borderRadius: 36, paddingHorizontal: space.s32 },
-  ringBig: { position: 'absolute', right: -50, bottom: -70, width: 210, height: 210, borderRadius: radius.full, borderWidth: 28, borderColor: color.onHeroRule },
-  ringSmall: { position: 'absolute', right: 60, top: -60, width: 140, height: 140, borderRadius: radius.full, backgroundColor: color.onHeroVeil },
   glyph: { position: 'absolute', right: space.gutterPhone, top: 76, width: 64, height: 64, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', backgroundColor: color.onHeroVeil },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.s12 },
   eyebrow: { fontFamily: font.family.sans, fontSize: font.size.caption, fontWeight: fontWeight(font.weight.strong), color: color.onHero },
