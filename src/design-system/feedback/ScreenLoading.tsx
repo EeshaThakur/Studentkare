@@ -13,7 +13,7 @@ const SHOW_AFTER_MS = 200;
  * loading is actually slow, and never delays
  * content that is ready.
  */
-export function ScreenLoading(): React.ReactElement | null {
+export function ScreenLoading({ animated = true }: { animated?: boolean }): React.ReactElement | null {
   const [visible, setVisible] = useState(false);
   const t = useT();
   useEffect(() => {
@@ -21,5 +21,5 @@ export function ScreenLoading(): React.ReactElement | null {
     return () => clearTimeout(timer);
   }, []);
   if (!visible) return null;
-  return <BrandLoading label={t('common.loading')} />;
+  return <BrandLoading label={t('common.loading')} animated={animated} />;
 }

@@ -1,19 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, useEffect, useState } from 'react';
 import { useAuth } from '@/data/contexts/AuthContext';
 import { useLocation } from '@/core/navigation';
-import { ScreenLoading } from '@/design-system/feedback/ScreenLoading';
-import { WorkspaceRouteScreen } from '@/features/health/screens/WorkspaceRouteScreen';
 import { useApiResource } from '@/hooks/api/useApiResource';
 import { useT } from '@/i18n';
 import type { MessageKey } from '@/i18n';
 import { Icon, Illustration, type SkIconName } from '@/design-system/icons';
 import { CanvasImage, CanvasVideo } from '@/design-system/art';
 import { PublicSiteHeader, PublicSitePage } from '@/design-system/public-site';
+import { dismissBootSplash } from '@/lib/bootSplash';
 import { LwIconTile, offPercent } from './landingWebKit';
 import { LandingFeatureBanners } from './LandingFeatureBanners';
 import { LandingWellnessSlides } from './LandingWellnessSlides';
 import './landingWeb.css';
 import './landingHome.css';
+
+const WorkspaceRouteScreen = lazy(() => import('@/features/health/screens/WorkspaceRouteScreen').then((module) => ({ default: module.WorkspaceRouteScreen })));
 
 interface CatalogItem {
   id: string;
@@ -117,9 +118,8 @@ export function LandingView(): React.ReactElement {
   const { user, status } = useAuth();
   const location = useLocation();
 
-  if (location.pathname === '/' || location.pathname === '') {
-    if (status === 'loading') return <ScreenLoading />;
-    if (user) return <WorkspaceRouteScreen />;
+  if ((location.pathname === '/' || location.pathname === '') && status === 'authenticated' && user) {
+    return <WorkspaceRouteScreen />;
   }
   return <PublicLandingContent />;
 }
@@ -130,6 +130,9 @@ function PublicLandingContent(): React.ReactElement {
   const labCatalog = useApiResource<Catalog>('/catalog?kind=lab&limit=4');
   const items = catalog.data?.items ?? [];
   const labs = (labCatalog.data?.items ?? []).filter((i) => i.kind === 'lab');
+
+  // This content is public and can be revealed while the session check runs.
+  useEffect(dismissBootSplash, []);
 
   const [slide, setSlide] = useState(0);
   const [paused, setPaused] = useState(false);

@@ -1,7 +1,7 @@
 /**
  * The first-paint Ayush mark in index.html (#sk-boot). It covers the page from
- * the first byte until the app knows who is signed in, so nobody sees an empty
- * page or half-drawn chrome while the bundle loads. Fades out, then is removed.
+ * the first byte until the public landing content mounts or the app finishes
+ * checking the session. Fades out, then is removed.
  */
 const FADE_MS = 220;
 

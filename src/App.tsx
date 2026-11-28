@@ -39,7 +39,7 @@ import './theme/indigo.css';
 
 function RouterShell() {
   const auth = useAuth();
-  // The first-paint mark (index.html) stays until the session check has answered, then the app takes over.
+  // The public landing page can dismiss the first-paint mark sooner when it mounts.
   const sessionChecked = auth.status !== 'loading';
   useEffect(() => {
     if (sessionChecked) dismissBootSplash();
