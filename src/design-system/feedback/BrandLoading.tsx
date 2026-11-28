@@ -50,9 +50,10 @@ export const BRAND_LOADING_SLIDES: readonly BrandLoadingSlide[] = [
 export const LINE_MS = 1800;
 const FADE_MS = 220;
 
-export function BrandLoading({ label }: { label?: string }): React.ReactElement {
+export function BrandLoading({ label, animated = true }: { label?: string; animated?: boolean }): React.ReactElement {
   const t = useT();
-  const ambient = useAmbientMotion();
+  const motionAllowed = useAmbientMotion();
+  const ambient = animated && motionAllowed;
   const pulse = useLoop(ambient, motion.duration.ambient);
   const scale = pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.1, 1] });
   const halo = pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.35, 0.1, 0.35] });

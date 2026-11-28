@@ -19,7 +19,7 @@ export function CampusCalculatorsView(): React.ReactElement {
   }
   // The shared public header and footer: same nav, wrapping and signed-in link as every other public page.
   return (
-    <PublicSitePage header={<PublicSiteHeader current="training" variant="compact" />} footerNote={t('landing.calc.footer')}>
+    <PublicSitePage header={<PublicSiteHeader current="calculators" />} footerNote={t('landing.calc.footer')}>
       {/* Hero Headline */}
       <section style={{ padding: '40px clamp(16px, 3.5vw, 44px) 16px', maxWidth: '880px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px' }}>

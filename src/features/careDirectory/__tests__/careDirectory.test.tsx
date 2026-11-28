@@ -307,7 +307,8 @@ describe('FindCare view', () => {
 
 describe('public site', () => {
   it('links Find care from the header and the footer', () => {
-    expect(PUBLIC_NAV.find((link) => link.id === 'findCare')?.href).toBe('/find-care');
+    const doctorNav = PUBLIC_NAV.find((item) => item.id === 'findDoctor');
+    expect(doctorNav && 'links' in doctorNav ? doctorNav.links.find((link) => link.id === 'findCare')?.href : null).toBe('/find-care');
     expect(FOOTER_COLUMNS.flatMap((c) => c.links).some((link) => link.href === '/find-care')).toBe(true);
   });
 });

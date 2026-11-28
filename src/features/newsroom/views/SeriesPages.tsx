@@ -55,7 +55,7 @@ export function SeriesListPage(): React.ReactElement {
   }, [t]);
 
   return (
-    <PublicSitePage header={<PublicSiteHeader current="blog" variant="compact" />}>
+    <PublicSitePage header={<PublicSiteHeader current="blog" />}>
       <div className="sk-news" data-testid="series-list">
         <header className="sk-news-hero">
           <span className="sk-news-hero__eyebrow">{t('cms.series.eyebrow')}</span>
@@ -114,7 +114,7 @@ export function SeriesPage(): React.ReactElement {
   const data = state.data;
   const pages = data ? Math.max(1, Math.ceil(data.total / Math.max(1, data.pageSize))) : 1;
   return (
-    <PublicSitePage header={<PublicSiteHeader current="blog" variant="compact" />}>
+    <PublicSitePage header={<PublicSiteHeader current="blog" />}>
       <div className="sk-news" data-testid="series-page">
         <nav className="sk-news-crumbs" aria-label={t('news.crumbAria')}>
           <a href="/series" onClick={(e) => { e.preventDefault(); navigate('/series'); }}><Icon name="arrow-left" size={16} />{t('cms.series.all')}</a>

@@ -38,7 +38,7 @@ export function LandingProgramsView(): React.ReactElement {
   const t = useT();
 
   return (
-    <PublicSitePage header={<PublicSiteHeader current="programmes" variant="compact" />} art="alternate" footerNote={t(k('footerNote'))}>
+    <PublicSitePage header={<PublicSiteHeader current="programmes" />} art="alternate" footerNote={t(k('footerNote'))}>
       <LwBanner
         label={t(k('bannerLabel'))}
         eyebrow={t(k('eyebrow'))}

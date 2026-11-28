@@ -45,7 +45,7 @@ export function LandingWellnessView(): React.ReactElement {
   const t = useT();
 
   return (
-    <PublicSitePage header={<PublicSiteHeader current="training" variant="compact" />} art="primary">
+    <PublicSitePage header={<PublicSiteHeader current="wellness" />} art="primary">
       <section className="lw-move" aria-labelledby="lw-wellness-title">
         <div className="lw-move__copy">
           <span className="lw-badge lw-badge--attention">{t(k('badgeNoTimetable'))}</span>

@@ -60,7 +60,7 @@ export function LandingConsultView(): React.ReactElement {
   const t = useT();
 
   return (
-    <PublicSitePage header={<PublicSiteHeader current="findDoctor" variant="compact" />} art="alternate">
+    <PublicSitePage header={<PublicSiteHeader current="findDoctor" />} art="alternate">
       <section className="lw-hero-soft lw-hero-soft--rose" aria-label={t('landing.consult.banner.label')}>
         <div className="lw-hero-soft__copy">
           <span className="lw-eyebrow">{t('landing.consult.eyebrow')}</span>

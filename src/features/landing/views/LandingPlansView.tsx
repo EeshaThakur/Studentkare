@@ -129,7 +129,7 @@ export function LandingPlansView(): React.ReactElement {
   const studentPlans = plans.filter((p) => !isInstitutionPlan(p));
 
   return (
-    <PublicSitePage header={<PublicSiteHeader current="plans" variant="compact" />} art="alternate">
+    <PublicSitePage header={<PublicSiteHeader current="plans" />} art="alternate">
       <section className="lp-hero" aria-label={t('landing.plans.hero.eyebrow')}>
         <div className="lp-hero__copy">
           <span className="lw-eyebrow">{t('landing.plans.hero.eyebrow')}</span>
