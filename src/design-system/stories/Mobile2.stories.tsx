@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ScrollView, Text, View } from 'react-native';
+import { LanguageProvider } from '@/i18n';
 import {
   GlossTile, GradientHeroCard, HeroButton, HeroCarousel, LiftCard, M2Card, M2EmptyState, M2Grid, M2Header, M2HeroPanel, M2ListRow, M2Note, M2Pill, M2ProductCard, M2Responsive,
-  M2SearchField, M2SectionHead, M2StatCard, M2Table, M2Tabs, M2Timeline, M2TimerRing, NAVY_STOPS, NotYetTile, SERVICE_HUES, ServiceRail, SoftTileGrid, heroStops, m2TableText, m2Text,
+  M2SearchField, M2SectionHead, M2StatCard, M2Table, M2Tabs, M2Timeline, M2TimerRing, NAVY_STOPS, NotYetTile, PillNav, SERVICE_HUES, ServiceRail, SoftTileGrid, heroStops, m2TableText, m2Text,
 } from '../m2';
-import type { HeroSlide, M2Layout, ServiceTile, SoftTileItem } from '../m2';
+import type { HeroSlide, M2Layout, PillNavKey, ServiceTile, SoftTileItem } from '../m2';
 import { color, size, space } from '../theme';
 
 /**
@@ -171,3 +172,14 @@ function RecordsSampler({ layout }: { layout: 'phone' | 'desktop' }) {
 
 export const RecordsPhone: Story = { render: () => <RecordsSampler layout="phone" /> };
 export const RecordsDesktop: Story = { render: () => <RecordsSampler layout="desktop" /> };
+
+function NarrowPillNavigation() {
+  const [current, setCurrent] = useState<PillNavKey>('home');
+  return (
+    <View style={{ width: 320, backgroundColor: color.canvas }}>
+      <LanguageProvider><PillNav current={current} onSelect={setCurrent} /></LanguageProvider>
+    </View>
+  );
+}
+
+export const PillNavigationAt320: Story = { render: () => <NarrowPillNavigation /> };

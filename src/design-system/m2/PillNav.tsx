@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Animated, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
 import { AnimatedIcon, Icon } from '../icons';
 import type { SkAnimatedName, SkIconName } from '../icons';
 import { color, focusRing, font, fontWeight, motion, radius, shadow, shadowStyle, size, space } from '../theme';
@@ -92,9 +93,15 @@ function Orb({ current, label, onPress }: { current: boolean; label: string; onP
 export function PillNav({ current, onSelect, bottomInset = 0, testID = 'pill-nav' }: PillNavProps): React.ReactElement | null {
   const t = useT();
   const keyboardShown = useKeyboardShown();
+  const { width, fontScale } = useWindowDimensions();
+  const [dockWidth, setDockWidth] = useState<number | null>(null);
+  const compact = (dockWidth ?? width) < size.phoneWidth || fontScale > 1;
   if (keyboardShown) return null;
   return (
-    <View style={[styles.dock, { paddingBottom: Math.max(bottomInset, space.s16), pointerEvents: 'box-none' }]}>
+    <View
+      onLayout={({ nativeEvent }: LayoutChangeEvent) => setDockWidth(nativeEvent.layout.width)}
+      style={[styles.dock, { paddingBottom: Math.max(bottomInset, space.s16), pointerEvents: 'box-none' }]}
+    >
       <Gradient colors={NAVY_STOPS} angle={160} style={styles.bar} testID={testID}>
         <View role="navigation" accessibilityLabel={t('m2.nav.label')} aria-label={t('m2.nav.label')} style={styles.row}>
           {PILL_NAV.map((item) => {
@@ -112,7 +119,12 @@ export function PillNav({ current, onSelect, bottomInset = 0, testID = 'pill-nav
                 accessibilityState={{ selected: isCurrent }}
                 {...webAttrs({ 'aria-current': isCurrent ? 'page' : undefined })}
                 onPress={() => onSelect(item.key)}
-                style={({ focused }: PressState) => [styles.item, isCurrent ? styles.current : null, focused ? focusRing : null]}
+                style={({ focused }: PressState) => [
+                  styles.item,
+                  isCurrent && styles.current,
+                  isCurrent && compact && styles.currentCompact,
+                  focused && focusRing,
+                ]}
               >
                 {isCurrent && item.currentAnim ? (
                   <AnimatedIcon key={item.key} name={item.currentAnim} size="icon" color={color.onHeroCurrent} background={color.heroCurrent}
@@ -120,7 +132,11 @@ export function PillNav({ current, onSelect, bottomInset = 0, testID = 'pill-nav
                 ) : (
                   <Icon name={isCurrent ? item.currentIcon ?? item.icon : item.icon} size={isCurrent ? 19 : 22} strokeWidth={isCurrent ? 2.3 : 2} color={isCurrent ? color.onHeroCurrent : color.navText} />
                 )}
-                {isCurrent ? <Text numberOfLines={1} style={styles.currentLabel}>{label}</Text> : null}
+                {isCurrent ? (
+                  <Text numberOfLines={compact ? undefined : 1} style={[styles.currentLabel, compact && styles.currentLabelCompact]}>
+                    {label}
+                  </Text>
+                ) : null}
               </Pressable>
             );
           })}
@@ -144,14 +160,19 @@ export const M2_NAV_CLEARANCE = PILL_NAV_HEIGHT + space.s24;
 
 const styles = StyleSheet.create({
   dock: { paddingHorizontal: space.s16, paddingTop: space.s8 },
-  bar: { height: BAR_HEIGHT, borderRadius: radius.full, ...shadowStyle(shadow.float) },
-  row: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.s10 },
+  bar: { minHeight: BAR_HEIGHT, borderRadius: radius.full, ...shadowStyle(shadow.float) },
+  row: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.s10, paddingVertical: space.s4 },
   item: {
     minWidth: size.touchTarget + space.s4, height: size.touchTarget + space.s4, borderRadius: radius.full,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s6,
   },
   current: { height: 52, paddingHorizontal: space.s16, backgroundColor: color.heroCurrent, flexShrink: 1 },
+  currentCompact: {
+    flex: 1, flexDirection: 'column', height: 'auto', minHeight: ORB + space.s8,
+    gap: space.s2, paddingHorizontal: space.s2, paddingVertical: space.s4,
+  },
   currentLabel: { flexShrink: 1, fontFamily: font.family.sans, fontSize: font.size.bodySm, fontWeight: fontWeight(font.weight.heavy), color: color.onHeroCurrent },
+  currentLabelCompact: { alignSelf: 'stretch', textAlign: 'center', flexShrink: 0 },
   orbRing: { width: ORB + space.s8, height: ORB + space.s8, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: color.onHeroVeil },
   orbRingCurrent: { backgroundColor: color.heroCurrent },
   orb: { width: ORB, height: ORB, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
