@@ -57,6 +57,8 @@ export const PUBLIC_ROUTES = {
   home: '/',
   plans: '/plans',
   signIn: '/login',
+  /** Where a signed-in student goes from a public page. */
+  app: '/health',
   cart: '/checkout',
   shop: '/shop',
   prescriptions: '/prescriptions',
