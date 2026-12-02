@@ -1,4 +1,4 @@
-# Studentkare — student-owned health records platform for Indian campuses
+# Studentkare — Student-owned health records platform for Indian campuses
 
 React 18 + Vite frontend, FastAPI backend, Postgres (see `docs/architecture/ARCHITECTURE.md`).
 Docker is the recommended setup. Native Node/Python is a secondary option
